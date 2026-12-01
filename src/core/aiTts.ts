@@ -27,6 +27,11 @@ export interface AiVoiceOption {
   label: string;
 }
 
+export interface AiVoiceOverride {
+  voices: Record<AiTtsLang, string>;
+  pitch?: number;
+}
+
 const GOOGLE_VOICE_OPTIONS: Record<AiTtsLang, AiVoiceOption[]> = {
   zh: [
     { id: 'cmn-CN-Chirp3-HD-Aoede', label: '✨ 温柔女老师 (Aoede · 三语同声)' },
@@ -86,7 +91,7 @@ export interface TtsStatus {
 }
 
 const ENABLED_KEY = 'hi-ai-tts-on';
-const CACHE_NAME = 'island-ai-tts-v6';
+const CACHE_NAME = 'island-ai-tts-v7';
 
 let cachedStatus: TtsStatus | null = null;
 let statusPromise: Promise<TtsStatus> | null = null;
@@ -95,6 +100,12 @@ let inflightAbort: AbortController | null = null;
 let hooksRegistered = false;
 const memBlobCache = new Map<string, string>();
 let loadingToastEl: HTMLDivElement | null = null;
+let activeVoiceOverride: AiVoiceOverride | null = null;
+
+/** 为独立模块（如宝宝启蒙屋）设置临时专属音色与音调，离开模块传 null 即刻恢复哥哥的全局设置 */
+export function setAiVoiceOverride(override: AiVoiceOverride | null): void {
+  activeVoiceOverride = override;
+}
 
 function isLocalDev(): boolean {
   return window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
@@ -278,13 +289,15 @@ async function getOrFetchAudioUrl(
   provider: AiTtsProvider,
   signal: AbortSignal,
   rate?: number,
+  pitch?: number,
 ): Promise<FetchAudioRes> {
   const rateTag = typeof rate === 'number' ? rate.toFixed(2) : 'def';
-  const key = `${provider}:${lang}:${voice}:${rateTag}:${text}`;
+  const pitchTag = typeof pitch === 'number' && pitch !== 0 ? `p${pitch.toFixed(1)}` : 'p0';
+  const key = `${provider}:${lang}:${voice}:${rateTag}:${pitchTag}:${text}`;
   const inMem = memBlobCache.get(key);
   if (inMem) return { ok: true, url: inMem };
 
-  const cacheReqUrl = `/__tts_cache__/${encodeURIComponent(provider || 'ai')}/${encodeURIComponent(lang)}/${encodeURIComponent(voice)}/${encodeURIComponent(rateTag)}/${encodeURIComponent(text)}`;
+  const cacheReqUrl = `/__tts_cache__/${encodeURIComponent(provider || 'ai')}/${encodeURIComponent(lang)}/${encodeURIComponent(voice)}/${encodeURIComponent(`${rateTag}_${pitchTag}`)}/${encodeURIComponent(text)}`;
   try {
     if ('caches' in window) {
       const cache = await window.caches.open(CACHE_NAME);
@@ -305,7 +318,13 @@ async function getOrFetchAudioUrl(
     headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
     signal,
-    body: JSON.stringify({ text, voice, lang, rate }),
+    body: JSON.stringify({
+      text,
+      voice,
+      lang,
+      rate,
+      ...(typeof pitch === 'number' && pitch !== 0 ? { pitch } : {}),
+    }),
   });
 
   if (!res.ok) return { ok: false, status: res.status };
@@ -410,9 +429,14 @@ function speakCloudSingle(
       return;
     }
 
-    const voice = getAiVoice(st.provider, lang);
+    const voice =
+      st.provider === 'google' && activeVoiceOverride?.voices[lang]
+        ? activeVoiceOverride.voices[lang]
+        : getAiVoice(st.provider, lang);
+    const pitch = st.provider === 'google' ? activeVoiceOverride?.pitch : undefined;
     const rateTag = typeof opts?.rate === 'number' ? opts.rate.toFixed(2) : 'def';
-    const key = `${st.provider}:${lang}:${voice}:${rateTag}:${clean}`;
+    const pitchTag = typeof pitch === 'number' && pitch !== 0 ? `p${pitch.toFixed(1)}` : 'p0';
+    const key = `${st.provider}:${lang}:${voice}:${rateTag}:${pitchTag}:${clean}`;
     const ctrl = new AbortController();
     inflightAbort = ctrl;
     let toastTimer: number | null = null;
@@ -423,7 +447,7 @@ function speakCloudSingle(
     }
 
     try {
-      const res = await getOrFetchAudioUrl(clean, voice, lang, st.provider, ctrl.signal, opts?.rate);
+      const res = await getOrFetchAudioUrl(clean, voice, lang, st.provider, ctrl.signal, opts?.rate, pitch);
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
       if (gen !== getSpeechGen()) return;
@@ -485,7 +509,11 @@ function speakCloudSeq(
       return;
     }
 
-    const voice = getAiVoice(st.provider, lang);
+    const voice =
+      st.provider === 'google' && activeVoiceOverride?.voices[lang]
+        ? activeVoiceOverride.voices[lang]
+        : getAiVoice(st.provider, lang);
+    const pitch = st.provider === 'google' ? activeVoiceOverride?.pitch : undefined;
     const ctrl = new AbortController();
     inflightAbort = ctrl;
     const defaultGapMs = opts.gapMs !== undefined ? opts.gapMs : 260;
@@ -507,7 +535,7 @@ function speakCloudSeq(
         }
 
         const curPromise: Promise<FetchAudioRes> =
-          nextPromise || getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, rateOf(item));
+          nextPromise || getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, rateOf(item), pitch);
         nextPromise = null;
 
         // 预取下一句（若与当前完全相同，直接复用同一个请求，不发重复请求）
@@ -519,7 +547,7 @@ function speakCloudSeq(
             if (nextTxt === txt && nextRate === rateOf(item)) {
               nextPromise = curPromise;
             } else {
-              nextPromise = getOrFetchAudioUrl(nextTxt, voice, lang, st.provider, ctrl.signal, nextRate).catch(
+              nextPromise = getOrFetchAudioUrl(nextTxt, voice, lang, st.provider, ctrl.signal, nextRate, pitch).catch(
                 () => ({ ok: false, status: 0 }) as FetchAudioRes,
               );
             }

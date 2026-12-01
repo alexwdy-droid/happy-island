@@ -10,6 +10,8 @@ const GOOGLE_VOICES: Record<TtsLang, Set<string>> = {
   zh: new Set([
     'cmn-CN-Chirp3-HD-Aoede',
     'cmn-CN-Chirp3-HD-Leda',
+    'cmn-CN-Chirp3-HD-Laomedeia',
+    'cmn-CN-Chirp3-HD-Zephyr',
     'cmn-CN-Chirp3-HD-Kore',
     'cmn-CN-Chirp3-HD-Puck',
     'cmn-CN-Wavenet-A',
@@ -20,6 +22,8 @@ const GOOGLE_VOICES: Record<TtsLang, Set<string>> = {
   ja: new Set([
     'ja-JP-Chirp3-HD-Aoede',
     'ja-JP-Chirp3-HD-Leda',
+    'ja-JP-Chirp3-HD-Laomedeia',
+    'ja-JP-Chirp3-HD-Zephyr',
     'ja-JP-Chirp3-HD-Kore',
     'ja-JP-Chirp3-HD-Puck',
     'ja-JP-Neural2-B',
@@ -30,6 +34,8 @@ const GOOGLE_VOICES: Record<TtsLang, Set<string>> = {
   en: new Set([
     'en-US-Chirp3-HD-Aoede',
     'en-US-Chirp3-HD-Leda',
+    'en-US-Chirp3-HD-Laomedeia',
+    'en-US-Chirp3-HD-Zephyr',
     'en-US-Chirp3-HD-Kore',
     'en-US-Chirp3-HD-Puck',
     'en-US-Neural2-F',
@@ -199,12 +205,17 @@ async function callGoogleTtsApi(
   languageCode: string,
   voiceName: string,
   speakingRate: number,
+  pitch?: number,
 ): Promise<Response> {
-  // Google Cloud TTS v1 对 Chirp3-HD 音色传 speakingRate 会返回 400 INVALID_ARGUMENT，必须省略
+  // Google Cloud TTS v1 对 Chirp3-HD 音色传 speakingRate/pitch 会返回 400 INVALID_ARGUMENT，必须省略
   const isChirp = voiceName.includes('Chirp3-HD');
-  const audioConfig: { audioEncoding: string; speakingRate?: number } = isChirp
+  const audioConfig: { audioEncoding: string; speakingRate?: number; pitch?: number } = isChirp
     ? { audioEncoding: 'MP3' }
-    : { audioEncoding: 'MP3', speakingRate };
+    : {
+        audioEncoding: 'MP3',
+        speakingRate,
+        ...(typeof pitch === 'number' && pitch !== 0 ? { pitch } : {}),
+      };
 
   return fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
     method: 'POST',
@@ -234,6 +245,7 @@ async function synthesizeGoogleCloud(
   requestedVoice: string,
   lang: TtsLang,
   requestedRate: number | undefined,
+  requestedPitch: number | undefined,
   startMs: number,
 ): Promise<Response> {
   const apiKey = getGoogleTtsKey();
@@ -244,6 +256,10 @@ async function synthesizeGoogleCloud(
     typeof requestedRate === 'number' && Number.isFinite(requestedRate)
       ? Math.max(0.75, Math.min(1.15, requestedRate))
       : defaultRate;
+  const pitch =
+    typeof requestedPitch === 'number' && Number.isFinite(requestedPitch) && requestedPitch !== 0
+      ? Math.max(-6, Math.min(8, requestedPitch))
+      : undefined;
 
   const isMalePersona =
     /-(Puck|Charon|Fenrir|Orus)$/i.test(voiceName) ||
@@ -262,7 +278,7 @@ async function synthesizeGoogleCloud(
     usedVoice = deterministicVoice;
   }
 
-  let upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
+  let upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate, pitch);
   let mp3Buffer: Buffer | null = null;
 
   if (upstream.ok) {
@@ -283,7 +299,7 @@ async function synthesizeGoogleCloud(
     usedVoice = deterministicVoice;
     usedFallback = true;
     mp3Buffer = null;
-    upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
+    upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate, pitch);
     if (upstream.ok) {
       const data = (await upstream.json()) as { audioContent?: string };
       if (data.audioContent) {
@@ -445,9 +461,9 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse({ ok: false, configured: false, error: 'No TTS provider configured' }, 503);
   }
 
-  let body: { text?: string; voice?: string; lang?: string; rate?: number };
+  let body: { text?: string; voice?: string; lang?: string; rate?: number; pitch?: number };
   try {
-    body = (await request.json()) as { text?: string; voice?: string; lang?: string; rate?: number };
+    body = (await request.json()) as { text?: string; voice?: string; lang?: string; rate?: number; pitch?: number };
   } catch {
     return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
   }
@@ -459,9 +475,12 @@ export async function POST(request: Request): Promise<Response> {
   const lang: TtsLang = body.lang === 'ja' ? 'ja' : body.lang === 'en' ? 'en' : 'zh';
   const requestedVoice = String(body.voice || '');
   const requestedRate = typeof body.rate === 'number' ? body.rate : undefined;
+  const requestedPitch = typeof body.pitch === 'number' ? body.pitch : undefined;
 
   try {
-    if (provider === 'google') return await synthesizeGoogleCloud(text, requestedVoice, lang, requestedRate, startMs);
+    if (provider === 'google') {
+      return await synthesizeGoogleCloud(text, requestedVoice, lang, requestedRate, requestedPitch, startMs);
+    }
     if (provider === 'azure') return await synthesizeAzure(text, requestedVoice, lang, startMs);
     return await synthesizeGemini(text, requestedVoice, lang, startMs);
   } catch (err) {

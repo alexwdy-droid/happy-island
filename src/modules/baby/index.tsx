@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ZhVoiceBar } from '../../components/ZhVoiceBar';
+import { setAiVoiceOverride, type AiVoiceOverride } from '../../core/aiTts';
 import { speakJa, speakSeq, speakZh, stopAllSpeech } from '../../core/speech';
 import {
   BABY_SONGS,
@@ -48,6 +48,89 @@ const COUNT_ZH = ['一个', '两个', '三个', '四个', '五个', '六个', '�
 const CARDS_BY_ID: Record<string, BabyCardItem> = Object.fromEntries(
   BABY_CARDS.map((c) => [c.id, c]),
 );
+
+interface BabyVoicePreset {
+  id: string;
+  label: string;
+  override: AiVoiceOverride;
+}
+
+const BABY_VOICE_KEY = 'hi-baby-voice-v1';
+
+const BABY_VOICE_PRESETS: BabyVoicePreset[] = [
+  {
+    id: 'laomedeia',
+    label: '🎀 俏皮萌萌姐姐 (Chirp 3 · 默认)',
+    override: {
+      voices: {
+        zh: 'cmn-CN-Chirp3-HD-Laomedeia',
+        en: 'en-US-Chirp3-HD-Laomedeia',
+        ja: 'ja-JP-Chirp3-HD-Laomedeia',
+      },
+    },
+  },
+  {
+    id: 'zephyr',
+    label: '🌸 元气甜美姐姐 (Chirp 3)',
+    override: {
+      voices: {
+        zh: 'cmn-CN-Chirp3-HD-Zephyr',
+        en: 'en-US-Chirp3-HD-Zephyr',
+        ja: 'ja-JP-Chirp3-HD-Zephyr',
+      },
+    },
+  },
+  {
+    id: 'leda',
+    label: '🐰 活泼小姐姐 (Chirp 3)',
+    override: {
+      voices: {
+        zh: 'cmn-CN-Chirp3-HD-Leda',
+        en: 'en-US-Chirp3-HD-Leda',
+        ja: 'ja-JP-Chirp3-HD-Leda',
+      },
+    },
+  },
+  {
+    id: 'kawaii',
+    label: '🧸 卡通小萌音 (升调奶音)',
+    override: {
+      voices: {
+        zh: 'cmn-CN-Wavenet-A',
+        en: 'en-US-Neural2-F',
+        ja: 'ja-JP-Neural2-B',
+      },
+      pitch: 4.5,
+    },
+  },
+];
+
+function loadSavedBabyVoiceId(): string {
+  try {
+    const saved = window.localStorage.getItem(BABY_VOICE_KEY);
+    if (saved && BABY_VOICE_PRESETS.some((p) => p.id === saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return BABY_VOICE_PRESETS[0].id;
+}
+
+function buildBabyCardSpeechZh(item: BabyCardItem): string {
+  switch (item.cat) {
+    case 'animals':
+      return `哇～是${item.zh}呀！${item.soundZh}！`;
+    case 'food':
+      return `呀！是${item.zh}呀，${item.soundZh}，真好吃！`;
+    case 'vehicles':
+      return `看呀！${item.zh}来啦，${item.soundZh}！`;
+    case 'family':
+      return `嘻嘻～${item.zh}！${item.soundZh}！`;
+    case 'colors':
+      return `哇～好漂亮的${item.zh}！${item.soundZh}！`;
+    default:
+      return `${item.zh}，${item.soundZh}！`;
+  }
+}
 
 function makeBubble(uid: number, slot: number): FloatingBubble {
   const lane = 12 + (slot % 4) * 23 + ((uid * 7) % 10) - 5;
@@ -126,6 +209,7 @@ function formatMMSS(sec: number): string {
 
 export default function BabyIsland() {
   const [tab, setTab] = useState<BabyTab>('cards');
+  const [babyVoiceId, setBabyVoiceId] = useState<string>(() => loadSavedBabyVoiceId());
 
   // 护眼陪伴计时（默认 10 分钟，可切换 5 / 10 / 0不限）
   const [limitMin, setLimitMin] = useState<number>(10);
@@ -197,8 +281,15 @@ export default function BabyIsland() {
     setRadioRemainSec(0);
   }, [clearSpeakTimers, stopSongPlayback]);
 
+  // 进入宝宝启蒙屋启用专属可爱音色，离开时自动恢复哥哥的全局音色
+  useEffect(() => {
+    const preset = BABY_VOICE_PRESETS.find((p) => p.id === babyVoiceId) || BABY_VOICE_PRESETS[0];
+    setAiVoiceOverride(preset.override);
+  }, [babyVoiceId]);
+
   useEffect(() => {
     return () => {
+      setAiVoiceOverride(null);
       stopAllBabyAudio();
       if (unlockRafRef.current !== null) window.cancelAnimationFrame(unlockRafRef.current);
     };
@@ -262,21 +353,21 @@ export default function BabyIsland() {
       playBabyNote(783.99, 0.25, 'musicbox', 0.14);
 
       const gen = speakGenRef.current;
-      speakZh(`${item.zh}，${item.soundZh}！`, 0.86);
+      speakZh(buildBabyCardSpeechZh(item), 0.9);
 
       if (lang === 'zh-en' || lang === 'zh-en-ja') {
         const t1 = window.setTimeout(() => {
           if (speakGenRef.current !== gen) return;
-          speakSeq([{ text: `${item.en}! ${item.soundEn}!`, rate: 0.84 }]);
-        }, 2100);
+          speakSeq([{ text: `Yay! ${item.en}! ${item.soundEn}!`, rate: 0.88 }]);
+        }, 2500);
         speakTimersRef.current.push(t1);
       }
 
       if (lang === 'zh-en-ja') {
         const t2 = window.setTimeout(() => {
           if (speakGenRef.current !== gen) return;
-          speakJa(item.ja, 0.85);
-        }, 4400);
+          speakJa(item.ja, 0.88);
+        }, 5000);
         speakTimersRef.current.push(t2);
       }
     },
@@ -337,13 +428,13 @@ export default function BabyIsland() {
       setBursts((prev) => prev.filter((x) => x.id !== bid));
     }, 950);
 
-    // 柔和语音反馈（避免高频连戳时语音打架：节流自然衔接）
+    // 柔和俏皮语音反馈
     if (bubbleMode === 'color-en') {
-      speakSeq([{ text: col.nameEn, rate: 0.88 }]);
+      speakSeq([{ text: `Pop! ${col.nameEn}!`, rate: 0.9 }]);
     } else if (bubbleMode === 'count-zh') {
-      speakZh(countLabel, 0.9);
+      speakZh(`啵！${countLabel}！`, 0.92);
     } else {
-      speakZh(col.nameZh, 0.9);
+      speakZh(`啵！${col.nameZh}的泡泡！`, 0.92);
     }
 
     // 生成一个新泡泡接替飘上来
@@ -485,9 +576,47 @@ export default function BabyIsland() {
     setUnlockProgress(0);
   };
 
+  const handleBabyVoiceChange = (nextId: string) => {
+    setBabyVoiceId(nextId);
+    try {
+      window.localStorage.setItem(BABY_VOICE_KEY, nextId);
+    } catch {
+      // ignore
+    }
+    const preset = BABY_VOICE_PRESETS.find((p) => p.id === nextId) || BABY_VOICE_PRESETS[0];
+    setAiVoiceOverride(preset.override);
+    stopAllBabyAudio();
+    speakZh('嗨～小宝贝！我们一起玩躲猫猫吧，喵喵喵！', 0.92);
+  };
+
   return (
     <div className="baby-root">
-      <ZhVoiceBar />
+      {/* 🎀 宝宝专属萌音切换条（与哥哥音色完全独立） */}
+      <div className="bb-voice-bar">
+        <span className="bb-voice-badge">🎀 宝宝专属萌音</span>
+        <select
+          className="bb-voice-select"
+          aria-label="选择宝宝启蒙屋声音"
+          value={babyVoiceId}
+          onChange={(e) => handleBabyVoiceChange(e.target.value)}
+        >
+          {BABY_VOICE_PRESETS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="bb-voice-test"
+          onClick={() => {
+            stopAllBabyAudio();
+            speakZh('嗨～小宝贝！哇，是小猫呀，喵～喵～喵！', 0.92);
+          }}
+        >
+          🔊 试听
+        </button>
+      </div>
 
       {/* 顶部护眼陪伴守护条 */}
       <div className="bb-guard-bar">
