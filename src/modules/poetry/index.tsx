@@ -9,7 +9,7 @@ import { recordEvent, recordWrong } from '../../core/telemetry';
 import { POEMS, type PoemItem, type PoemLine } from './poetryData';
 import './poetry.css';
 
-type GradeFilter = '2' | '1' | '3' | 'all';
+type GradeFilter = '1' | '2' | '3' | '4' | '5' | '6' | 'all';
 type Mode = 'read' | 'quiz';
 
 interface QuizQuestion {
@@ -216,38 +216,34 @@ export default function PoetryIsland() {
       <div className="panel-card">
         <div className="mod-head">
           <h2>📜 古诗词朗诵馆</h2>
-          <p>精选小学 1–3 年级部编版必背古诗，逐字拼音标注 + 真人朗诵 + 听故事轻松背熟</p>
+          <p>覆盖小学 1–6 年级部编版必背古诗 42 首，逐字拼音标注 + 真人朗诵 + 听故事轻松背熟</p>
         </div>
 
         <div className="po-filter" role="tablist" aria-label="按年级筛选古诗">
-          <button
-            type="button"
-            className={`hz-chip${grade === '2' ? ' on' : ''}`}
-            onClick={() => handleSelectGrade('2')}
-          >
-            ⭐ 二年级必背（{POEMS.filter((p) => p.grade === 2).length}）
-          </button>
-          <button
-            type="button"
-            className={`hz-chip${grade === '1' ? ' on' : ''}`}
-            onClick={() => handleSelectGrade('1')}
-          >
-            一年级温习（{POEMS.filter((p) => p.grade === 1).length}）
-          </button>
-          <button
-            type="button"
-            className={`hz-chip${grade === '3' ? ' on' : ''}`}
-            onClick={() => handleSelectGrade('3')}
-          >
-            三年级预习（{POEMS.filter((p) => p.grade === 3).length}）
-          </button>
-          <button
-            type="button"
-            className={`hz-chip${grade === 'all' ? ' on' : ''}`}
-            onClick={() => handleSelectGrade('all')}
-          >
-            全部（{POEMS.length}）
-          </button>
+          {(
+            [
+              { id: '2', label: '⭐ 二年级' },
+              { id: '1', label: '一年级' },
+              { id: '3', label: '三年级' },
+              { id: '4', label: '四年级' },
+              { id: '5', label: '五年级' },
+              { id: '6', label: '六年级' },
+              { id: 'all', label: '全部' },
+            ] as Array<{ id: GradeFilter; label: string }>
+          ).map((tab) => {
+            const cnt =
+              tab.id === 'all' ? POEMS.length : POEMS.filter((p) => String(p.grade) === tab.id).length;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={`hz-chip${grade === tab.id ? ' on' : ''}`}
+                onClick={() => handleSelectGrade(tab.id)}
+              >
+                {tab.label}（{cnt}）
+              </button>
+            );
+          })}
         </div>
 
         {mode === 'read' && (
