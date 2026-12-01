@@ -9,6 +9,21 @@ export function shuffle<T>(arr: readonly T[]): T[] {
   return a;
 }
 
+export function escHtml(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+export function escAttr(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 export function scrollCardIntoView(el: Element | null): void {
   if (!el) return;
   const r = el.getBoundingClientRect();
