@@ -14,6 +14,7 @@ import {
 } from './trainsData';
 
 type TrainSubTab = 'gallery' | 'vocab' | 'quiz';
+type TrainFilter = 'all' | 'tokyo' | 'shinkansen';
 
 interface ShuffledTrainQuestion {
   item: TrainQuizItem;
@@ -24,7 +25,14 @@ const QUIZ_LEN = 5;
 
 export function createTrainsController(container: HTMLElement) {
   let subTab: TrainSubTab = 'gallery';
+  let filter: TrainFilter = 'all';
   let activeIdx = 0;
+
+  function visibleModels() {
+    return TRAIN_MODELS.map((m, idx) => ({ m, idx })).filter(
+      ({ m }) => filter === 'all' || m.category === filter,
+    );
+  }
 
   let quizList: ShuffledTrainQuestion[] = [];
   let quizIdx = 0;
@@ -81,19 +89,33 @@ export function createTrainsController(container: HTMLElement) {
       '</button>' +
       '</div>';
 
+    const tokyoCount = TRAIN_MODELS.filter((m) => m.category === 'tokyo').length;
+    const shinkansenCount = TRAIN_MODELS.filter((m) => m.category === 'shinkansen').length;
+    const filtered = visibleModels();
+
+    const filterHtml =
+      '<div class="tr-filter-row" role="tablist" aria-label="按类别筛选名车">' +
+      `<button class="tr-fpill${filter === 'all' ? ' active' : ''}" data-act="tr-filter" data-f="all">✨ 全部 (${TRAIN_MODELS.length})</button>` +
+      `<button class="tr-fpill${filter === 'tokyo' ? ' active' : ''}" data-act="tr-filter" data-f="tokyo">🚃 东京城铁 (${tokyoCount})</button>` +
+      `<button class="tr-fpill${filter === 'shinkansen' ? ' active' : ''}" data-act="tr-filter" data-f="shinkansen">🚄 新干线 (${shinkansenCount})</button>` +
+      '</div>';
+
     const garageHtml =
       '<div class="kata-rowlabel">🚄 日本名车车库 · 点任意电车切换图鉴并听日语名字</div>' +
+      filterHtml +
       '<div class="tr-garage">' +
-      TRAIN_MODELS.map(
-        (m, idx) =>
-          `<button class="tr-thumb${idx === activeIdx ? ' active' : ''}" data-act="tr-pick" data-i="${idx}" style="--tr-accent:${escAttr(m.accent)}">` +
-          `<div class="tr-thumb-img"><img src="${escAttr(m.img)}" alt="${escAttr(m.zhName)}" loading="lazy" decoding="async" /></div>` +
-          '<div class="tr-thumb-body">' +
-          `<div class="tr-thumb-jp">${escHtml(m.jpName)}</div>` +
-          `<div class="tr-thumb-zh">${escHtml(m.zhName.split('·')[0].trim())}</div>` +
-          '</div>' +
-          '</button>',
-      ).join('') +
+      filtered
+        .map(
+          ({ m, idx }) =>
+            `<button class="tr-thumb${idx === activeIdx ? ' active' : ''}" data-act="tr-pick" data-i="${idx}" style="--tr-accent:${escAttr(m.accent)}">` +
+            `<div class="tr-thumb-img"><img src="${escAttr(m.img)}" alt="${escAttr(m.zhName)}" loading="lazy" decoding="async" /></div>` +
+            '<div class="tr-thumb-body">' +
+            `<div class="tr-thumb-jp">${escHtml(m.jpName)}</div>` +
+            `<div class="tr-thumb-zh">${escHtml(m.zhName.split('·')[0].trim())}</div>` +
+            '</div>' +
+            '</button>',
+        )
+        .join('') +
       '</div>';
 
     return heroHtml + garageHtml;
@@ -309,10 +331,23 @@ export function createTrainsController(container: HTMLElement) {
         render();
         return true;
       }
+      case 'tr-filter': {
+        stopAllSpeech();
+        filter = (t.dataset.f as TrainFilter) || 'all';
+        const list = visibleModels();
+        if (list.length && !list.some((x) => x.idx === activeIdx)) {
+          activeIdx = list[0].idx;
+        }
+        render();
+        return true;
+      }
       case 'tr-prev':
       case 'tr-next': {
         stopAllSpeech();
-        activeIdx = (activeIdx + (act === 'tr-next' ? 1 : -1) + TRAIN_MODELS.length) % TRAIN_MODELS.length;
+        const list = visibleModels();
+        const pos = Math.max(0, list.findIndex((x) => x.idx === activeIdx));
+        const nextPos = (pos + (act === 'tr-next' ? 1 : -1) + list.length) % list.length;
+        activeIdx = list[nextPos]?.idx ?? 0;
         render();
         const m = TRAIN_MODELS[activeIdx];
         if (m) speakRichJaParts([m.jpName], 0.85);

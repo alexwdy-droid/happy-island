@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="skyOd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5EBDF2"/>
+      <stop offset="58%" stop-color="#BCE7FF"/>
+      <stop offset="100%" stop-color="#EBF8FF"/>
+    </linearGradient>
+    <linearGradient id="riverOd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#53B7E8"/>
+      <stop offset="100%" stop-color="#2D8CC9"/>
+    </linearGradient>
+    <linearGradient id="steelOd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#EEF3F9"/>
+      <stop offset="100%" stop-color="#CDD9E6"/>
+    </linearGradient>
+    <linearGradient id="winOd" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5FA6DC"/>
+      <stop offset="100%" stop-color="#234A74"/>
+    </linearGradient>
+    <filter id="glowOd" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="800" height="600" fill="url(#skyOd)"/>
+
+  <!-- Fluffy Clouds -->
+  <g fill="#FFFFFF" opacity="0.95">
+    <path d="M55 104 C55 86 78 75 98 83 C112 64 146 64 162 82 C182 80 198 92 196 106 Z"/>
+    <path d="M465 86 C465 68 486 58 506 66 C524 44 562 46 578 68 C598 66 616 78 614 92 L465 92 Z"/>
+    <path d="M670 132 C670 118 688 110 704 116 C716 102 742 102 754 116 C768 115 780 124 778 134 Z"/>
+  </g>
+
+  <!-- Distant Mt. Fuji on left & Tokyo skyline on right -->
+  <polygon points="85,295 190,178 295,295" fill="#77A9D8"/>
+  <path d="M156 216 L190 178 L224 216 L211 225 L199 214 L189 226 L176 215 L166 223 Z" fill="#FFFFFF"/>
+
+  <g fill="#9BC2DE" opacity="0.85">
+    <rect x="575" y="180" width="28" height="115" rx="2"/>
+    <rect x="610" y="152" width="36" height="143" rx="2"/>
+    <rect x="652" y="196" width="26" height="99" rx="2"/>
+    <rect x="684" y="168" width="34" height="127" rx="2"/>
+    <rect x="726" y="205" width="30" height="90" rx="2"/>
+  </g>
+
+  <!-- Green Riverbank & Sparkling Tama River -->
+  <path d="M0 302 Q200 282 400 296 Q620 284 800 300 L800 355 L0 355 Z" fill="#73C46C"/>
+  <rect x="0" y="346" width="800" height="175" fill="url(#riverOd)"/>
+  <!-- Sparkles on river -->
+  <g stroke="#B8EAFF" stroke-width="3" stroke-linecap="round" opacity="0.72">
+    <line x1="50" y1="392" x2="106" y2="392"/>
+    <line x1="92" y1="416" x2="152" y2="416"/>
+    <line x1="590" y1="472" x2="660" y2="472"/>
+    <line x1="650" y1="496" x2="730" y2="496"/>
+    <line x1="400" y1="494" x2="465" y2="494"/>
+  </g>
+  <!-- Near grassy river shore -->
+  <path d="M0 508 Q250 475 510 518 Q680 540 800 500 L800 600 L0 600 Z" fill="#63B85B"/>
+
+  <!-- Catenary Poles & Wires -->
+  <g stroke="#5A7188" stroke-width="3.2" fill="none">
+    <line x1="365" y1="164" x2="365" y2="372"/>
+    <line x1="322" y1="184" x2="404" y2="184"/>
+    <line x1="548" y1="196" x2="548" y2="350" stroke-width="2.8"/>
+    <line x1="512" y1="210" x2="582" y2="210" stroke-width="2.8"/>
+    <path d="M0 154 Q390 190 800 242" stroke="#475D73" stroke-width="1.8"/>
+    <path d="M0 170 Q390 202 800 250" stroke="#475D73" stroke-width="1.3"/>
+  </g>
+
+  <!-- Steel River Bridge -->
+  <path d="M0 442 L800 326 L800 388 L0 546 Z" fill="#D9DFE7" stroke="#243547" stroke-width="3"/>
+  <!-- Bridge Piers in river -->
+  <g fill="#B5C0CC" stroke="#243547" stroke-width="3">
+    <polygon points="155,512 216,500 216,568 155,568"/>
+    <polygon points="458,456 508,446 508,548 458,548"/>
+    <polygon points="680,414 718,406 718,522 680,522"/>
+  </g>
+  <!-- Blue Bridge Girder Trim -->
+  <path d="M0 506 L800 356 L800 374 L0 528 Z" fill="#2A75B8" stroke="#243547" stroke-width="2.4"/>
+  <!-- Rails -->
+  <path d="M0 468 L800 338" stroke="#475569" stroke-width="4"/>
+  <path d="M0 494 L800 350" stroke="#475569" stroke-width="4.5"/>
+
+  <!-- ==================== ODAKYU 5000 SERIES COMMUTER TRAIN ==================== -->
+  <!-- Underbody & Bogies -->
+  <g fill="#334155" stroke="#1E293B" stroke-width="2.5">
+    <polygon points="168,434 756,338 756,356 178,460"/>
+    <ellipse cx="264" cy="442" rx="16" ry="13" fill="#475569"/>
+    <ellipse cx="312" cy="433" rx="16" ry="13" fill="#475569"/>
+    <ellipse cx="526" cy="392" rx="13" ry="10" fill="#475569"/>
+    <ellipse cx="564" cy="385" rx="13" ry="10" fill="#475569"/>
+  </g>
+
+  <!-- Roof AC & Pantograph -->
+  <g fill="#DCE4EE" stroke="#243547" stroke-width="2.5">
+    <path d="M410 269 L436 222 L472 224 L444 269" fill="none" stroke="#334155" stroke-width="3"/>
+    <line x1="426" y1="220" x2="482" y2="223" stroke="#334155" stroke-width="3.5"/>
+    <rect x="284" y="255" width="95" height="13" rx="5" transform="rotate(0.9 332 261)"/>
+    <rect x="524" y="259" width="76" height="12" rx="4" transform="rotate(0.9 562 265)"/>
+  </g>
+
+  <!-- Wide Stainless Side Body -->
+  <path d="M254 266 L754 274 Q766 276 768 288 L768 342 L242 446 Z" fill="url(#steelOd)" stroke="#243547" stroke-width="3.2" stroke-linejoin="round"/>
+
+  <!-- Signature Odakyu 5000 Dual Blue Stripes (Imperial Blue + Sky Azure!) -->
+  <polygon points="254,270 756,277 756,285 252,283" fill="#0068B7"/>
+  <!-- Wide Side Imperial Blue Stripe -->
+  <polygon points="246,368 767,312 767,323 244,383" fill="#0068B7"/>
+  <!-- Crisp Sky Aqua Azure Stripe underneath -->
+  <polygon points="244,385 767,324 767,331 243,394" fill="#32B9F5"/>
+
+  <!-- Wide Bright Side Windows & Doors -->
+  <g stroke="#243547" stroke-width="2.4">
+    <polygon points="282,304 316,301 316,366 282,372" fill="#E3EDF7"/>
+    <polygon points="288,312 310,310 310,344 288,348" fill="#4175A6"/>
+
+    <!-- Wide Passenger Window 1 with happy kids -->
+    <polygon points="328,300 416,294 416,342 328,352" fill="#63A3D8"/>
+    <circle cx="356" cy="328" r="10.5" fill="#FFD9B8" stroke-width="1.8"/>
+    <path d="M346 324 Q356 314 366 324" fill="#3B2B23" stroke="none"/>
+    <circle cx="353" cy="328" r="1.3" fill="#243547" stroke="none"/>
+    <circle cx="359" cy="328" r="1.3" fill="#243547" stroke="none"/>
+    <circle cx="390" cy="325" r="10.5" fill="#FFD9B8" stroke-width="1.8"/>
+    <path d="M380 321 Q390 311 400 321" fill="#4A3224" stroke="none"/>
+    <circle cx="387" cy="325" r="1.3" fill="#243547" stroke="none"/>
+    <circle cx="393" cy="325" r="1.3" fill="#243547" stroke="none"/>
+
+    <polygon points="428,294 458,292 458,348 428,352" fill="#E3EDF7"/>
+    <polygon points="434,301 452,300 452,331 434,334" fill="#4175A6"/>
+
+    <polygon points="468,291 542,287 542,328 468,337" fill="#63A3D8"/>
+    <line x1="558" y1="274" x2="558" y2="378" stroke="#243547" stroke-width="3.4"/>
+
+    <polygon points="572,287 632,284 632,318 572,324" fill="#63A3D8"/>
+    <polygon points="642,284 666,283 666,324 642,327" fill="#E3EDF7"/>
+    <polygon points="674,283 726,281 726,310 674,315" fill="#63A3D8"/>
+    <polygon points="734,281 756,280 756,307 734,309" fill="#63A3D8"/>
+  </g>
+
+  <!-- Friendly Rounded Wide Front Face of Odakyu 5000 -->
+  <path d="M126 420 C122 365 130 302 152 278 C172 260 225 260 258 266 L246 446 L148 452 C132 452 128 438 126 420 Z" fill="url(#steelOd)" stroke="#243547" stroke-width="3.4" stroke-linejoin="round"/>
+
+  <!-- Sleek Dark Upper Front Windshield Band -->
+  <path d="M138 368 C140 326 148 294 164 282 C186 272 226 274 246 282 L238 366 Z" fill="#182438" stroke="#243547" stroke-width="2.4"/>
+  <!-- Glass Window -->
+  <path d="M146 358 C148 326 156 300 170 292 C190 285 222 287 238 294 L232 356 Z" fill="url(#winOd)"/>
+  <!-- Friendly Driver -->
+  <circle cx="204" cy="336" r="9.5" fill="#FAD7B8"/>
+  <path d="M194 331 L214 331 L212 324 L196 324 Z" fill="#0068B7"/>
+  <rect x="192" y="346" width="24" height="10" rx="3" fill="#1D4E89"/>
+  <!-- Reflection -->
+  <path d="M156 352 L172 296 L184 294 L168 352 Z" fill="#FFFFFF" opacity="0.22"/>
+
+  <!-- Signature Odakyu Dual Blue Wrap Stripes across Nose -->
+  <path d="M130 398 Q186 410 244 394 L242 414 Q186 430 130 416 Z" fill="#0068B7" stroke="#243547" stroke-width="2"/>
+  <path d="M130 418 Q186 432 242 416 L241 426 Q186 442 132 428 Z" fill="#32B9F5"/>
+
+  <!-- Glowing Rounded Smile Headlights -->
+  <ellipse cx="152" cy="382" rx="13" ry="6.5" fill="#FFF8B8" filter="url(#glowOd)" stroke="#D97706" stroke-width="1.5"/>
+  <ellipse cx="222" cy="378" rx="13" ry="6.5" fill="#FFF8B8" filter="url(#glowOd)" stroke="#D97706" stroke-width="1.5"/>
+
+  <!-- Little green bushes & white daisies on shore -->
+  <g>
+    <circle cx="46" cy="560" r="24" fill="#489E4A"/>
+    <circle cx="76" cy="570" r="20" fill="#5CB85C"/>
+    <circle cx="744" cy="566" r="28" fill="#489E4A"/>
+    <circle cx="712" cy="578" r="20" fill="#5CB85C"/>
+    <circle cx="620" cy="560" r="6" fill="#FFFFFF"/>
+    <circle cx="620" cy="560" r="2.4" fill="#F59E0B"/>
+    <circle cx="290" cy="564" r="6.5" fill="#FFFFFF"/>
+    <circle cx="290" cy="564" r="2.6" fill="#F59E0B"/>
+  </g>
+</svg>

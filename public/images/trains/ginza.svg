@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="skyGz" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6AC4F5"/>
+      <stop offset="56%" stop-color="#C2EBFF"/>
+      <stop offset="100%" stop-color="#FFF7E2"/>
+    </linearGradient>
+    <linearGradient id="yellowGz" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE056"/>
+      <stop offset="50%" stop-color="#FFCA28"/>
+      <stop offset="100%" stop-color="#F29F05"/>
+    </linearGradient>
+    <linearGradient id="glassGz" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5BA2D6"/>
+      <stop offset="100%" stop-color="#1E3D63"/>
+    </linearGradient>
+    <filter id="glowGz" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="800" height="600" fill="url(#skyGz)"/>
+
+  <!-- Clouds -->
+  <g fill="#FFFFFF" opacity="0.94">
+    <path d="M58 98 C58 80 82 70 102 78 C118 58 152 58 168 78 C188 76 202 88 200 102 Z"/>
+    <path d="M510 92 C510 74 532 64 552 72 C568 52 604 54 620 74 C640 72 656 84 654 98 L510 98 Z"/>
+  </g>
+
+  <!-- Asakusa Pagoda + Tokyo Skytree + City Skyline in background -->
+  <g>
+    <!-- Skytree silhouette -->
+    <polygon points="642,272 652,110 662,272" fill="#92BEDB"/>
+    <rect x="649" y="72" width="6" height="42" fill="#92BEDB"/>
+    <rect x="642" y="164" width="20" height="10" rx="3" fill="#7EAED0"/>
+    <!-- Red 5-story pagoda (Asakusa Senso-ji!) -->
+    <g fill="#C9453B" stroke="#7A2620" stroke-width="1.6">
+      <rect x="132" y="218" width="28" height="72"/>
+      <polygon points="118,224 146,210 174,224"/>
+      <polygon points="122,240 146,228 170,240"/>
+      <polygon points="124,256 146,245 168,256"/>
+      <polygon points="126,272 146,262 166,272"/>
+      <line x1="146" y1="194" x2="146" y2="212" stroke="#7A2620" stroke-width="2.5"/>
+    </g>
+    <!-- Warm City Buildings -->
+    <rect x="40" y="215" width="38" height="92" fill="#B2D0E6" rx="2"/>
+    <rect x="84" y="232" width="32" height="75" fill="#C4DDEE" rx="2"/>
+    <rect x="692" y="198" width="36" height="105" fill="#A5C8E1" rx="2"/>
+    <rect x="734" y="220" width="38" height="83" fill="#B8D5EA" rx="2"/>
+  </g>
+
+  <!-- Green Park & Sumida River -->
+  <path d="M0 305 Q220 288 440 302 Q640 290 800 306 L800 360 L0 360 Z" fill="#70C267"/>
+  <rect x="0" y="352" width="800" height="160" fill="#52B5E5"/>
+  <g stroke="#B8EAFF" stroke-width="3" stroke-linecap="round" opacity="0.72">
+    <line x1="48" y1="395" x2="108" y2="395"/>
+    <line x1="600" y1="468" x2="672" y2="468"/>
+    <line x1="664" y1="492" x2="736" y2="492"/>
+  </g>
+  <path d="M0 502 Q260 470 520 515 Q680 542 800 498 L800 600 L0 600 Z" fill="#63B85B"/>
+
+  <!-- Elevated Subway Viaduct (Shibuya/Asakusa elevated section!) -->
+  <path d="M0 444 L800 326 L800 398 L0 562 Z" fill="#DFD9CD" stroke="#243547" stroke-width="3"/>
+  <g fill="#B9B2A5" stroke="#243547" stroke-width="3">
+    <polygon points="154,528 218,515 218,600 154,600"/>
+    <polygon points="452,468 504,458 504,600 452,600"/>
+    <polygon points="676,424 716,416 716,600 676,600"/>
+  </g>
+  <polygon points="0,456 800,334 800,362 0,514" fill="#9E978C"/>
+  <!-- Third-rail style clean rails (Ginza Line uses third rail, no overhead wires!) -->
+  <path d="M0 470 L800 340" stroke="#475569" stroke-width="4"/>
+  <path d="M0 498 L800 352" stroke="#475569" stroke-width="4.5"/>
+  <path d="M0 516 L800 364 L800 386 L0 544 Z" fill="#EFECE5" stroke="#243547" stroke-width="2.5"/>
+
+  <!-- ==================== TOKYO METRO GINZA LINE 1000 SERIES (RETRO LEMON YELLOW!) ==================== -->
+  <!-- Underbody & Bogies -->
+  <g fill="#334155" stroke="#1E293B" stroke-width="2.5">
+    <polygon points="168,434 756,338 756,356 178,460"/>
+    <ellipse cx="264" cy="442" rx="16" ry="13" fill="#475569"/>
+    <ellipse cx="312" cy="433" rx="16" ry="13" fill="#475569"/>
+    <ellipse cx="526" cy="392" rx="13" ry="10" fill="#475569"/>
+    <ellipse cx="564" cy="385" rx="13" ry="10" fill="#475569"/>
+  </g>
+
+  <!-- Iconic Classic Maroon-Brown Roof (Signature Ginza 1000 Retro Homage!) -->
+  <path d="M168 274 C194 256 238 256 266 264 L754 274 Q762 275 764 282 L254 278 L158 286 Z" fill="#8C392B" stroke="#243547" stroke-width="2.8"/>
+
+  <!-- Full Vibrant Retro Lemon-Yellow Side Body -->
+  <path d="M254 272 L754 278 Q766 280 768 292 L768 342 L242 446 Z" fill="url(#yellowGz)" stroke="#243547" stroke-width="3.2" stroke-linejoin="round"/>
+
+  <!-- Classic Retro Maroon Roof Stripe + Cream Accent Band -->
+  <polygon points="254,274 756,280 756,288 252,288" fill="#8C392B"/>
+  <polygon points="247,366 767,312 767,320 245,378" fill="#FFF7D6"/>
+  <polygon points="245,379 767,321 767,326 244,386" fill="#C45328"/>
+
+  <!-- Side Windows & Doors -->
+  <g stroke="#243547" stroke-width="2.4">
+    <polygon points="282,306 316,303 316,364 282,370" fill="#FFE787"/>
+    <polygon points="288,314 310,312 310,344 288,348" fill="#3F6E9C"/>
+
+    <polygon points="328,302 416,296 416,340 328,350" fill="#63A3D8"/>
+    <circle cx="358" cy="328" r="10.5" fill="#FFD9B8" stroke-width="1.8"/>
+    <path d="M348 324 Q358 314 368 324" fill="#3B2B23" stroke="none"/>
+    <circle cx="392" cy="325" r="10.5" fill="#FFD9B8" stroke-width="1.8"/>
+    <path d="M382 321 Q392 311 402 321" fill="#4B3224" stroke="none"/>
+
+    <polygon points="428,296 458,294 458,346 428,350" fill="#FFE787"/>
+    <polygon points="434,303 452,302 452,330 434,333" fill="#3F6E9C"/>
+
+    <polygon points="468,293 542,289 542,327 468,335" fill="#63A3D8"/>
+    <line x1="558" y1="278" x2="558" y2="378" stroke="#243547" stroke-width="3.4"/>
+
+    <polygon points="572,289 632,286 632,317 572,323" fill="#63A3D8"/>
+    <polygon points="642,286 666,285 666,323 642,326" fill="#FFE787"/>
+    <polygon points="674,285 726,283 726,309 674,314" fill="#63A3D8"/>
+    <polygon points="734,283 756,282 756,306 734,308" fill="#63A3D8"/>
+  </g>
+
+  <!-- Charming Retro Rounded Yellow Front Face of Ginza Line 1000 -->
+  <path d="M126 420 C122 365 130 302 152 280 C172 264 226 264 258 272 L246 446 L146 452 C132 452 128 438 126 420 Z" fill="url(#yellowGz)" stroke="#243547" stroke-width="3.4" stroke-linejoin="round"/>
+
+  <!-- Classic Center Roof Headlight Cap -->
+  <ellipse cx="194" cy="274" rx="14" ry="7" fill="#8C392B" stroke="#243547" stroke-width="2"/>
+  <circle cx="194" cy="274" r="5" fill="#FFF9C4" filter="url(#glowGz)"/>
+
+  <!-- Three Classic Front Windows -->
+  <path d="M142 366 C144 330 152 302 164 294 L236 294 L230 364 Z" fill="#1E2C3E" stroke="#243547" stroke-width="2.4"/>
+  <path d="M148 360 C150 334 156 308 166 302 L190 302 L186 360 Z" fill="url(#glassGz)"/>
+  <path d="M196 302 L230 302 L226 358 L192 360 Z" fill="url(#glassGz)"/>
+  <!-- Friendly Driver -->
+  <circle cx="210" cy="340" r="9" fill="#FAD7B8"/>
+  <path d="M200 335 L220 335 L218 328 L202 328 Z" fill="#1F3B63"/>
+  <rect x="198" y="350" width="22" height="9" rx="3" fill="#254475"/>
+
+  <!-- Signature Round Retro Twin Headlights -->
+  <circle cx="152" cy="396" r="11" fill="#FFF8B8" filter="url(#glowGz)" stroke="#8C392B" stroke-width="2.4"/>
+  <circle cx="222" cy="392" r="11" fill="#FFF8B8" filter="url(#glowGz)" stroke="#8C392B" stroke-width="2.4"/>
+  <!-- Retro Cream & Rust Nose Accent Stripe -->
+  <path d="M132 422 L244 416 L243 426 L133 432 Z" fill="#FFF7D6"/>
+  <path d="M133 432 L243 426 L242 434 L135 440 Z" fill="#C45328"/>
+
+  <!-- Foreground happy park flowers -->
+  <g>
+    <circle cx="62" cy="560" r="7" fill="#FF8FAB"/>
+    <circle cx="62" cy="560" r="2.8" fill="#FFF3B0"/>
+    <circle cx="718" cy="562" r="8" fill="#FFE066"/>
+    <circle cx="718" cy="562" r="3" fill="#FFFFFF"/>
+    <circle cx="662" cy="576" r="6.5" fill="#FF8FAB"/>
+    <circle cx="662" cy="576" r="2.4" fill="#FFF3B0"/>
+  </g>
+</svg>

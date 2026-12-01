@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="skyCh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#69C2F5"/>
+      <stop offset="56%" stop-color="#C1EAFF"/>
+      <stop offset="100%" stop-color="#FFF5E6"/>
+    </linearGradient>
+    <linearGradient id="silverCh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="50%" stop-color="#ECEFF4"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="glassCh" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5B9ED2"/>
+      <stop offset="100%" stop-color="#1E3F66"/>
+    </linearGradient>
+    <filter id="glowCh" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="800" height="600" fill="url(#skyCh)"/>
+
+  <!-- Clouds -->
+  <g fill="#FFFFFF" opacity="0.94">
+    <path d="M62 96 C62 78 86 68 106 76 C122 56 156 56 172 76 C192 74 206 86 204 100 Z"/>
+    <path d="M476 84 C476 66 498 56 518 64 C536 42 574 44 590 66 C612 64 628 76 626 90 L476 90 Z"/>
+  </g>
+
+  <!-- Iconic Tokyo Station Red Brick Dome & Modern Towers in background -->
+  <g>
+    <rect x="46" y="182" width="38" height="145" fill="#A9CBE3" rx="3"/>
+    <rect x="92" y="156" width="46" height="171" fill="#94BEDA" rx="3"/>
+    <rect x="572" y="176" width="40" height="145" fill="#A9CBE3" rx="3"/>
+    <rect x="622" y="148" width="44" height="173" fill="#94BEDA" rx="3"/>
+    <rect x="676" y="188" width="38" height="133" fill="#B5D3E8" rx="3"/>
+    <!-- Tokyo Station Red Brick Hall -->
+    <rect x="150" y="252" width="160" height="72" fill="#C9614B" stroke="#7F3526" stroke-width="2"/>
+    <path d="M180 252 Q210 218 240 252 Z" fill="#5D738A" stroke="#36485C" stroke-width="2"/>
+    <rect x="164" y="268" width="14" height="22" rx="7" fill="#FFF1D6"/>
+    <rect x="190" y="268" width="14" height="22" rx="7" fill="#FFF1D6"/>
+    <rect x="216" y="268" width="14" height="22" rx="7" fill="#FFF1D6"/>
+    <rect x="242" y="268" width="14" height="22" rx="7" fill="#FFF1D6"/>
+    <rect x="268" y="268" width="14" height="22" rx="7" fill="#FFF1D6"/>
+  </g>
+
+  <!-- Lush green city park trees -->
+  <path d="M0 328 Q180 305 380 326 Q600 304 800 326 L800 600 L0 600 Z" fill="#6EC266"/>
+  <g fill="#4FA64B" stroke="#2D5A36" stroke-width="2">
+    <circle cx="54" cy="322" r="28"/>
+    <circle cx="98" cy="330" r="24"/>
+    <circle cx="742" cy="318" r="28"/>
+    <circle cx="702" cy="328" r="22"/>
+  </g>
+
+  <!-- Overhead Catenary -->
+  <g stroke="#5B6E82" stroke-width="3.2" fill="none">
+    <line x1="382" y1="162" x2="382" y2="375"/>
+    <line x1="336" y1="182" x2="420" y2="182"/>
+    <line x1="564" y1="196" x2="564" y2="352" stroke-width="2.8"/>
+    <line x1="528" y1="210" x2="596" y2="210" stroke-width="2.8"/>
+    <path d="M0 152 Q380 188 800 244" stroke="#47596C" stroke-width="1.8"/>
+    <path d="M0 168 Q380 200 800 252" stroke="#47596C" stroke-width="1.3"/>
+  </g>
+
+  <!-- Concrete Elevated Viaduct (Classic Chuo Line Elevated Track!) -->
+  <path d="M0 444 L800 326 L800 398 L0 562 Z" fill="#DDD8CE" stroke="#243547" stroke-width="3"/>
+  <!-- Red Brick Arches underneath (classic Chuo Manseibashi/Tokyo arches!) -->
+  <g fill="#C66D53" stroke="#243547" stroke-width="2.8">
+    <polygon points="0,562 800,398 800,530 0,600"/>
+  </g>
+  <g fill="#516859" stroke="#243547" stroke-width="2.6">
+    <path d="M55 600 L55 568 Q100 538 145 562 L145 600 Z"/>
+    <path d="M210 600 L210 536 Q256 506 302 530 L302 600 Z"/>
+    <path d="M366 588 L366 504 Q410 476 452 498 L452 572 Z"/>
+    <path d="M512 560 L512 476 Q552 450 590 470 L590 544 Z"/>
+    <path d="M642 536 L642 450 Q676 426 710 444 L710 520 Z"/>
+  </g>
+  <!-- Rails & Concrete Parapet -->
+  <polygon points="0,456 800,334 800,362 0,514" fill="#9E978C"/>
+  <path d="M0 470 L800 340" stroke="#475569" stroke-width="4"/>
+  <path d="M0 498 L800 352" stroke="#475569" stroke-width="4.5"/>
+  <path d="M0 516 L800 364 L800 386 L0 544 Z" fill="#EFECE5" stroke="#243547" stroke-width="2.5"/>
+
+  <!-- ==================== JR CHUO LINE E233 SERIES (VERMILION ORANGE) ==================== -->
+  <!-- Underbody & Bogies -->
+  <g fill="#334155" stroke="#1E293B" stroke-width="2.5">
+    <polygon points="168,434 756,338 756,356 178,460"/>
+    <ellipse cx="264" cy="442" rx="16" ry="13" fill="#475569"/>
+    <ellipse cx="312" cy="433" rx="16" ry="13" fill="#475569"/>
+    <ellipse cx="526" cy="392" rx="13" ry="10" fill="#475569"/>
+    <ellipse cx="564" cy="385" rx="13" ry="10" fill="#475569"/>
+  </g>
+
+  <!-- Roof AC & Pantograph -->
+  <g fill="#DCE4EE" stroke="#243547" stroke-width="2.5">
+    <path d="M410 269 L436 222 L472 224 L444 269" fill="none" stroke="#334155" stroke-width="3"/>
+    <line x1="426" y1="220" x2="482" y2="223" stroke="#334155" stroke-width="3.5"/>
+    <rect x="286" y="255" width="96" height="13" rx="5" transform="rotate(0.9 334 261)"/>
+    <rect x="524" y="259" width="76" height="12" rx="4" transform="rotate(0.9 562 265)"/>
+  </g>
+
+  <!-- Stainless Silver Side Body -->
+  <path d="M254 266 L754 274 Q766 276 768 288 L768 342 L242 446 Z" fill="url(#silverCh)" stroke="#243547" stroke-width="3.2" stroke-linejoin="round"/>
+
+  <!-- Signature Unmistakable Chuo Line Vermilion Orange Bands! -->
+  <polygon points="254,270 756,277 756,287 252,286" fill="#F15A22"/>
+  <polygon points="246,368 767,312 767,330 243,394" fill="#F15A22"/>
+
+  <!-- Side Doors & Windows -->
+  <g stroke="#243547" stroke-width="2.4">
+    <polygon points="282,304 316,301 316,366 282,372" fill="#E3EAF2"/>
+    <polygon points="288,312 310,310 310,344 288,348" fill="#4272A0"/>
+
+    <polygon points="328,300 416,294 416,342 328,352" fill="#63A3D8"/>
+    <circle cx="358" cy="328" r="10.5" fill="#FFD9B8" stroke-width="1.8"/>
+    <path d="M348 324 Q358 314 368 324" fill="#3B2B23" stroke="none"/>
+    <circle cx="392" cy="325" r="10.5" fill="#FFD9B8" stroke-width="1.8"/>
+    <path d="M382 321 Q392 311 402 321" fill="#4B3224" stroke="none"/>
+
+    <polygon points="428,294 458,292 458,348 428,352" fill="#E3EAF2"/>
+    <polygon points="434,301 452,300 452,331 434,334" fill="#4272A0"/>
+
+    <polygon points="468,291 542,287 542,328 468,337" fill="#63A3D8"/>
+    <line x1="558" y1="274" x2="558" y2="378" stroke="#243547" stroke-width="3.4"/>
+
+    <polygon points="572,287 632,284 632,318 572,324" fill="#63A3D8"/>
+    <polygon points="642,284 666,283 666,324 642,327" fill="#E3EAF2"/>
+    <polygon points="674,283 726,281 726,310 674,315" fill="#63A3D8"/>
+    <polygon points="734,281 756,280 756,307 734,309" fill="#63A3D8"/>
+  </g>
+
+  <!-- Iconic JR E233 Front Face (White Frame + Bold Vermilion Orange Lower Band) -->
+  <path d="M126 420 C122 365 130 302 150 278 C170 262 224 260 258 266 L246 446 L146 452 C132 452 128 438 126 420 Z" fill="#FFFFFF" stroke="#243547" stroke-width="3.4" stroke-linejoin="round"/>
+  <!-- Orange Wrap Stripe across front -->
+  <path d="M128 388 L248 380 L245 436 L132 442 Z" fill="#F15A22" stroke="#243547" stroke-width="2.2"/>
+  <!-- Black Upper Face & Windshield -->
+  <path d="M138 380 C140 330 148 294 164 282 C186 273 226 274 246 282 L238 374 Z" fill="#182334" stroke="#243547" stroke-width="2.4"/>
+  <!-- Top LED Glow Bar -->
+  <rect x="164" y="286" width="60" height="12" rx="4" fill="#FF922B"/>
+  <!-- Headlights at Top Corners (Signature E233 Feature!) -->
+  <rect x="148" y="288" width="12" height="10" rx="3" fill="#FFF8B8" filter="url(#glowCh)"/>
+  <rect x="228" y="286" width="12" height="10" rx="3" fill="#FFF8B8" filter="url(#glowCh)"/>
+  <!-- Front Windshield -->
+  <path d="M148 368 C150 338 156 314 168 306 L234 304 L230 364 Z" fill="url(#glassCh)"/>
+  <!-- Friendly Driver -->
+  <circle cx="204" cy="344" r="9.5" fill="#FAD7B8"/>
+  <path d="M194 339 L214 339 L212 332 L196 332 Z" fill="#1F3B63"/>
+  <rect x="192" y="354" width="24" height="10" rx="3" fill="#254475"/>
+  <!-- Reflection -->
+  <path d="M158 364 L172 308 L184 308 L170 364 Z" fill="#FFFFFF" opacity="0.22"/>
+</svg>

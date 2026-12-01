@@ -75,7 +75,7 @@ async function run() {
   console.log('[PASS] 6. 携带有效 Cookie 访问受保护页面与资源正常放行');
 
   // 7. Tampered cookie rejected
-  const tampered = cookiePair.slice(0, -2) + '00';
+  const tampered = cookiePair.slice(0, -2) + (cookiePair.endsWith('00') ? 'ff' : '00');
   const rTamper = await proxy(
     new Request('https://island.example.com/math', {
       headers: { accept: 'text/html', cookie: tampered },
