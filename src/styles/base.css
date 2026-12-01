@@ -337,6 +337,9 @@
     linear-gradient(to bottom,transparent calc(50% - 0.5px),rgba(235,140,120,.38) 50%,transparent calc(50% + 0.5px)),
     #fff;
  }
+ .dt-tianzige-row{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:4px}
+ .dt-tianzige.sm{width:42px;height:42px;font-size:26px;border-radius:8px;border-width:1.5px}
+ .dt-start-btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
  .dt-en-word{font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:23px;font-weight:800;color:#1F4D8C;line-height:1.25;word-break:break-word;margin-top:8px}
  .dt-ans-sub{font-size:13px;font-weight:800;color:#5c6a85}
  .dt-ans-mean{font-size:12px;color:#737b92;line-height:1.4}

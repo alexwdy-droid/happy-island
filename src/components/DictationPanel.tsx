@@ -23,6 +23,8 @@ export interface DictationGroup {
   id: string;
   label: string;
   items: DictationEntry[];
+  /** 可选显示词数（用于未按需加载的年级提前展示真实字数） */
+  countHint?: number;
 }
 
 interface DictationPanelProps {
@@ -32,6 +34,9 @@ interface DictationPanelProps {
   subtitle: string;
   groups: DictationGroup[];
   defaultGroupId?: string;
+  onSelectGroup?: (groupId: string) => void;
+  loading?: boolean;
+  customSlot?: React.ReactNode;
 }
 
 type Stage = 'setup' | 'running' | 'review' | 'done';
@@ -52,6 +57,9 @@ export function DictationPanel({
   subtitle,
   groups,
   defaultGroupId,
+  onSelectGroup,
+  loading = false,
+  customSlot,
 }: DictationPanelProps) {
   const [groupId, setGroupId] = useState<string>(() => defaultGroupId || groups[0]?.id || '');
   const [count, setCount] = useState<number>(8);
@@ -101,7 +109,10 @@ export function DictationPanel({
     (item: DictationEntry, position: number) => {
       if (mode === 'zh') {
         const num = position + 1;
-        const text = `第${num}个，${item.hintWord}。${item.hintWord}的「${item.answer}」。再听一遍：${item.hintWord}。`;
+        const text =
+          item.answer.length > 1
+            ? `第${num}个，${item.answer}。再听一遍：${item.answer}。`
+            : `第${num}个，${item.hintWord}。${item.hintWord}的「${item.answer}」。再听一遍：${item.hintWord}。`;
         speakZh(text, 0.9);
       } else if (enStyle === 'en-zh') {
         const num = position + 1;
@@ -296,12 +307,16 @@ export function DictationPanel({
                   key={g.id}
                   type="button"
                   className={`hz-chip${g.id === groupId ? ' on' : ''}`}
-                  onClick={() => setGroupId(g.id)}
+                  onClick={() => {
+                    setGroupId(g.id);
+                    onSelectGroup?.(g.id);
+                  }}
                 >
-                  {g.label}（{g.items.length}）
+                  {g.label}（{g.countHint ?? g.items.length}）
                 </button>
               ))}
             </div>
+            {customSlot}
           </div>
 
           {mode === 'en' && (
@@ -366,8 +381,17 @@ export function DictationPanel({
           </div>
 
           <div className="btn-row">
-            <button type="button" className="btn primary dt-start-btn" onClick={() => startSession()}>
-              🚀 开始自动报听写
+            <button
+              type="button"
+              className="btn primary dt-start-btn"
+              disabled={loading || !activeGroup?.items.length}
+              onClick={() => startSession()}
+            >
+              {loading
+                ? '⏳ 正在加载本册字库...'
+                : !activeGroup?.items.length
+                  ? '✍️ 请先输入要听写的生字/词语'
+                  : '🚀 开始自动报听写'}
             </button>
           </div>
         </div>
@@ -481,7 +505,17 @@ export function DictationPanel({
                   >
                     <span className="dt-ans-num">#{i + 1}</span>
                     {mode === 'zh' ? (
-                      <span className="dt-tianzige">{it.answer}</span>
+                      it.answer.length <= 1 ? (
+                        <span className="dt-tianzige">{it.answer}</span>
+                      ) : (
+                        <span className="dt-tianzige-row">
+                          {[...it.answer].map((ch, k) => (
+                            <span key={k} className="dt-tianzige sm">
+                              {ch}
+                            </span>
+                          ))}
+                        </span>
+                      )
                     ) : (
                       <span className="dt-en-word">{it.answer}</span>
                     )}

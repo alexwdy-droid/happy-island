@@ -19,7 +19,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'hanzi',
     title: '汉字字词练习',
-    subtitle: '认读 · 描红 · 自动报听写',
+    subtitle: '人教版全套一二类字 · 笔顺 · 自动听写',
     icon: '🈶',
     colors: ['#FFE9CB', '#FFC98B'],
     component: lazy(() => import('./hanzi')),
