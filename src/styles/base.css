@@ -234,6 +234,29 @@
  }
  .parent-entry-btn:hover{background:#fff;border-color:#ffb3ce;color:#3b3f55}
  .parent-entry-btn:active{transform:scale(.97)}
+ .zh-voice-bar{
+  background:rgba(255,255,255,.92);border-radius:18px;padding:10px 14px;
+  box-shadow:var(--shadow);margin-bottom:12px;border:1.5px solid #f0e8ff;
+ }
+ .zvb-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .zvb-label{font-size:13px;font-weight:800;color:#5d4685;white-space:nowrap}
+ .zvb-select{
+  flex:1;min-width:150px;max-width:280px;padding:6px 10px;border-radius:12px;
+  border:1.5px solid #e3dcf5;background:#faf8ff;color:var(--ink);
+  font-family:inherit;font-size:12.5px;font-weight:700;outline:none;
+ }
+ .zvb-speeds{display:flex;gap:4px;background:#f3effb;padding:3px;border-radius:999px}
+ .zvb-pill{
+  border:none;border-radius:999px;padding:5px 10px;background:#f3effb;color:#5d4685;
+  font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+ }
+ .zvb-speeds .zvb-pill{background:transparent}
+ .zvb-speeds .zvb-pill.on{background:#fff;color:#7b42c4;box-shadow:0 2px 6px rgba(105,65,198,.16)}
+ .zvb-tip-btn{
+  border:none;background:none;color:#8a7ca8;font-family:inherit;font-size:12px;
+  font-weight:700;cursor:pointer;text-decoration:underline;margin-left:auto;
+ }
+ .zvb-tip{margin:8px 0 0;font-size:12px;color:#6f6488;line-height:1.65;background:#faf7ff;padding:8px 10px;border-radius:12px}
  .island-loading{
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   min-height:280px;gap:12px;color:var(--muted);font-weight:700;font-size:15px;

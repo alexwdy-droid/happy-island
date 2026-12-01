@@ -1,6 +1,6 @@
 import { unlockAudioContext } from './sfx';
 
-/** 统一多语种语音合成引擎（美式英语 / 中国大陆普通话 / 日语）+ iOS/iPadOS 手势解锁 */
+/** 统一多语种语音合成引擎（美式英语 / 中国大陆普通话智能选声与长文分句停顿 / 日语）+ iOS/iPadOS 手势解锁 */
 
 export interface SpeechPart {
   text: string;
@@ -22,12 +22,16 @@ const US_PREF = [
   /natural|neural/i,
 ];
 
+const ZH_VOICE_PREF_KEY = 'hi-zh-voice';
+const ZH_RATE_PREF_KEY = 'hi-zh-rate';
+
 let voicesCache: SpeechSynthesisVoice[] = [];
 let speechGen = 0;
 let gestureUnlocked = false;
 const voiceTipsShown = new Set<string>();
 const speechStoppers = new Set<() => void>();
 const unlockHooks = new Set<() => void>();
+const voiceChangeListeners = new Set<() => void>();
 
 export function getSpeechGen(): number {
   return speechGen;
@@ -52,10 +56,24 @@ export function registerUnlockHook(fn: () => void): () => void {
   };
 }
 
+export function onVoicesChanged(fn: () => void): () => void {
+  voiceChangeListeners.add(fn);
+  return () => {
+    voiceChangeListeners.delete(fn);
+  };
+}
+
 export function loadVoices(): void {
   if (!('speechSynthesis' in window)) return;
   try {
     voicesCache = window.speechSynthesis.getVoices() || [];
+    voiceChangeListeners.forEach((fn) => {
+      try {
+        fn();
+      } catch {
+        // ignore
+      }
+    });
   } catch {
     // ignore
   }
@@ -135,25 +153,89 @@ function pickEnVoice(): SpeechSynthesisVoice | null {
   return cloud || pool[0];
 }
 
-function pickZhVoice(): SpeechSynthesisVoice | null {
+function scoreZhVoice(v: SpeechSynthesisVoice): number {
+  const name = v.name || '';
+  const lang = v.lang || '';
+  let n = 0;
+  if (/^zh[-_]?CN/i.test(lang) || /^cmn[-_]?CN/i.test(lang)) n += 50;
+  if (/cmn[-_]?Hans|zh[-_]Hans/i.test(lang)) n += 25;
+
+  // 第一梯队：神经网络 / 在线自然人声（微软晓晓/晓伊 Natural、Google 普通话）
+  if (/microsoft.*(xiaoxiao|xiaoyi|yunxi|yunyang|xiaochen|xiaohan).*online|natural|neural/i.test(name)) n += 130;
+  if (/google\s*普通话|google.*chinese/i.test(name)) n += 115;
+
+  // 第二梯队：Apple Siri / Premium / Enhanced 高清本地语音
+  if (/siri|premium|enhanced|增强|高品质/i.test(name)) n += 95;
+
+  // 第三梯队：云端在线语音通常比系统基础离线语音更自然
+  if (v.localService === false) n += 45;
+
+  // 常见友好中文女声/童声名称微加分
+  if (/xiaoxiao|xiaoyi|yunxi|yunyang|yue|lili|ting-?ting|普通话|简体/i.test(name)) n += 18;
+
+  // 惩罚明显机械感/趣味变声的旧版语音
+  if (/compact|eloquence|reed|sandy|shelley|grandpa|grandma|eddy|flo|rocko|whisper|zarvox|trinoids|bubbles|boing|bells|cellos|wobble|bahh|superstar/i.test(name)) {
+    n -= 45;
+  }
+  return n;
+}
+
+/** 列出当前设备全部可用的中国大陆普通话语音（按自然度从高到低排序） */
+export function getZhVoices(): SpeechSynthesisVoice[] {
   if (!voicesCache.length) loadVoices();
-  const vs = voicesCache;
   const bad = /yue|HK|TW|MO|Cantonese|粤|國語|台湾|臺灣|香港/i;
-  const mainland = vs.filter((v) => {
+  const mainland = voicesCache.filter((v) => {
     const tag = `${v.lang || ''} ${v.name || ''}`;
     if (bad.test(tag)) return false;
     return /^(zh[-_]?CN|cmn[-_]?Hans|cmn[-_]?CN|zh[-_]Hans)/i.test(v.lang || '');
   });
-  if (!mainland.length) return null;
-  const score = (v: SpeechSynthesisVoice): number => {
-    let n = 0;
-    if (/^zh[-_]?CN/i.test(v.lang) || /^cmn[-_]?CN/i.test(v.lang)) n += 50;
-    if (/cmn[-_]?Hans|zh[-_]Hans/i.test(v.lang)) n += 25;
-    if (/xiaoxiao|xiaoyi|yunxi|yunyang|huihui|yaoyao|kangkang|nanan|ting-?ting|google 普通话|lili|mandarin|普通话|简体/i.test(v.name)) n += 20;
-    if (/natural|neural|online|premium/i.test(v.name)) n += 8;
-    return n;
-  };
-  return mainland.slice().sort((a, b) => score(b) - score(a))[0];
+  return mainland.slice().sort((a, b) => scoreZhVoice(b) - scoreZhVoice(a));
+}
+
+export function getPreferredZhVoiceName(): string {
+  try {
+    return window.localStorage.getItem(ZH_VOICE_PREF_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setPreferredZhVoiceName(name: string): void {
+  try {
+    if (name) window.localStorage.setItem(ZH_VOICE_PREF_KEY, name);
+    else window.localStorage.removeItem(ZH_VOICE_PREF_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function getZhSpeechRate(): number {
+  try {
+    const raw = parseFloat(window.localStorage.getItem(ZH_RATE_PREF_KEY) || '');
+    if (Number.isFinite(raw) && raw >= 0.7 && raw <= 1.3) return raw;
+  } catch {
+    // ignore
+  }
+  return 0.96;
+}
+
+export function setZhSpeechRate(rate: number): void {
+  try {
+    window.localStorage.setItem(ZH_RATE_PREF_KEY, String(rate));
+  } catch {
+    // ignore
+  }
+}
+
+export function pickZhVoice(): SpeechSynthesisVoice | null {
+  const list = getZhVoices();
+  if (!list.length) return null;
+  const preferred = getPreferredZhVoiceName();
+  if (preferred) {
+    const exact = list.find((v) => v.name === preferred);
+    if (exact) return exact;
+  }
+  return list[0];
 }
 
 function pickJaVoice(): SpeechSynthesisVoice | null {
@@ -171,6 +253,49 @@ function pickJaVoice(): SpeechSynthesisVoice | null {
     return n;
   };
   return pool.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+/** 将长中文文本按段落/句号/长逗号拆分为自然短句并赋予合适呼吸停顿，消除机械连读与 Chrome 长文截断 */
+function splitZhIntoNaturalChunks(raw: string): Array<{ text: string; pauseMs: number }> {
+  const cleaned = raw.replace(/\r\n/g, '\n').trim();
+  if (!cleaned) return [];
+
+  const chunks: Array<{ text: string; pauseMs: number }> = [];
+  const paragraphs = cleaned.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+
+  for (let pi = 0; pi < paragraphs.length; pi++) {
+    const para = paragraphs[pi];
+    // 按句末标点切分，保留标点语调
+    const sentences = para.match(/[^。！？!?；;]+[。！？!?；;]?/g) || [para];
+    for (let si = 0; si < sentences.length; si++) {
+      const sent = sentences[si].trim();
+      if (!sent) continue;
+      const isParaEnd = si === sentences.length - 1 && pi < paragraphs.length - 1;
+      const sentencePause = isParaEnd ? 520 : 340;
+
+      if (sent.length <= 36) {
+        chunks.push({ text: sent, pauseMs: sentencePause });
+      } else {
+        // 超过 36 字的长句按逗号/顿号/冒号轻度分气口
+        const clauses = sent.match(/[^，,、：:]+[，,、：:]?/g) || [sent];
+        let buf = '';
+        for (let ci = 0; ci < clauses.length; ci++) {
+          const part = clauses[ci].trim();
+          if (!part) continue;
+          if (buf && buf.length + part.length > 34) {
+            chunks.push({ text: buf, pauseMs: 170 });
+            buf = part;
+          } else {
+            buf += part;
+          }
+        }
+        if (buf) {
+          chunks.push({ text: buf, pauseMs: sentencePause });
+        }
+      }
+    }
+  }
+  return chunks;
 }
 
 export function speakSeq(parts: SpeechPart[], rate?: number): void {
@@ -234,16 +359,57 @@ export function speakZh(text: string, rate?: number, tried?: boolean, prevGen?: 
     return;
   }
   if (gen !== speechGen) return;
+
+  const userRate = getZhSpeechRate();
+  // 短字词尊重模块传入语速（如汉字/拼音慢读 0.8），长句/作文则使用更自然的用户偏好语速
+  const isLongText = text.length > 24 || /[\n。！？!?]/.test(text);
+  const finalRate = isLongText ? userRate : (rate || userRate);
+  const finalPitch = isLongText ? 1.03 : 1;
+
   try {
     window.speechSynthesis.cancel();
     unlockSpeech();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = v;
-    u.lang = 'zh-CN';
-    u.rate = rate || 0.9;
-    u.pitch = 1;
-    u.volume = 1;
-    window.speechSynthesis.speak(u);
+
+    if (!isLongText) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = v;
+      u.lang = 'zh-CN';
+      u.rate = finalRate;
+      u.pitch = finalPitch;
+      u.volume = 1;
+      window.speechSynthesis.speak(u);
+      return;
+    }
+
+    const chunks = splitZhIntoNaturalChunks(text);
+    if (!chunks.length) return;
+    let idx = 0;
+    const speakNext = () => {
+      if (gen !== speechGen || idx >= chunks.length) return;
+      const chunk = chunks[idx++];
+      try {
+        const u = new SpeechSynthesisUtterance(chunk.text);
+        u.voice = v;
+        u.lang = 'zh-CN';
+        u.rate = finalRate;
+        u.pitch = finalPitch;
+        u.volume = 1;
+        u.onend = () => {
+          if (gen === speechGen && idx < chunks.length) {
+            window.setTimeout(speakNext, chunk.pauseMs);
+          }
+        };
+        u.onerror = (ev) => {
+          if (gen !== speechGen || (ev && (ev.error === 'canceled' || ev.error === 'interrupted'))) return;
+          if (idx < chunks.length) window.setTimeout(speakNext, 180);
+        };
+        window.speechSynthesis.speak(u);
+      } catch {
+        // ignore
+      }
+    };
+    // 给 cancel() 留出极短缓冲，避免 Safari/Chrome 吞掉第一句开头
+    window.setTimeout(speakNext, 40);
   } catch {
     // ignore
   }
