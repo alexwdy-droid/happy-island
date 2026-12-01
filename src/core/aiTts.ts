@@ -86,7 +86,7 @@ export interface TtsStatus {
 }
 
 const ENABLED_KEY = 'hi-ai-tts-on';
-const CACHE_NAME = 'island-ai-tts-v5';
+const CACHE_NAME = 'island-ai-tts-v6';
 
 let cachedStatus: TtsStatus | null = null;
 let statusPromise: Promise<TtsStatus> | null = null;
@@ -506,17 +506,23 @@ function speakCloudSeq(
           continue;
         }
 
-        const curPromise = nextPromise || getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, rateOf(item));
+        const curPromise: Promise<FetchAudioRes> =
+          nextPromise || getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, rateOf(item));
         nextPromise = null;
 
-        // 预取下一句，消除步骤间等待延迟
+        // 预取下一句（若与当前完全相同，直接复用同一个请求，不发重复请求）
         if (i + 1 < parts.length) {
           const nextItem = parts[i + 1];
           const nextTxt = (typeof nextItem === 'string' ? nextItem : nextItem.text).trim();
+          const nextRate = rateOf(nextItem);
           if (nextTxt) {
-            nextPromise = getOrFetchAudioUrl(nextTxt, voice, lang, st.provider, ctrl.signal, rateOf(nextItem)).catch(
-              () => ({ ok: false, status: 0 }) as FetchAudioRes,
-            );
+            if (nextTxt === txt && nextRate === rateOf(item)) {
+              nextPromise = curPromise;
+            } else {
+              nextPromise = getOrFetchAudioUrl(nextTxt, voice, lang, st.provider, ctrl.signal, nextRate).catch(
+                () => ({ ok: false, status: 0 }) as FetchAudioRes,
+              );
+            }
           }
         }
 

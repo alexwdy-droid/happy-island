@@ -220,6 +220,15 @@ async function callGoogleTtsApi(
   });
 }
 
+/** 检测是否为孤立单字/单假名（如 "い"、"い。 い。"、"阿"），Chirp 3 HD 生成式模型对单字易吞音/静音，改用确定性音素级 Neural2/WaveNet 保证 100% 清晰发音 */
+export function isIsolatedSingleChar(text: string): boolean {
+  const segs = text
+    .split(/[\s。！？!?.,、，·・]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return segs.length > 0 && segs.every((seg) => Array.from(seg).length <= 1);
+}
+
 async function synthesizeGoogleCloud(
   text: string,
   requestedVoice: string,
@@ -236,18 +245,51 @@ async function synthesizeGoogleCloud(
       ? Math.max(0.75, Math.min(1.15, requestedRate))
       : defaultRate;
 
+  const isMalePersona =
+    /-(Puck|Charon|Fenrir|Orus)$/i.test(voiceName) ||
+    voiceName === 'cmn-CN-Wavenet-B' ||
+    voiceName === 'cmn-CN-Wavenet-C' ||
+    voiceName === 'ja-JP-Neural2-C' ||
+    voiceName === 'ja-JP-Neural2-D' ||
+    voiceName === 'en-US-Neural2-D';
+  const deterministicVoice = isMalePersona ? GOOGLE_FALLBACK_VOICE_MALE[lang] : GOOGLE_FALLBACK_VOICE_FEMALE[lang];
+
   let usedVoice = voiceName;
   let usedFallback = false;
-  let upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
 
-  // 若 Chirp 3: HD 临时出错，按同性别无缝降级到经典 WaveNet / Neural2，绝不静音
-  if (!upstream.ok && usedVoice.includes('Chirp3-HD')) {
-    const errText = await upstream.text().catch(() => '');
-    console.warn(`[api/tts google] ${usedVoice} HTTP ${upstream.status}, falling back:`, errText.slice(0, 240));
-    const isMale = /-(Puck|Charon|Fenrir|Orus)$/i.test(usedVoice);
-    usedVoice = isMale ? GOOGLE_FALLBACK_VOICE_MALE[lang] : GOOGLE_FALLBACK_VOICE_FEMALE[lang];
+  // 单字/单假名发音训练直接使用音素级 Neural2/WaveNet，避免 Chirp 3 HD 吞音或输出静音
+  if (usedVoice.includes('Chirp3-HD') && isIsolatedSingleChar(text)) {
+    usedVoice = deterministicVoice;
+  }
+
+  let upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
+  let mp3Buffer: Buffer | null = null;
+
+  if (upstream.ok) {
+    const data = (await upstream.json()) as { audioContent?: string };
+    if (data.audioContent) {
+      mp3Buffer = Buffer.from(data.audioContent, 'base64');
+    }
+  }
+
+  // 若 Chirp 3: HD 出错或输出异常极短静音片段（< 1000 字节），按同性别无缝降级重试
+  if (usedVoice.includes('Chirp3-HD') && (!upstream.ok || !mp3Buffer || mp3Buffer.length < 1000)) {
+    if (!upstream.ok) {
+      const errText = await upstream.text().catch(() => '');
+      console.warn(`[api/tts google] ${usedVoice} HTTP ${upstream.status}, falling back:`, errText.slice(0, 240));
+    } else {
+      console.warn(`[api/tts google] ${usedVoice} returned tiny audio (${mp3Buffer?.length || 0}B), falling back`);
+    }
+    usedVoice = deterministicVoice;
     usedFallback = true;
+    mp3Buffer = null;
     upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
+    if (upstream.ok) {
+      const data = (await upstream.json()) as { audioContent?: string };
+      if (data.audioContent) {
+        mp3Buffer = Buffer.from(data.audioContent, 'base64');
+      }
+    }
   }
 
   if (!upstream.ok) {
@@ -260,13 +302,11 @@ async function synthesizeGoogleCloud(
     );
   }
 
-  const data = (await upstream.json()) as { audioContent?: string };
-  if (!data.audioContent) {
+  if (!mp3Buffer || !mp3Buffer.length) {
     metric('tts.request', 1, { provider: 'google', status: 'empty_audio' });
     return jsonResponse({ ok: false, error: 'Empty audioContent' }, 502);
   }
 
-  const mp3Buffer = Buffer.from(data.audioContent, 'base64');
   metric('tts.request', 1, { provider: 'google', status: 'ok', lang });
   metric('tts.duration_ms', Date.now() - startMs);
 
