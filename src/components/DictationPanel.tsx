@@ -375,7 +375,7 @@ export function DictationPanel({
 
       {stage === 'running' && currentItem && (
         <div className="dt-running">
-          <div className="quiz-bar">
+          <div className="dt-meta-bar">
             <span className="q-badge">
               第 {idx + 1} / {queue.length} 题
             </span>

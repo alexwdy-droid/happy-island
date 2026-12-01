@@ -178,7 +178,8 @@ export function createTrainsController(container: HTMLElement) {
     const isListen = item.kind === 'listen';
     return (
       '<div class="ka-stage tr-quiz-stage">' +
-      `<div class="quiz-bar"><span class="q-badge">第 ${quizIdx + 1} / ${QUIZ_LEN} 题</span><span class="q-score">答对 ${quizScore} 题</span></div>` +
+      `<div class="dt-meta-bar"><span class="q-badge">第 ${quizIdx + 1} / ${QUIZ_LEN} 题</span><span class="q-score">答对 ${quizScore} 题</span></div>` +
+      `<div class="quiz-bar"><i style="width:${(quizIdx / QUIZ_LEN) * 100}%"></i></div>` +
       (item.img
         ? `<div class="tr-quiz-img"><img src="${escAttr(item.img)}" alt="电车配图" /></div>`
         : '') +
