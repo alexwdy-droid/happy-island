@@ -24,11 +24,18 @@ import {
   type SrsCard,
   type SrsQuality,
 } from './jpSrs';
+import {
+  JP_VOCAB_LIST,
+  VOCAB_CATEGORIES,
+  type JpVocabItem,
+  type VocabCategory,
+} from './jpVocabData';
 import './jp.css';
 
-type JpTab = 'scenes' | 'speak' | 'exam' | 'srs';
+type JpTab = 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs';
 type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
+type VocabMode = 'card' | 'quiz' | 'list';
 type ExamSub = 'kanji' | 'grammar' | 'listen';
 
 interface JpVoicePreset {
@@ -164,7 +171,16 @@ export default function JpProIsland() {
   const [playingLine, setPlayingLine] = useState<number>(-1);
   const [revealedBlindIdx, setRevealedBlindIdx] = useState<number>(-1);
 
-  // Tab 2: 开口回译
+  // Tab 2: 核心词汇
+  const [vocabCat, setVocabCat] = useState<'all' | VocabCategory>('all');
+  const [vocabMode, setVocabMode] = useState<VocabMode>('card');
+  const [vocabIdx, setVocabIdx] = useState<number>(0);
+  const [vocabFlipped, setVocabFlipped] = useState<boolean>(false);
+  const [vocabShowFrontKana, setVocabShowFrontKana] = useState<boolean>(true);
+  const [vocabBlindQuiz, setVocabBlindQuiz] = useState<boolean>(false);
+  const [vocabPicked, setVocabPicked] = useState<string | null>(null);
+
+  // Tab 3: 开口回译
   const [speakIdx, setSpeakIdx] = useState<number>(0);
   const [speakFlipped, setSpeakFlipped] = useState<boolean>(false);
   const [speakShowRuby, setSpeakShowRuby] = useState<boolean>(true);
@@ -269,7 +285,58 @@ export default function JpProIsland() {
     }
   };
 
-  /* ---------- Tab 2: 开口回译数据 ---------- */
+  /* ---------- Tab 2: 核心词汇数据 ---------- */
+  const filteredVocab = useMemo(
+    () =>
+      JP_VOCAB_LIST.filter(
+        (v) => matchLevel(v.level) && (vocabCat === 'all' || v.cat === vocabCat),
+      ),
+    [matchLevel, vocabCat],
+  );
+  const curVocab: JpVocabItem =
+    filteredVocab[vocabIdx % Math.max(1, filteredVocab.length)] || JP_VOCAB_LIST[0];
+
+  const vocabQuizOptions = useMemo(() => {
+    const pool = JP_VOCAB_LIST.filter((v) => v.id !== curVocab.id && v.zh !== curVocab.zh);
+    const sameCat = pool.filter((v) => v.cat === curVocab.cat);
+    const distractors = shuffle(sameCat.length >= 3 ? sameCat : pool)
+      .slice(0, 3)
+      .map((v) => v.zh);
+    return shuffle([curVocab.zh, ...distractors]);
+  }, [curVocab.id, curVocab.cat, curVocab.zh]);
+
+  const vocabToSrsInput = (v: JpVocabItem) => ({
+    id: v.id,
+    level: v.level,
+    kind: 'kanji' as const,
+    jpRuby: v.word === v.reading ? v.word : `{${v.word}|${v.reading}}`,
+    zh: `${v.zh}（${v.pos}）`,
+    note: `${v.tip}｜例：${stripRuby(v.exampleRuby)}（${v.exampleZh}）`,
+    altRegister: v.exampleRuby,
+  });
+
+  const handleRateVocab = (q: SrsQuality) => {
+    setSrsCards((prev) => {
+      const withCard = upsertSrsCard(prev, vocabToSrsInput(curVocab));
+      return reviewSrsCard(withCard, curVocab.id, q);
+    });
+    if (q === 'good') beep('ok');
+    setVocabFlipped(false);
+    setVocabIdx((i) => (i + 1) % filteredVocab.length);
+  };
+
+  const handleChooseVocabQuiz = (optZh: string) => {
+    if (vocabPicked !== null) return;
+    setVocabPicked(optZh);
+    const ok = optZh === curVocab.zh;
+    beep(ok ? 'ok' : 'no');
+    sayJa(curVocab.word);
+    if (!ok) {
+      setSrsCards((prev) => upsertSrsCard(prev, vocabToSrsInput(curVocab)));
+    }
+  };
+
+  /* ---------- Tab 3: 开口回译数据 ---------- */
   const filteredSpeak = useMemo(() => JP_SPEAK_CARDS.filter((c) => matchLevel(c.level)), [matchLevel]);
   const curSpeak = filteredSpeak[speakIdx % Math.max(1, filteredSpeak.length)] || JP_SPEAK_CARDS[0];
 
@@ -431,6 +498,9 @@ export default function JpProIsland() {
     stopAllSpeech();
     setPlayingLine(-1);
     setLevel(next);
+    setVocabIdx(0);
+    setVocabFlipped(false);
+    setVocabPicked(null);
     setSpeakIdx(0);
     setSpeakFlipped(false);
     setKanjiIdx(0);
@@ -510,7 +580,7 @@ export default function JpProIsland() {
         </button>
       </div>
 
-      {/* 4 大核心模式条 */}
+      {/* 5 大核心模式条 */}
       <div className="island-mode-bar jp-mode-bar" role="tablist" aria-label="爸爸日语模块切换">
         <button
           type="button"
@@ -519,7 +589,16 @@ export default function JpProIsland() {
           aria-selected={tab === 'scenes'}
           onClick={() => switchTab('scenes')}
         >
-          🏙️ 场景句矿
+          🏙️ 场景
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'vocab' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'vocab'}
+          onClick={() => switchTab('vocab')}
+        >
+          📚 词汇
         </button>
         <button
           type="button"
@@ -528,7 +607,7 @@ export default function JpProIsland() {
           aria-selected={tab === 'speak'}
           onClick={() => switchTab('speak')}
         >
-          🗣️ 开口回译
+          🗣️ 回译
         </button>
         <button
           type="button"
@@ -537,7 +616,7 @@ export default function JpProIsland() {
           aria-selected={tab === 'exam'}
           onClick={() => switchTab('exam')}
         >
-          🎯 N2阶梯
+          🎯 提分
         </button>
         <button
           type="button"
@@ -770,7 +849,359 @@ export default function JpProIsland() {
         </div>
       )}
 
-      {/* ===================== TAB 2: 开口回译 & 影子跟读 ===================== */}
+      {/* ===================== TAB 2: 核心词汇（180 痛点词 + 闪卡/盲测/速览） ===================== */}
+      {tab === 'vocab' && curVocab && (
+        <div className="panel-card jp-panel">
+          <div className="jp-head">
+            <h2>📚 高频核心词汇（直击中国人 5 大弱点词类）</h2>
+            <p>不背“図書館”这类一看就懂的词，专攻核心动词、纯假名副词、同形异义防坑词与在日高频片假名。</p>
+          </div>
+
+          <div className="jp-scene-chips">
+            <button
+              type="button"
+              className={`jp-scene-chip${vocabCat === 'all' ? ' on' : ''}`}
+              onClick={() => {
+                setVocabCat('all');
+                setVocabIdx(0);
+                setVocabFlipped(false);
+                setVocabPicked(null);
+              }}
+            >
+              ✨ 全部（{JP_VOCAB_LIST.filter((v) => matchLevel(v.level)).length}）
+            </button>
+            {VOCAB_CATEGORIES.map((c) => {
+              const cnt = JP_VOCAB_LIST.filter((v) => matchLevel(v.level) && v.cat === c.id).length;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`jp-scene-chip${vocabCat === c.id ? ' on' : ''}`}
+                  onClick={() => {
+                    setVocabCat(c.id);
+                    setVocabIdx(0);
+                    setVocabFlipped(false);
+                    setVocabPicked(null);
+                  }}
+                >
+                  <span>{c.emoji}</span>
+                  <span>
+                    {c.label}（{cnt}）
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="jp-exam-tabs">
+            <button
+              type="button"
+              className={`jp-scaf-btn${vocabMode === 'card' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setVocabMode('card');
+                setVocabFlipped(false);
+              }}
+            >
+              🃏 语境闪卡
+            </button>
+            <button
+              type="button"
+              className={`jp-scaf-btn${vocabMode === 'quiz' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setVocabMode('quiz');
+                setVocabPicked(null);
+              }}
+            >
+              ⚡ 闪电自测
+            </button>
+            <button
+              type="button"
+              className={`jp-scaf-btn${vocabMode === 'list' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setVocabMode('list');
+              }}
+            >
+              📋 词表速览
+            </button>
+          </div>
+
+          {/* 2A: 语境闪卡 */}
+          {vocabMode === 'card' && (
+            <>
+              <div className="jp-speak-meta">
+                <span className="jp-badge-soft">
+                  {JP_LEVEL_META[curVocab.level].short} · {curVocab.pos}
+                </span>
+                <button
+                  type="button"
+                  className="jp-scaf-btn"
+                  onClick={() => setVocabShowFrontKana((v) => !v)}
+                >
+                  {vocabShowFrontKana ? '🅰️ 正面显示读音' : '漢 正面隐藏读音'}
+                </button>
+                <span className="jp-count-txt">
+                  {(vocabIdx % filteredVocab.length) + 1} / {filteredVocab.length}
+                </span>
+              </div>
+
+              <div className="jp-flashcard">
+                <div className="jp-vocab-hero">
+                  <button
+                    type="button"
+                    className="jp-vocab-word-btn"
+                    onClick={() => sayJa(curVocab.word)}
+                  >
+                    <span className="jp-vocab-word">{curVocab.word}</span>
+                    {vocabShowFrontKana && curVocab.word !== curVocab.reading && (
+                      <span className="jp-vocab-kana">{curVocab.reading}</span>
+                    )}
+                    <span className="jp-vocab-audio-hint">🔊 点击听东京发音</span>
+                  </button>
+                </div>
+
+                {!vocabFlipped ? (
+                  <div className="jp-fc-cover">
+                    <p>先回想读音、中文意思和怎么造句，再翻卡核对！</p>
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => {
+                        setVocabFlipped(true);
+                        sayJa(`${curVocab.word}。${stripRuby(curVocab.exampleRuby)}`);
+                      }}
+                    >
+                      👀 翻面看意思 & 听例句
+                    </button>
+                  </div>
+                ) : (
+                  <div className="jp-fc-answer">
+                    <div className="jp-vocab-zh-big">
+                      {curVocab.zh}
+                      {curVocab.word !== curVocab.reading && (
+                        <span className="jp-vocab-kana-inline">（{curVocab.reading}）</span>
+                      )}
+                    </div>
+                    <div className="jp-line-tip">💡 {curVocab.tip}</div>
+                    <button
+                      type="button"
+                      className="jp-explain-ex"
+                      onClick={() => sayJa(curVocab.exampleRuby)}
+                    >
+                      🔊 <RubyText text={curVocab.exampleRuby} showFurigana />
+                      <span>{curVocab.exampleZh}</span>
+                    </button>
+
+                    <div className="jp-rate-prompt">掌握这个词了吗？（直接同步到 🧠 科学间隔复习）</div>
+                    <div className="jp-rate-row">
+                      <button
+                        type="button"
+                        className="jp-rate-btn again"
+                        onClick={() => handleRateVocab('again')}
+                      >
+                        😵 忘了
+                        <small>今天再刷</small>
+                      </button>
+                      <button
+                        type="button"
+                        className="jp-rate-btn hard"
+                        onClick={() => handleRateVocab('hard')}
+                      >
+                        🤔 模糊
+                        <small>1～2天</small>
+                      </button>
+                      <button
+                        type="button"
+                        className="jp-rate-btn good"
+                        onClick={() => handleRateVocab('good')}
+                      >
+                        😎 秒懂
+                        <small>3～7天</small>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="jp-nav-row">
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    stopAllSpeech();
+                    setVocabFlipped(false);
+                    setVocabIdx((i) => (i - 1 + filteredVocab.length) % filteredVocab.length);
+                  }}
+                >
+                  ◀ 上一词
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    stopAllSpeech();
+                    setVocabFlipped(false);
+                    setVocabIdx((i) => (i + 1) % filteredVocab.length);
+                  }}
+                >
+                  跳过下一词 ▶
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* 2B: 闪电四选一自测（支持看词/盲听） */}
+          {vocabMode === 'quiz' && (
+            <div className="jp-quiz-box">
+              <div className="dt-meta-bar">
+                <span className="q-badge">
+                  {JP_LEVEL_META[curVocab.level].short} · 词汇测验 {(vocabIdx % filteredVocab.length) + 1} /{' '}
+                  {filteredVocab.length}
+                </span>
+                <button
+                  type="button"
+                  className="jp-tool-btn"
+                  onClick={() => {
+                    const nextBlind = !vocabBlindQuiz;
+                    setVocabBlindQuiz(nextBlind);
+                    if (nextBlind) sayJa(curVocab.word);
+                  }}
+                >
+                  {vocabBlindQuiz ? '👁️ 切回看词模式' : '🎧 切到纯盲听模式'}
+                </button>
+              </div>
+
+              <div className="jp-kanji-hero">
+                {vocabBlindQuiz && vocabPicked === null ? (
+                  <button
+                    type="button"
+                    className="btn primary jp-listen-play"
+                    onClick={() => sayJa(curVocab.word)}
+                  >
+                    🎧 点击盲听单词发音
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="jp-vocab-word-btn"
+                      onClick={() => sayJa(curVocab.word)}
+                    >
+                      <span className="jp-kanji-word">{curVocab.word}</span>
+                      <span className="jp-vocab-audio-hint">🔊 点击重听</span>
+                    </button>
+                    {vocabPicked !== null && curVocab.word !== curVocab.reading && (
+                      <div className="jp-kanji-zh">{curVocab.reading} · {curVocab.pos}</div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="jp-opt-col">
+                {vocabQuizOptions.map((optZh, i) => {
+                  const isRight = optZh === curVocab.zh;
+                  const cls =
+                    vocabPicked === null
+                      ? ''
+                      : isRight
+                        ? ' ok'
+                        : optZh === vocabPicked
+                          ? ' bad'
+                          : '';
+                  return (
+                    <button
+                      key={optZh}
+                      type="button"
+                      className={`jp-opt-btn wide${cls}`}
+                      onClick={() => handleChooseVocabQuiz(optZh)}
+                    >
+                      <span className="jp-opt-num">{i + 1}</span>
+                      <span>{optZh}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {vocabPicked !== null && (
+                <div className="jp-explain-card">
+                  <div className="jp-explain-head">
+                    {vocabPicked === curVocab.zh
+                      ? `✅ 答对了！${curVocab.word}（${curVocab.reading}）`
+                      : `❌ 正确答案：${curVocab.zh}（已自动收入 🧠 复习本）`}
+                  </div>
+                  <div className="jp-explain-tip">💡 {curVocab.tip}</div>
+                  <button
+                    type="button"
+                    className="jp-explain-ex"
+                    onClick={() => sayJa(curVocab.exampleRuby)}
+                  >
+                    🔊 <RubyText text={curVocab.exampleRuby} showFurigana />
+                    <span>{curVocab.exampleZh}</span>
+                  </button>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => {
+                        setVocabPicked(null);
+                        const nextIdx = (vocabIdx + 1) % filteredVocab.length;
+                        setVocabIdx(nextIdx);
+                        if (vocabBlindQuiz) sayJa(filteredVocab[nextIdx].word);
+                      }}
+                    >
+                      下一题 ▶
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 2C: 分类词表速览 */}
+          {vocabMode === 'list' && (
+            <div className="jp-vocab-list">
+              {filteredVocab.map((v) => {
+                const saved = srsIdSet.has(v.id);
+                return (
+                  <div key={v.id} className="jp-vocab-row">
+                    <div className="jp-vocab-row-head">
+                      <button
+                        type="button"
+                        className="jp-vocab-row-word"
+                        onClick={() => sayJa(v.word)}
+                      >
+                        🔊 <strong>{v.word}</strong>
+                        {v.word !== v.reading && <span className="jp-vr-kana">（{v.reading}）</span>}
+                        <span className={`jp-badge ${v.level}`}>{v.pos}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`jp-tool-btn save${saved ? ' saved' : ''}`}
+                        onClick={() => toggleSaveSrs(vocabToSrsInput(v))}
+                      >
+                        {saved ? '✅ 已入句矿' : '⭐ 收入复习'}
+                      </button>
+                    </div>
+                    <div className="jp-vr-zh">{v.zh}</div>
+                    <div className="jp-vr-tip">💡 {v.tip}</div>
+                    <button
+                      type="button"
+                      className="jp-vr-ex"
+                      onClick={() => sayJa(v.exampleRuby)}
+                    >
+                      🔊 <RubyText text={v.exampleRuby} showFurigana /> · {v.exampleZh}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===================== TAB 3: 开口回译 & 影子跟读 ===================== */}
       {tab === 'speak' && curSpeak && (
         <div className="panel-card jp-panel">
           <div className="jp-head">
