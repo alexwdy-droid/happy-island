@@ -377,6 +377,80 @@ export function genUnitRemQ(sub: string, lv: number) {
   return mode === 'rem' ? genRemainderQ(lv) : genUnitQ(lv);
 }
 
+export function renderClockLessonHtml(h: number, m: number): string {
+  const hh = ((h - 1 + 12) % 12) + 1;
+  const timeStr = fmtTime(hh, m);
+  const spoken = sayTime(hh, m);
+  const minExplain =
+    m === 0
+      ? '长蓝分针正指着 12 → 整点（00 分）'
+      : m === 30
+        ? '长蓝分针正指着 6 → 半点（30 分）'
+        : `长蓝分针指着数字 ${m / 5}（${m / 5} × 5 = ${m} 分）`;
+  const speakExplain = `现在表盘上是${spoken}。短红时针指着${hh}，${m === 0 ? '长蓝分针正指着12，是整点' : `长蓝分针指着${m / 5}，每大格5分钟，一共${m}分`}。`;
+
+  return (
+    '<div class="ml-lesson">' +
+    '<div class="ml-head"><span>📘 认识钟表 · 动手拨一拨小课堂</span>' +
+    `<button class="ml-say-btn" data-act="math-lesson-say" data-say="${speakExplain}">🔊 听老师讲这个时间</button></div>` +
+    '<div class="ml-clock-lab">' +
+    `<div class="mc-svg-wrap">${renderClockSvg(hh, m)}</div>` +
+    '<div class="ml-clock-right">' +
+    `<div class="ml-digital">${timeStr} <span>（${spoken}）</span></div>` +
+    `<div class="ml-explain">🔴 短红时针：指在 <b>${hh}</b> ${m > 0 ? `和 ${(hh % 12) + 1} 之间` : ''} → <b>${hh} 时</b><br/>🔵 ${minExplain}</div>` +
+    '<div class="ml-clock-btns">' +
+    '<button class="kt-tool" data-act="math-clk-adj" data-dh="-1" data-dm="0">−1 小时</button>' +
+    '<button class="kt-tool" data-act="math-clk-adj" data-dh="1" data-dm="0">+1 小时</button>' +
+    '<button class="kt-tool" data-act="math-clk-adj" data-dh="0" data-dm="-5">−5 分钟</button>' +
+    '<button class="kt-tool" data-act="math-clk-adj" data-dh="0" data-dm="5">+5 分钟</button>' +
+    '<button class="kt-tool" data-act="math-clk-rand">🎲 随机拨表</button>' +
+    '</div>' +
+    '</div>' +
+    '</div>' +
+    '<div class="ml-cards">' +
+    '<div class="ml-card">' +
+    '<div class="ml-card-top"><b>① 认识两根针</b><button class="ml-mini-say" data-act="math-lesson-say" data-say="短又粗的红针是时针，走1大格是1小时。长又细的蓝针是分针，走1大格是5分钟，转满一圈是60分钟，也就是1小时！">🔊 听</button></div>' +
+    '<p>🔴 <b>短红时针</b>：走 1 大格 = <b>1 小时</b><br/>🔵 <b>长蓝分针</b>：走 1 大格 = <b>5 分钟</b>，转一圈 = <b>60 分钟 = 1 小时</b></p>' +
+    '</div>' +
+    '<div class="ml-card">' +
+    '<div class="ml-card-top"><b>② 整点与半点</b><button class="ml-mini-say" data-act="math-lesson-say" data-say="分针正指着12就是整点，比如8点整。分针正指着6就是半点，也就是30分，比如8点半！">🔊 听</button></div>' +
+    '<p>分针指着 <b>12</b> → <b>整点</b>（如 8:00）<br/>分针指着 <b>6</b> → <b>半点 / 30分</b>（如 8:30）</p>' +
+    '</div>' +
+    '<div class="ml-card">' +
+    '<div class="ml-card-top"><b>③ 算电车时刻表秘诀</b><button class="ml-mini-say" data-act="math-lesson-say" data-say="算电车到站时间，把发车分钟加上行驶分钟。如果加起来满60分，就要向小时进1！比如9点45分加30分，45加30等于75分，满60分进1小时，就是10点15分！">🔊 听</button></div>' +
+    '<p>到站 = 发车 + 行驶分钟；<b>满 60 分进 1 小时</b><br/>例：9:45 + 30分 → 75分 = 1时15分 → <b>10:15</b></p>' +
+    '</div>' +
+    '</div>' +
+    '</div>'
+  );
+}
+
+export function renderUnitRemLessonHtml(): string {
+  return (
+    '<div class="ml-lesson">' +
+    '<div class="ml-head"><span>📘 尺寸单位与有余数除法 · 基础知识小课堂</span>' +
+    '<button class="ml-say-btn" data-act="math-lesson-say" data-say="我们先一起复习尺寸长度、元角分、重量时间换算和有余数除法口诀，学懂了再去闯关吧！">🔊 听导读</button></div>' +
+    '<div class="ml-cards two-col">' +
+    '<div class="ml-card">' +
+    '<div class="ml-card-top"><b>📏 长度（尺寸）单位家族</b><button class="ml-mini-say" data-act="math-lesson-say" data-say="记住长度换算口诀：1米等于10分米，1米等于100厘米，1厘米等于10毫米。比如1厘米大约是指甲盖宽度，隼号新干线车头长15米，就是1500厘米！">🔊 听</button></div>' +
+    '<div class="ml-formula">1 米 = 10 分米 = 100 厘米<br/>1 厘米 = 10 毫米</div>' +
+    '<p>💡 1 毫米 ≈ 卡片厚度 · 1 厘米 ≈ 指甲盖宽<br/>🚅 隼号车头长 <b>15 米 = 1500 厘米</b>！</p>' +
+    '</div>' +
+    '<div class="ml-card">' +
+    '<div class="ml-card-top"><b>💰 元角分 · ⚖️ 重量 · ⏱️ 时间</b><button class="ml-mini-say" data-act="math-lesson-say" data-say="1元等于10角，1角等于10分。重量方面，1千克等于1000克。时间要特别注意：1小时等于60分钟，1分钟等于60秒，是60进1，不是100进1哦！">🔊 听</button></div>' +
+    '<div class="ml-formula">1 元 = 10 角　｜　1 千克 = 1000 克<br/>1 小时 = 60 分　｜　1 分 = 60 秒</div>' +
+    '<p>⚠️ 牢记：时间是 <b>60 进 1</b>（如 1 时 20 分 = 80 分）</p>' +
+    '</div>' +
+    '<div class="ml-card wide">' +
+    '<div class="ml-card-top"><b>➗ 有余数除法口诀 & 进一法</b><button class="ml-mini-say" data-act="math-lesson-say" data-say="有余数的除法要记住黄金口诀：余数一定要比除数小！比如17除以5，想三五十五，商3余2，2比5小就对了。坐电车算需要几节车厢时，只要有剩下的小朋友，商就要加1，叫做进一法！">🔊 听</button></div>' +
+    '<div class="ml-formula">例：17 ÷ 5 = <b>3 …… 2</b>　（想：3×5=15，17−15=2）</div>' +
+    '<p>🌟 <b>黄金铁律</b>：余数一定要比除数小（2 &lt; 5）！<br/>🚃 <b>坐江之电「进一法」</b>：23 人坐每节 5 人的车厢，23 ÷ 5 = 4 节……3 人，剩 3 人也要坐车，至少需要 <b>4 + 1 = 5 节</b>！</p>' +
+    '</div>' +
+    '</div>' +
+    '</div>'
+  );
+}
+
 /** 日本电车趣味应用题（无缝融入数学乐园「应用题」闯关） */
 export function genTrainStoryQ(lv: number, mkOptions: (ans: number, lo: number, hi: number) => number[], rhymeOf: (a: number, b: number) => string) {
   if (lv === 1) {

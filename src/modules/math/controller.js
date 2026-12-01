@@ -4,7 +4,13 @@ import { speakZh, speakZhSeq, stopAllSpeech } from '../../core/speech';
 import { clearAppTimers, clearTrackedInterval, onClearTimers, scheduleTask, trackInterval } from '../../core/timers';
 import { shuffle } from '../../core/dom';
 import { recordEvent, recordWrong } from '../../core/telemetry';
-import { genClockQ, genTrainStoryQ, genUnitRemQ } from './grade2Generators';
+import {
+  genClockQ,
+  genTrainStoryQ,
+  genUnitRemQ,
+  renderClockLessonHtml,
+  renderUnitRemLessonHtml,
+} from './grade2Generators';
 
 export function mount(root) {
 /* ===================== 数学乐园：口诀表 · 加减 · 乘除 · 比大小 · 应用题 · 60秒极速 ===================== */
@@ -30,6 +36,7 @@ let ktSel = { a: 4, b: 3 };
 let ktMasked = false;
 let ktRevealed = new Set();
 let mathSpeedIv = null;
+let demoClock = { h: 8, m: 15 };
 
 const MK = { list: [], idx: 0, score: 0, streak: 0, maxStreak: 0, wrong: [], locked: false, done: false, started: false, isRetry: false };
 const SP = { running: false, done: false, time: 60, score: 0, streak: 0, maxStreak: 0, wrong: 0, cur: null, input: '', locked: false };
@@ -440,7 +447,14 @@ function mathIntro(){
   MK.idx = 0; MK.score = 0; MK.streak = 0; MK.maxStreak = 0; MK.wrong = []; MK.list = [];
   const meta = MATH_META[mathMode] || MATH_META.muldiv;
   const lvTag = ['', '★ 基础', '★★ 进阶', '★★★ 挑战'][mathLv];
+  const lessonHtml =
+    mathMode === 'clock'
+      ? renderClockLessonHtml(demoClock.h, demoClock.m)
+      : mathMode === 'unitrem'
+        ? renderUnitRemLessonHtml()
+        : '';
   mathStage.innerHTML =
+    lessonHtml +
     '<div class="math-intro-emoji">' + meta.emoji + '</div>' +
     '<div class="math-intro-title">' + meta.title + ' · ' + lvTag + '</div>' +
     '<div class="math-intro-desc">' + meta.desc[mathLv] + '<br>一共 ' + MATH_LEN + ' 道题，答对得 2 颗星星，连续答对会触发连击 🔥。</div>' +
@@ -809,6 +823,28 @@ function finishSpeed(){
     }
     case 'math-start': {
       startMath();
+      break;
+    }
+    case 'math-lesson-say': {
+      if (t.dataset.say) speakZh(t.dataset.say, 0.93);
+      break;
+    }
+    case 'math-clk-adj': {
+      const dh = parseInt(t.dataset.dh || '0', 10) || 0;
+      const dm = parseInt(t.dataset.dm || '0', 10) || 0;
+      let total = ((demoClock.h % 12) * 60 + demoClock.m + dh * 60 + dm) % 720;
+      if (total < 0) total += 720;
+      demoClock.h = Math.floor(total / 60) || 12;
+      demoClock.m = total % 60;
+      mathIntro();
+      speakZh(demoClock.m === 0 ? demoClock.h + '点整' : demoClock.m === 30 ? demoClock.h + '点半' : demoClock.h + '点' + demoClock.m + '分', 0.9);
+      break;
+    }
+    case 'math-clk-rand': {
+      demoClock.h = mRand(1, 12);
+      demoClock.m = mRand(0, 11) * 5;
+      mathIntro();
+      speakZh(demoClock.m === 0 ? demoClock.h + '点整' : demoClock.m === 30 ? demoClock.h + '点半' : demoClock.h + '点' + demoClock.m + '分', 0.9);
       break;
     }
     case 'math-retry-wrong': {

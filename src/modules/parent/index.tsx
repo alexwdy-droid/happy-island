@@ -84,6 +84,7 @@ const MODULE_LABELS: Record<string, string> = {
   hanzi: '🈶 汉字',
   pinyin: '📣 拼音',
   essay: '✍️ 作文',
+  poetry: '📜 古诗词',
   word: '📚 英文单词',
   letters: '🔠 26字母',
   phonics: '🔤 音标',

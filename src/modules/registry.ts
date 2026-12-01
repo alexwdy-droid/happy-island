@@ -41,6 +41,14 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
     component: lazy(() => import('./essay')),
   },
   {
+    id: 'poetry',
+    title: '古诗词朗诵馆',
+    subtitle: '部编版必背 · 拼音朗诵 · 故事闯关',
+    icon: '📜',
+    colors: ['#FFF0DA', '#FFD29D'],
+    component: lazy(() => import('./poetry')),
+  },
+  {
     id: 'word',
     title: '英文单词学习',
     subtitle: '核心词 · 拼写 · 自动报听写',
