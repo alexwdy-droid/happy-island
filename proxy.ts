@@ -5,6 +5,7 @@ const COOKIE_NAME = 'hi_access';
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 天免重复输入
 const LOGIN_PATH = '/__auth/login';
 const LOGOUT_PATH = '/__auth/logout';
+const STATUS_PATH = '/__auth/status';
 
 function getActiveCodes(): string[] {
   const raw = process.env.ACCESS_CODES || process.env.ACCESS_PASSWORD || '';
@@ -301,7 +302,21 @@ export default async function proxy(request: Request): Promise<Response> {
 
   // 3. 校验 Cookie 通行凭证
   const cookies = parseCookies(request.headers.get('cookie'));
-  if (verifyToken(cookies[COOKIE_NAME], codes, secret)) {
+  const authed = verifyToken(cookies[COOKIE_NAME], codes, secret);
+
+  // 供前端 PWA 启动时联网核验会话是否被撤销
+  if (pathname === STATUS_PATH) {
+    return new Response(JSON.stringify({ ok: authed }), {
+      status: authed ? 200 : 401,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    });
+  }
+
+  if (authed) {
     return next({
       headers: {
         'X-Robots-Tag': 'noindex, nofollow',

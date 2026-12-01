@@ -126,6 +126,13 @@ async function run() {
   assert.equal(rLogout.status, 303);
   assert.match(rLogout.headers.get('set-cookie') || '', /Max-Age=0/);
   console.log('[PASS] 10. 退出锁定接口正确清除 Cookie 并跳回验证页');
+
+  // 11. /__auth/status returns 200 when authed and 401 when revoked/unauthed
+  const rStatOk = await proxy(new Request('https://island.example.com/__auth/status', { headers: { cookie: childCookie } }));
+  assert.equal(rStatOk.status, 200);
+  const rStatNo = await proxy(new Request('https://island.example.com/__auth/status', { headers: { cookie: friendCookie } }));
+  assert.equal(rStatNo.status, 401);
+  console.log('[PASS] 11. /__auth/status 状态接口准确区分有效与已撤销口令');
 }
 
 run().catch((err) => {

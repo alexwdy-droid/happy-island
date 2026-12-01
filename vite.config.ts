@@ -44,7 +44,7 @@ export default defineConfig({
         // 大体积静态数据与音频不放进首屏预缓存，而是按需首次加载后永久缓存（CacheFirst）
         globIgnores: ['data/**', 'audio/**'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/data\//, /^\/audio\//],
+        navigateFallbackDenylist: [/^\/data\//, /^\/audio\//, /^\/__auth\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) =>

@@ -1,3 +1,4 @@
+import { clearPwaCaches } from '../core/authGuard';
 import { useStars } from '../core/stars';
 
 interface HeaderProps {
@@ -10,7 +11,9 @@ export function Header({ showHome, onGoHome }: HeaderProps) {
 
   const handleLock = () => {
     if (window.confirm('确定要锁定并退出登录吗？下次进入需要重新输入家庭口令。')) {
-      window.location.href = '/__auth/logout';
+      void clearPwaCaches().finally(() => {
+        window.location.href = '/__auth/logout';
+      });
     }
   };
 
