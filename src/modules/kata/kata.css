@@ -90,7 +90,7 @@
  .tr-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
  .tr-nav-mid{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-width:0}
  .tr-badge{display:inline-flex;align-items:center;color:#fff;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
- .tr-photo-wrap{position:relative;width:100%;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#e4f2fb;box-shadow:0 8px 22px rgba(21,74,116,.13)}
+ .tr-photo-wrap{position:relative;width:100%;aspect-ratio:4/3;max-height:440px;border-radius:18px;overflow:hidden;background:#e4f2fb;box-shadow:0 8px 22px rgba(21,74,116,.13)}
  .tr-photo{width:100%;height:100%;object-fit:cover;display:block}
  .tr-route-chip{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);background:rgba(15,38,58,.76);backdrop-filter:blur(6px);color:#fff;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;line-height:1.35}
  .tr-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -141,6 +141,13 @@
    .wa-grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
    .tr-hero{padding:11px}
    .tr-say-name{width:100%}
+   .tr-route-chip{font-size:11px;padding:4px 9px}
+ }
+ @media (max-width:420px){
+   .kata-tabs{gap:3px;padding:4px;border-radius:16px}
+   .ktab{font-size:11.5px;padding:9px 2px;border-radius:12px;letter-spacing:-.2px}
+   .tr-quiz-opt{min-height:68px;padding:10px 7px;font-size:14px}
+   .tr-qo-sub{font-size:11px}
  }
 
 
