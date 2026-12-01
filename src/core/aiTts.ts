@@ -17,12 +17,27 @@ import {
  */
 
 export type AiTtsLang = 'zh' | 'ja' | 'en';
-export type AiTtsProvider = 'azure' | 'gemini' | null;
+export type AiTtsProvider = 'google' | 'azure' | 'gemini' | null;
 
 export interface AiVoiceOption {
   id: string;
   label: string;
 }
+
+const GOOGLE_VOICE_OPTIONS: Record<'zh' | 'ja', AiVoiceOption[]> = {
+  zh: [
+    { id: 'cmn-CN-Wavenet-A', label: 'Google 温柔女老师 (A)' },
+    { id: 'cmn-CN-Wavenet-D', label: 'Google 清晰女声 (D)' },
+    { id: 'cmn-CN-Wavenet-B', label: 'Google 稳重男老师 (B)' },
+    { id: 'cmn-CN-Wavenet-C', label: 'Google 阳光男老师 (C)' },
+  ],
+  ja: [
+    { id: 'ja-JP-Neural2-B', label: 'Google 温柔女老师 (Neural2-B)' },
+    { id: 'ja-JP-Wavenet-A', label: 'Google 清晰女声 (Wavenet-A)' },
+    { id: 'ja-JP-Neural2-C', label: 'Google 阳光男老师 (Neural2-C)' },
+    { id: 'ja-JP-Neural2-D', label: 'Google 稳重男老师 (Neural2-D)' },
+  ],
+};
 
 const AZURE_VOICE_OPTIONS: Record<'zh' | 'ja', AiVoiceOption[]> = {
   zh: [
@@ -66,6 +81,7 @@ function isLocalDev(): boolean {
 }
 
 export function getAiVoiceOptions(provider: AiTtsProvider, lang: 'zh' | 'ja'): AiVoiceOption[] {
+  if (provider === 'google') return GOOGLE_VOICE_OPTIONS[lang];
   if (provider === 'azure') return AZURE_VOICE_OPTIONS[lang];
   return GEMINI_VOICE_OPTIONS;
 }

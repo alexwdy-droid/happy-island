@@ -4,25 +4,43 @@ const GEMINI_MODEL = 'gemini-2.5-flash-preview-tts';
 const MAX_CHARS = 500;
 
 type TtsLang = 'zh' | 'ja' | 'en';
-type TtsProvider = 'azure' | 'gemini';
+type TtsProvider = 'google' | 'azure' | 'gemini';
 
-const AZURE_VOICES: Record<TtsLang, Set<string>> = {
+const GOOGLE_VOICES: Record<TtsLang, Set<string>> = {
   zh: new Set([
-    'zh-CN-XiaoxiaoNeural',
-    'zh-CN-XiaoyiNeural',
-    'zh-CN-YunxiNeural',
-    'zh-CN-YunyangNeural',
+    'cmn-CN-Wavenet-A',
+    'cmn-CN-Wavenet-D',
+    'cmn-CN-Wavenet-B',
+    'cmn-CN-Wavenet-C',
   ]),
   ja: new Set([
-    'ja-JP-NanamiNeural',
-    'ja-JP-MayuNeural',
-    'ja-JP-KeitaNeural',
+    'ja-JP-Neural2-B',
+    'ja-JP-Wavenet-A',
+    'ja-JP-Neural2-C',
+    'ja-JP-Neural2-D',
   ]),
   en: new Set([
-    'en-US-JennyNeural',
-    'en-US-AriaNeural',
-    'en-US-GuyNeural',
+    'en-US-Neural2-F',
+    'en-US-Neural2-D',
   ]),
+};
+
+const GOOGLE_DEFAULT_VOICE: Record<TtsLang, string> = {
+  zh: 'cmn-CN-Wavenet-A',
+  ja: 'ja-JP-Neural2-B',
+  en: 'en-US-Neural2-F',
+};
+
+const GOOGLE_LANG_CODE: Record<TtsLang, string> = {
+  zh: 'cmn-CN',
+  ja: 'ja-JP',
+  en: 'en-US',
+};
+
+const AZURE_VOICES: Record<TtsLang, Set<string>> = {
+  zh: new Set(['zh-CN-XiaoxiaoNeural', 'zh-CN-XiaoyiNeural', 'zh-CN-YunxiNeural', 'zh-CN-YunyangNeural']),
+  ja: new Set(['ja-JP-NanamiNeural', 'ja-JP-MayuNeural', 'ja-JP-KeitaNeural']),
+  en: new Set(['en-US-JennyNeural', 'en-US-AriaNeural', 'en-US-GuyNeural']),
 };
 
 const AZURE_DEFAULT_VOICE: Record<TtsLang, string> = {
@@ -50,6 +68,10 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
+function getGoogleTtsKey(): string {
+  return (process.env.GOOGLE_CLOUD_TTS_KEY || '').trim();
+}
+
 function getAzureConfig(): { key: string; region: string } | null {
   const key = (process.env.AZURE_SPEECH_KEY || '').trim();
   const region = (process.env.AZURE_SPEECH_REGION || '').trim().toLowerCase();
@@ -62,6 +84,7 @@ function getGeminiKey(): string {
 }
 
 function getActiveProvider(): TtsProvider | null {
+  if (getGoogleTtsKey()) return 'google';
   if (getAzureConfig()) return 'azure';
   if (getGeminiKey()) return 'gemini';
   return null;
@@ -80,7 +103,6 @@ export function buildAzureSsml(text: string, voice: string, lang: TtsLang): stri
   const xmlLang = AZURE_XML_LANG[lang];
   const rate = lang === 'ja' ? '-6%' : '-2%';
   const escaped = escapeXml(text);
-  // 晓晓支持温柔亲切风格，适合小学生作文与绘本朗读
   if (voice === 'zh-CN-XiaoxiaoNeural') {
     return (
       `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" ` +
@@ -97,7 +119,6 @@ export function buildAzureSsml(text: string, voice: string, lang: TtsLang): stri
   );
 }
 
-/** 将 Gemini TTS 返回的 raw PCM (L16) 字节流封装为浏览器通用 WAV 文件 */
 export function pcmToWav(pcm: Buffer, sampleRate = 24000, channels = 1, bitsPerSample = 16): Buffer {
   const byteRate = (sampleRate * channels * bitsPerSample) / 8;
   const blockAlign = (channels * bitsPerSample) / 8;
@@ -147,6 +168,63 @@ export async function GET(): Promise<Response> {
   });
 }
 
+async function synthesizeGoogleCloud(
+  text: string,
+  requestedVoice: string,
+  lang: TtsLang,
+  startMs: number,
+): Promise<Response> {
+  const apiKey = getGoogleTtsKey();
+  const voiceName = GOOGLE_VOICES[lang].has(requestedVoice) ? requestedVoice : GOOGLE_DEFAULT_VOICE[lang];
+  const languageCode = GOOGLE_LANG_CODE[lang];
+  const speakingRate = lang === 'ja' ? 0.92 : 0.96;
+
+  const upstream = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+    },
+    body: JSON.stringify({
+      input: { text },
+      voice: { languageCode, name: voiceName },
+      audioConfig: {
+        audioEncoding: 'MP3',
+        speakingRate,
+      },
+    }),
+  });
+
+  if (!upstream.ok) {
+    const errText = await upstream.text().catch(() => '');
+    console.error(`[api/tts google] HTTP ${upstream.status}:`, errText.slice(0, 300));
+    metric('tts.request', 1, { provider: 'google', status: upstream.status === 429 ? 'rate_limited' : 'upstream_error' });
+    return jsonResponse(
+      { ok: false, provider: 'google', error: `Google Cloud TTS error (${upstream.status})` },
+      upstream.status === 429 ? 429 : 502,
+    );
+  }
+
+  const data = (await upstream.json()) as { audioContent?: string };
+  if (!data.audioContent) {
+    metric('tts.request', 1, { provider: 'google', status: 'empty_audio' });
+    return jsonResponse({ ok: false, error: 'Empty audioContent' }, 502);
+  }
+
+  const mp3Buffer = Buffer.from(data.audioContent, 'base64');
+  metric('tts.request', 1, { provider: 'google', status: 'ok', lang });
+  metric('tts.duration_ms', Date.now() - startMs);
+
+  return new Response(new Uint8Array(mp3Buffer), {
+    status: 200,
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'Cache-Control': 'private, max-age=86400',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
+  });
+}
+
 async function synthesizeAzure(
   text: string,
   requestedVoice: string,
@@ -173,7 +251,10 @@ async function synthesizeAzure(
     const errText = await upstream.text().catch(() => '');
     console.error(`[api/tts azure] HTTP ${upstream.status}:`, errText.slice(0, 300));
     metric('tts.request', 1, { provider: 'azure', status: upstream.status === 429 ? 'rate_limited' : 'upstream_error' });
-    return jsonResponse({ ok: false, provider: 'azure', error: `Azure TTS error (${upstream.status})` }, upstream.status === 429 ? 429 : 502);
+    return jsonResponse(
+      { ok: false, provider: 'azure', error: `Azure TTS error (${upstream.status})` },
+      upstream.status === 429 ? 429 : 502,
+    );
   }
 
   const audioBytes = await upstream.arrayBuffer();
@@ -223,7 +304,10 @@ async function synthesizeGemini(
     const errText = await upstream.text().catch(() => '');
     console.error(`[api/tts gemini] HTTP ${upstream.status}:`, errText.slice(0, 300));
     metric('tts.request', 1, { provider: 'gemini', status: upstream.status === 429 ? 'rate_limited' : 'upstream_error' });
-    return jsonResponse({ ok: false, provider: 'gemini', error: `Gemini TTS error (${upstream.status})` }, upstream.status === 429 ? 429 : 502);
+    return jsonResponse(
+      { ok: false, provider: 'gemini', error: `Gemini TTS error (${upstream.status})` },
+      upstream.status === 429 ? 429 : 502,
+    );
   }
 
   const data = (await upstream.json()) as {
@@ -278,9 +362,8 @@ export async function POST(request: Request): Promise<Response> {
   const requestedVoice = String(body.voice || '');
 
   try {
-    if (provider === 'azure') {
-      return await synthesizeAzure(text, requestedVoice, lang, startMs);
-    }
+    if (provider === 'google') return await synthesizeGoogleCloud(text, requestedVoice, lang, startMs);
+    if (provider === 'azure') return await synthesizeAzure(text, requestedVoice, lang, startMs);
     return await synthesizeGemini(text, requestedVoice, lang, startMs);
   } catch (err) {
     console.error('[api/tts] failed:', err);

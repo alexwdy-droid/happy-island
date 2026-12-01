@@ -97,7 +97,12 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
   };
 
   const usingAi = aiAvailable && aiOn;
-  const providerTag = provider === 'azure' ? '微软 Azure 真人语音' : 'AI 老师真人朗读';
+  const providerTag =
+    provider === 'google'
+      ? 'Google 神经网络语音'
+      : provider === 'azure'
+        ? '微软 Azure 真人语音'
+        : 'AI 老师真人朗读';
 
   if (lang === 'ja' && !aiAvailable) return null;
   if (!aiAvailable && !voices.length) return null;
