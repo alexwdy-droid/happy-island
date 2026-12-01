@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setAiVoiceOverride, type AiVoiceOverride } from '../../core/aiTts';
-import { speakJa, speakSeq, speakZh, stopAllSpeech } from '../../core/speech';
+import { setAiVoiceOverride, speakCloudChain, type AiTtsLang, type AiVoiceOverride } from '../../core/aiTts';
+import { speakSeq, speakZh, stopAllSpeech } from '../../core/speech';
 import {
   BABY_SONGS,
   RAINBOW_KEYS,
@@ -55,34 +55,12 @@ interface BabyVoicePreset {
   override: AiVoiceOverride;
 }
 
-const BABY_VOICE_KEY = 'hi-baby-voice-v1';
+const BABY_VOICE_KEY = 'hi-baby-voice-v2';
 
 const BABY_VOICE_PRESETS: BabyVoicePreset[] = [
   {
-    id: 'laomedeia',
-    label: '🎀 俏皮萌萌姐姐 (Chirp 3 · 默认)',
-    override: {
-      voices: {
-        zh: 'cmn-CN-Chirp3-HD-Laomedeia',
-        en: 'en-US-Chirp3-HD-Laomedeia',
-        ja: 'ja-JP-Chirp3-HD-Laomedeia',
-      },
-    },
-  },
-  {
-    id: 'zephyr',
-    label: '🌸 元气甜美姐姐 (Chirp 3)',
-    override: {
-      voices: {
-        zh: 'cmn-CN-Chirp3-HD-Zephyr',
-        en: 'en-US-Chirp3-HD-Zephyr',
-        ja: 'ja-JP-Chirp3-HD-Zephyr',
-      },
-    },
-  },
-  {
     id: 'leda',
-    label: '🐰 活泼小姐姐 (Chirp 3)',
+    label: '🐰 活泼小姐姐 (Leda · 清晰默认)',
     override: {
       voices: {
         zh: 'cmn-CN-Chirp3-HD-Leda',
@@ -93,14 +71,25 @@ const BABY_VOICE_PRESETS: BabyVoicePreset[] = [
   },
   {
     id: 'kawaii',
-    label: '🧸 卡通小萌音 (升调奶音)',
+    label: '🧸 甜美小奶音 (慢速清晰不吞字)',
     override: {
       voices: {
         zh: 'cmn-CN-Wavenet-A',
         en: 'en-US-Neural2-F',
         ja: 'ja-JP-Neural2-B',
       },
-      pitch: 4.5,
+      pitch: 2.5,
+    },
+  },
+  {
+    id: 'aoede',
+    label: '🌸 温柔姐姐 (Aoede · 哄睡推荐)',
+    override: {
+      voices: {
+        zh: 'cmn-CN-Chirp3-HD-Aoede',
+        en: 'en-US-Chirp3-HD-Aoede',
+        ja: 'ja-JP-Chirp3-HD-Aoede',
+      },
     },
   },
 ];
@@ -115,21 +104,9 @@ function loadSavedBabyVoiceId(): string {
   return BABY_VOICE_PRESETS[0].id;
 }
 
+/** 干净清晰、所见即所听的宝宝启蒙短句（去掉波浪号与易吞音语气词） */
 function buildBabyCardSpeechZh(item: BabyCardItem): string {
-  switch (item.cat) {
-    case 'animals':
-      return `哇～是${item.zh}呀！${item.soundZh}！`;
-    case 'food':
-      return `呀！是${item.zh}呀，${item.soundZh}，真好吃！`;
-    case 'vehicles':
-      return `看呀！${item.zh}来啦，${item.soundZh}！`;
-    case 'family':
-      return `嘻嘻～${item.zh}！${item.soundZh}！`;
-    case 'colors':
-      return `哇～好漂亮的${item.zh}！${item.soundZh}！`;
-    default:
-      return `${item.zh}，${item.soundZh}！`;
-  }
+  return `${item.zh}，${item.soundZh}。`;
 }
 
 function makeBubble(uid: number, slot: number): FloatingBubble {
@@ -353,23 +330,21 @@ export default function BabyIsland() {
       playBabyNote(783.99, 0.25, 'musicbox', 0.14);
 
       const gen = speakGenRef.current;
-      speakZh(buildBabyCardSpeechZh(item), 0.9);
-
+      const steps: Array<{ lang: AiTtsLang; text: string; rate?: number }> = [
+        { lang: 'zh', text: buildBabyCardSpeechZh(item), rate: 0.88 },
+      ];
       if (lang === 'zh-en' || lang === 'zh-en-ja') {
-        const t1 = window.setTimeout(() => {
-          if (speakGenRef.current !== gen) return;
-          speakSeq([{ text: `Yay! ${item.en}! ${item.soundEn}!`, rate: 0.88 }]);
-        }, 2500);
-        speakTimersRef.current.push(t1);
+        steps.push({ lang: 'en', text: `${item.en}. ${item.soundEn}.`, rate: 0.86 });
       }
-
       if (lang === 'zh-en-ja') {
-        const t2 = window.setTimeout(() => {
-          if (speakGenRef.current !== gen) return;
-          speakJa(item.ja, 0.88);
-        }, 5000);
-        speakTimersRef.current.push(t2);
+        steps.push({ lang: 'ja', text: `${item.ja}。`, rate: 0.86 });
       }
+      // 稍等 120ms 让叮咚提示音落完，再清晰顺次播报（真正播完一句再接下一句，绝不掐断）
+      const t = window.setTimeout(() => {
+        if (speakGenRef.current !== gen) return;
+        speakCloudChain(steps, 360);
+      }, 120);
+      speakTimersRef.current.push(t);
     },
     [clearSpeakTimers, stopSongPlayback, lang],
   );
@@ -428,13 +403,13 @@ export default function BabyIsland() {
       setBursts((prev) => prev.filter((x) => x.id !== bid));
     }, 950);
 
-    // 柔和俏皮语音反馈
+    // 清晰简洁语音反馈（不加多余拟声字）
     if (bubbleMode === 'color-en') {
-      speakSeq([{ text: `Pop! ${col.nameEn}!`, rate: 0.9 }]);
+      speakSeq([{ text: `${col.nameEn}.`, rate: 0.88 }]);
     } else if (bubbleMode === 'count-zh') {
-      speakZh(`啵！${countLabel}！`, 0.92);
+      speakZh(`${countLabel}。`, 0.9);
     } else {
-      speakZh(`啵！${col.nameZh}的泡泡！`, 0.92);
+      speakZh(`${col.nameZh}。`, 0.9);
     }
 
     // 生成一个新泡泡接替飘上来
@@ -586,7 +561,7 @@ export default function BabyIsland() {
     const preset = BABY_VOICE_PRESETS.find((p) => p.id === nextId) || BABY_VOICE_PRESETS[0];
     setAiVoiceOverride(preset.override);
     stopAllBabyAudio();
-    speakZh('嗨～小宝贝！我们一起玩躲猫猫吧，喵喵喵！', 0.92);
+    speakZh('你好，小宝贝！小猫，喵喵喵。小兔子，蹦蹦跳。', 0.88);
   };
 
   return (
@@ -611,7 +586,7 @@ export default function BabyIsland() {
           className="bb-voice-test"
           onClick={() => {
             stopAllBabyAudio();
-            speakZh('嗨～小宝贝！哇，是小猫呀，喵～喵～喵！', 0.92);
+            speakZh('你好，小宝贝！小猫，喵喵喵。小兔子，蹦蹦跳。', 0.88);
           }}
         >
           🔊 试听

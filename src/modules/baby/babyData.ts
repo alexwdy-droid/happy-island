@@ -651,8 +651,8 @@ export const PEEKABOO_SPOTS: PeekabooSpot[] = [
     coverLabel: '粉色大礼盒',
     coverBg: 'linear-gradient(155deg,#FFE4F0,#FFD0E6)',
     animalId: 'cat',
-    clueZh: '喵喵～是谁躲在大礼盒里面呀？点一点打开看看！',
-    revealZh: '躲猫猫！哇，是小猫喵喵喵！',
+    clueZh: '喵喵，是谁躲在大礼盒里面呀？点一点打开看看！',
+    revealZh: '躲猫猫！是小猫，喵喵喵！',
   },
   {
     id: 'pk-rabbit',
@@ -661,7 +661,7 @@ export const PEEKABOO_SPOTS: PeekabooSpot[] = [
     coverBg: 'linear-gradient(155deg,#E2F8E8,#C5F0D2)',
     animalId: 'rabbit',
     clueZh: '长耳朵动一动，是谁躲在小草丛里呀？点一点看看！',
-    revealZh: '躲猫猫！是抱着草莓的小兔子蹦蹦跳！',
+    revealZh: '躲猫猫！是抱着草莓的小兔子，蹦蹦跳！',
   },
   {
     id: 'pk-dog',
@@ -669,8 +669,8 @@ export const PEEKABOO_SPOTS: PeekabooSpot[] = [
     coverLabel: '温暖小帐篷',
     coverBg: 'linear-gradient(155deg,#FFF1D8,#FFE0B2)',
     animalId: 'dog',
-    clueZh: '汪汪汪～是谁藏在小帐篷里呀？点一点看看！',
-    revealZh: '躲猫猫！是可爱的小狗汪汪汪！',
+    clueZh: '汪汪汪，是谁藏在小帐篷里呀？点一点看看！',
+    revealZh: '躲猫猫！是可爱的小狗，汪汪汪！',
   },
   {
     id: 'pk-duck',
@@ -678,8 +678,8 @@ export const PEEKABOO_SPOTS: PeekabooSpot[] = [
     coverLabel: '软软白云朵',
     coverBg: 'linear-gradient(155deg,#E6F4FF,#CCE9FF)',
     animalId: 'duck',
-    clueZh: '嘎嘎嘎～是谁躲在云朵后面呀？点一点看看！',
-    revealZh: '躲猫猫！是小黄鸭嘎嘎嘎！',
+    clueZh: '嘎嘎嘎，是谁躲在云朵后面呀？点一点看看！',
+    revealZh: '躲猫猫！是小黄鸭，嘎嘎嘎！',
   },
   {
     id: 'pk-bear',
@@ -696,8 +696,8 @@ export const PEEKABOO_SPOTS: PeekabooSpot[] = [
     coverLabel: '彩虹门后面',
     coverBg: 'linear-gradient(155deg,#EFE8FF,#DDD0FF)',
     animalId: 'elephant',
-    clueZh: '长鼻子呜呜呜～是谁躲在彩虹后面呀？点一点看看！',
-    revealZh: '躲猫猫！是微笑的小大象！',
+    clueZh: '长鼻子呜呜呜，是谁躲在彩虹后面呀？点一点看看！',
+    revealZh: '躲猫猫！是微笑的小大象，呜呜呜！',
   },
   {
     id: 'pk-pig',
@@ -705,8 +705,8 @@ export const PEEKABOO_SPOTS: PeekabooSpot[] = [
     coverLabel: '红红大蘑菇',
     coverBg: 'linear-gradient(155deg,#FFE6E8,#FFCDD2)',
     animalId: 'pig',
-    clueZh: '呼噜噜～是谁藏在大蘑菇伞下面呀？点一点看看！',
-    revealZh: '躲猫猫！是粉嘟嘟的小粉猪呼噜噜！',
+    clueZh: '呼噜噜，是谁藏在大蘑菇伞下面呀？点一点看看！',
+    revealZh: '躲猫猫！是小粉猪，呼噜噜！',
   },
   {
     id: 'pk-frog',
@@ -714,8 +714,8 @@ export const PEEKABOO_SPOTS: PeekabooSpot[] = [
     coverLabel: '大大荷叶伞',
     coverBg: 'linear-gradient(155deg,#E0F9EC,#BFF0D6)',
     animalId: 'frog',
-    clueZh: '呱呱呱～是谁蹲在荷叶后面呀？快点一点看看！',
-    revealZh: '躲猫猫！是小青蛙呱呱呱！',
+    clueZh: '呱呱呱，是谁蹲在荷叶后面呀？快点一点看看！',
+    revealZh: '躲猫猫！是小青蛙，呱呱呱！',
   },
 ];
 

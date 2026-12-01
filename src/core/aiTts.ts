@@ -486,6 +486,93 @@ export function speakRichZh(text: string, fallbackRate = 0.94): void {
   if (!handled) speakZhLocal(text, fallbackRate);
 }
 
+/** 跨语种串行朗读（如宝宝点读卡：等中文真正播完停顿 350ms 再播英文/日语，不掐断且预取下一句） */
+export function speakCloudChain(
+  steps: Array<{ lang: AiTtsLang; text: string; rate?: number }>,
+  gapMs = 350,
+): void {
+  const cleanSteps = steps
+    .map((s) => ({ ...s, text: String(s.text || '').trim() }))
+    .filter((s) => Boolean(s.text));
+  if (!cleanSteps.length) return;
+
+  const fallbackLocal = (idx: number) => {
+    const s = cleanSteps[idx];
+    if (!s) return;
+    if (s.lang === 'zh') speakZhLocal(s.text, s.rate ?? 0.9);
+    else if (s.lang === 'en') speakSeqLocal([{ text: s.text, rate: s.rate ?? 0.88 }], s.rate ?? 0.88);
+    else speakJaPartsLocal([s.text], s.rate ?? 0.88);
+  };
+
+  if (!canUseGlobalCloud() || (cachedStatus && (!cachedStatus.configured || cachedStatus.provider === 'gemini'))) {
+    fallbackLocal(0);
+    return;
+  }
+
+  registerHooksOnce();
+  stopAllSpeech();
+  const gen = getSpeechGen();
+
+  void (async () => {
+    const st = await getAiTtsStatus();
+    if (gen !== getSpeechGen()) return;
+    if (!st.configured || st.provider === 'gemini') {
+      fallbackLocal(0);
+      return;
+    }
+
+    const ctrl = new AbortController();
+    inflightAbort = ctrl;
+
+    const resolveVoice = (lang: AiTtsLang) =>
+      st.provider === 'google' && activeVoiceOverride?.voices[lang]
+        ? activeVoiceOverride.voices[lang]
+        : getAiVoice(st.provider, lang);
+    const pitch = st.provider === 'google' ? activeVoiceOverride?.pitch : undefined;
+
+    try {
+      let nextPromise: Promise<FetchAudioRes> | null = null;
+      for (let i = 0; i < cleanSteps.length; i++) {
+        if (gen !== getSpeechGen()) return;
+        const s = cleanSteps[i];
+        const voice = resolveVoice(s.lang);
+        const curPromise: Promise<FetchAudioRes> =
+          nextPromise || getOrFetchAudioUrl(s.text, voice, s.lang, st.provider, ctrl.signal, s.rate, pitch);
+        nextPromise = null;
+
+        if (i + 1 < cleanSteps.length) {
+          const ns = cleanSteps[i + 1];
+          const nVoice = resolveVoice(ns.lang);
+          nextPromise = getOrFetchAudioUrl(ns.text, nVoice, ns.lang, st.provider, ctrl.signal, ns.rate, pitch).catch(
+            () => ({ ok: false, status: 0 }) as FetchAudioRes,
+          );
+        }
+
+        const res = await curPromise;
+        if (gen !== getSpeechGen()) return;
+        if (!res.ok) {
+          fallbackLocal(i);
+          return;
+        }
+        const status = await playFreshAudio(res.url, gen);
+        if (status === 'aborted' || gen !== getSpeechGen()) return;
+        if (status === 'error') {
+          fallbackLocal(i);
+          return;
+        }
+        if (i < cleanSteps.length - 1 && gapMs > 0) {
+          await new Promise((r) => window.setTimeout(r, gapMs));
+        }
+      }
+    } catch (err) {
+      const name = (err as { name?: string } | null)?.name;
+      if (name !== 'AbortError' && gen === getSpeechGen()) fallbackLocal(0);
+    } finally {
+      if (inflightAbort === ctrl) inflightAbort = null;
+    }
+  })();
+}
+
 /** 分步高亮连读（数学口诀表 / 日语四步教学：边播边预取下一句，保留每步高亮，零卡顿） */
 function speakCloudSeq(
   lang: 'zh' | 'ja',
