@@ -1,19 +1,22 @@
 import {
   getSpeechGen,
+  registerCloudTtsBridge,
   registerSpeechStopper,
   showVoiceTip,
-  speakJaParts,
-  speakZh,
+  speakJaPartsLocal,
+  speakSeqLocal,
+  speakZhLocal,
+  speakZhSeqLocal,
   stopAllSpeech,
   type SpeechPart,
   type SpeechSeqOptions,
 } from './speech';
 
 /**
- * 云端真人 AI 朗读客户端（优先微软 Azure Neural 语音，兼容 Gemini）：
- * - 每次播放独立 Audio 实例 + 全局 speechGen 单声道互斥，零竞态、零串音
- * - 内存 + Cache API 双层缓存，同一句/假名二次点击 0 延迟秒播且零消耗
- * - 遇到 429 限流或异常时清晰提示并平滑降级本地朗读，绝不哑火
+ * 全站统一云端神经网络朗读引擎（优先 Google Cloud TTS / 微软 Azure，兼容 Gemini）：
+ * - 统一接管全站 8 个学习岛的中文 / 美式英语 / 东京日语朗读，确保手机/iPad/电脑发音 100% 一致
+ * - 内存 + Cache API 双层永久缓存，相同字词/假名/句子仅调一次 API，后续 0 延迟秒播且零消耗
+ * - 启动时预热服务状态，消除首次点击探测延迟；断网或异常时自动平滑回退到本地语音
  */
 
 export type AiTtsLang = 'zh' | 'ja' | 'en';
@@ -24,7 +27,7 @@ export interface AiVoiceOption {
   label: string;
 }
 
-const GOOGLE_VOICE_OPTIONS: Record<'zh' | 'ja', AiVoiceOption[]> = {
+const GOOGLE_VOICE_OPTIONS: Record<AiTtsLang, AiVoiceOption[]> = {
   zh: [
     { id: 'cmn-CN-Wavenet-A', label: 'Google 温柔女老师 (A)' },
     { id: 'cmn-CN-Wavenet-D', label: 'Google 清晰女声 (D)' },
@@ -37,9 +40,14 @@ const GOOGLE_VOICE_OPTIONS: Record<'zh' | 'ja', AiVoiceOption[]> = {
     { id: 'ja-JP-Neural2-C', label: 'Google 阳光男老师 (Neural2-C)' },
     { id: 'ja-JP-Neural2-D', label: 'Google 稳重男老师 (Neural2-D)' },
   ],
+  en: [
+    { id: 'en-US-Neural2-F', label: 'Google 美式女老师 (Neural2-F)' },
+    { id: 'en-US-Neural2-C', label: 'Google 美式清晰女声 (Neural2-C)' },
+    { id: 'en-US-Neural2-D', label: 'Google 美式男老师 (Neural2-D)' },
+  ],
 };
 
-const AZURE_VOICE_OPTIONS: Record<'zh' | 'ja', AiVoiceOption[]> = {
+const AZURE_VOICE_OPTIONS: Record<AiTtsLang, AiVoiceOption[]> = {
   zh: [
     { id: 'zh-CN-XiaoxiaoNeural', label: '晓晓 · 温柔女老师' },
     { id: 'zh-CN-XiaoyiNeural', label: '晓伊 · 活泼小姐姐' },
@@ -50,6 +58,11 @@ const AZURE_VOICE_OPTIONS: Record<'zh' | 'ja', AiVoiceOption[]> = {
     { id: 'ja-JP-NanamiNeural', label: '七海 (Nanami) · 温柔女老师' },
     { id: 'ja-JP-MayuNeural', label: '真由 (Mayu) · 活泼清晰' },
     { id: 'ja-JP-KeitaNeural', label: '圭太 (Keita) · 阳光男老师' },
+  ],
+  en: [
+    { id: 'en-US-JennyNeural', label: 'Jenny · 美式女老师' },
+    { id: 'en-US-AriaNeural', label: 'Aria · 美式自然女声' },
+    { id: 'en-US-GuyNeural', label: 'Guy · 美式男老师' },
   ],
 };
 
@@ -80,7 +93,7 @@ function isLocalDev(): boolean {
   return window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
 }
 
-export function getAiVoiceOptions(provider: AiTtsProvider, lang: 'zh' | 'ja'): AiVoiceOption[] {
+export function getAiVoiceOptions(provider: AiTtsProvider, lang: AiTtsLang): AiVoiceOption[] {
   if (provider === 'google') return GOOGLE_VOICE_OPTIONS[lang];
   if (provider === 'azure') return AZURE_VOICE_OPTIONS[lang];
   return GEMINI_VOICE_OPTIONS;
@@ -103,11 +116,11 @@ export function setAiTtsEnabled(on: boolean): void {
   }
 }
 
-function voicePrefKey(provider: AiTtsProvider, lang: 'zh' | 'ja'): string {
+function voicePrefKey(provider: AiTtsProvider, lang: AiTtsLang): string {
   return `hi-ai-voice-${provider || 'default'}-${lang}`;
 }
 
-export function getAiVoice(provider: AiTtsProvider, lang: 'zh' | 'ja'): string {
+export function getAiVoice(provider: AiTtsProvider, lang: AiTtsLang): string {
   const opts = getAiVoiceOptions(provider, lang);
   try {
     const v = window.localStorage.getItem(voicePrefKey(provider, lang));
@@ -118,7 +131,7 @@ export function getAiVoice(provider: AiTtsProvider, lang: 'zh' | 'ja'): string {
   return opts[0].id;
 }
 
-export function setAiVoice(provider: AiTtsProvider, lang: 'zh' | 'ja', voice: string): void {
+export function setAiVoice(provider: AiTtsProvider, lang: AiTtsLang, voice: string): void {
   try {
     window.localStorage.setItem(voicePrefKey(provider, lang), voice);
   } catch {
@@ -164,7 +177,12 @@ function showLoadingToast(lang: AiTtsLang): void {
   hideLoadingToast();
   const el = document.createElement('div');
   el.className = 'voice-tip';
-  el.textContent = lang === 'ja' ? '🎙️ AI 日语老师正在准备发音...' : '🎙️ AI 语文老师正在准备朗读...';
+  el.textContent =
+    lang === 'ja'
+      ? '🎙️ 正在加载日语发音...'
+      : lang === 'en'
+        ? '🎙️ 正在加载美式英语发音...'
+        : '🎙️ 正在加载高清普通话朗读...';
   document.body.appendChild(el);
   loadingToastEl = el;
 }
@@ -207,12 +225,14 @@ async function getOrFetchAudioUrl(
   lang: AiTtsLang,
   provider: AiTtsProvider,
   signal: AbortSignal,
+  rate?: number,
 ): Promise<FetchAudioRes> {
-  const key = `${provider}:${lang}:${voice}:${text}`;
+  const rateTag = typeof rate === 'number' ? rate.toFixed(2) : 'def';
+  const key = `${provider}:${lang}:${voice}:${rateTag}:${text}`;
   const inMem = memBlobCache.get(key);
   if (inMem) return { ok: true, url: inMem };
 
-  const cacheReqUrl = `/__tts_cache__/${encodeURIComponent(provider || 'ai')}/${encodeURIComponent(lang)}/${encodeURIComponent(voice)}/${encodeURIComponent(text)}`;
+  const cacheReqUrl = `/__tts_cache__/${encodeURIComponent(provider || 'ai')}/${encodeURIComponent(lang)}/${encodeURIComponent(voice)}/${encodeURIComponent(rateTag)}/${encodeURIComponent(text)}`;
   try {
     if ('caches' in window) {
       const cache = await window.caches.open(CACHE_NAME);
@@ -233,7 +253,7 @@ async function getOrFetchAudioUrl(
     headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
     signal,
-    body: JSON.stringify({ text, voice, lang }),
+    body: JSON.stringify({ text, voice, lang, rate }),
   });
 
   if (!res.ok) return { ok: false, status: res.status };
@@ -307,67 +327,197 @@ function playFreshAudio(url: string, gen: number): Promise<'ended' | 'aborted' |
   });
 }
 
-/** 作文/长句优选中文朗读 */
-export function speakRichZh(text: string, fallbackRate = 0.94): void {
+function canUseGlobalCloud(): boolean {
+  return isAiTtsEnabled() && !isLocalDev() && navigator.onLine;
+}
+
+/** 通用单段云端朗读 */
+function speakCloudSingle(
+  text: string,
+  lang: AiTtsLang,
+  fallback: () => void,
+  opts?: { allowGemini?: boolean; rate?: number; onDone?: () => void },
+): boolean {
   const clean = String(text || '').trim();
-  if (!clean) return;
+  if (!clean || !canUseGlobalCloud() || clean.length > 500) return false;
+  // 若已探测过且确定只有高限流 Gemini，非显式模块直接交还本地，避免白消耗 10 次/天额度
+  if (!opts?.allowGemini && cachedStatus && cachedStatus.provider === 'gemini') return false;
+  if (cachedStatus && !cachedStatus.configured) return false;
+
   registerHooksOnce();
-
-  if (!isAiTtsEnabled() || isLocalDev() || !navigator.onLine || clean.length > 500) {
-    speakZh(clean, fallbackRate);
-    return;
-  }
-
   stopAllSpeech();
   const gen = getSpeechGen();
 
   void (async () => {
     const st = await getAiTtsStatus();
     if (gen !== getSpeechGen()) return;
-    if (!st.configured) {
-      speakZh(clean, fallbackRate);
+    if (!st.configured || (!opts?.allowGemini && st.provider === 'gemini')) {
+      fallback();
       return;
     }
 
-    const voice = getAiVoice(st.provider, 'zh');
-    const key = `${st.provider}:zh:${voice}:${clean}`;
+    const voice = getAiVoice(st.provider, lang);
+    const rateTag = typeof opts?.rate === 'number' ? opts.rate.toFixed(2) : 'def';
+    const key = `${st.provider}:${lang}:${voice}:${rateTag}:${clean}`;
     const ctrl = new AbortController();
     inflightAbort = ctrl;
     let toastTimer: number | null = null;
     if (!memBlobCache.has(key)) {
       toastTimer = window.setTimeout(() => {
-        if (gen === getSpeechGen()) showLoadingToast('zh');
-      }, 320);
+        if (gen === getSpeechGen()) showLoadingToast(lang);
+      }, 450);
     }
 
     try {
-      const res = await getOrFetchAudioUrl(clean, voice, 'zh', st.provider, ctrl.signal);
+      const res = await getOrFetchAudioUrl(clean, voice, lang, st.provider, ctrl.signal, opts?.rate);
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
       if (gen !== getSpeechGen()) return;
       if (!res.ok) {
         if (res.status === 429) {
-          showVoiceTip('⚠️ AI 语音今日/本分钟配额已满，已自动切换本地朗读', 'ai-429');
+          showVoiceTip('⚠️ 云端语音配额繁忙，已临时切换本地朗读', 'ai-429');
         }
-        speakZh(clean, fallbackRate);
+        fallback();
         return;
       }
       const status = await playFreshAudio(res.url, gen);
-      if (status === 'error' && gen === getSpeechGen()) {
-        speakZh(clean, fallbackRate);
+      if (status === 'ended' && gen === getSpeechGen()) {
+        opts?.onDone?.();
+      } else if (status === 'error' && gen === getSpeechGen()) {
+        fallback();
       }
     } catch (err) {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
       const name = (err as { name?: string } | null)?.name;
-      if (name !== 'AbortError' && gen === getSpeechGen()) speakZh(clean, fallbackRate);
+      if (name !== 'AbortError' && gen === getSpeechGen()) fallback();
     } finally {
       if (inflightAbort === ctrl) inflightAbort = null;
     }
   })();
+
+  return true;
 }
 
-/** 日语朗读（合并为单次云端请求，Azure 秒出声且带缓存） */
+/** 作文/长句优选中文朗读 */
+export function speakRichZh(text: string, fallbackRate = 0.94): void {
+  const handled = speakCloudSingle(text, 'zh', () => speakZhLocal(text, fallbackRate), {
+    allowGemini: true,
+    rate: fallbackRate,
+  });
+  if (!handled) speakZhLocal(text, fallbackRate);
+}
+
+/** 分步高亮连读（数学口诀表 / 日语四步教学：边播边预取下一句，保留每步高亮，零卡顿） */
+function speakCloudSeq(
+  lang: 'zh' | 'ja',
+  parts: Array<string | SpeechPart>,
+  rate: number | undefined,
+  opts: SpeechSeqOptions,
+  fallback: (remaining: Array<string | SpeechPart>) => void,
+): boolean {
+  if (!parts.length || !canUseGlobalCloud()) return false;
+  if (cachedStatus && (!cachedStatus.configured || cachedStatus.provider === 'gemini')) return false;
+
+  registerHooksOnce();
+  stopAllSpeech();
+  const gen = getSpeechGen();
+
+  void (async () => {
+    const st = await getAiTtsStatus();
+    if (gen !== getSpeechGen()) return;
+    if (!st.configured || st.provider === 'gemini') {
+      fallback(parts);
+      return;
+    }
+
+    const voice = getAiVoice(st.provider, lang);
+    const ctrl = new AbortController();
+    inflightAbort = ctrl;
+    const defaultGapMs = opts.gapMs !== undefined ? opts.gapMs : 260;
+
+    const rateOf = (item: string | SpeechPart) => {
+      const r = typeof item === 'object' && item.rate ? item.rate : rate || (lang === 'ja' ? 0.9 : 0.92);
+      return lang === 'ja' ? Math.max(0.85, r) : r;
+    };
+
+    try {
+      let nextPromise: Promise<FetchAudioRes> | null = null;
+      for (let i = 0; i < parts.length; i++) {
+        if (gen !== getSpeechGen()) return;
+        const item = parts[i];
+        const txt = (typeof item === 'string' ? item : item.text).trim();
+        if (!txt) {
+          nextPromise = null;
+          continue;
+        }
+
+        const curPromise = nextPromise || getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, rateOf(item));
+        nextPromise = null;
+
+        // 预取下一句，消除步骤间等待延迟
+        if (i + 1 < parts.length) {
+          const nextItem = parts[i + 1];
+          const nextTxt = (typeof nextItem === 'string' ? nextItem : nextItem.text).trim();
+          if (nextTxt) {
+            nextPromise = getOrFetchAudioUrl(nextTxt, voice, lang, st.provider, ctrl.signal, rateOf(nextItem)).catch(
+              () => ({ ok: false, status: 0 }) as FetchAudioRes,
+            );
+          }
+        }
+
+        opts.onStep?.(i, item);
+        const res = await curPromise;
+        if (gen !== getSpeechGen()) return;
+        if (!res.ok) {
+          fallback(parts.slice(i));
+          return;
+        }
+        const status = await playFreshAudio(res.url, gen);
+        if (status === 'aborted' || gen !== getSpeechGen()) return;
+        if (status === 'error') {
+          fallback(parts.slice(i));
+          return;
+        }
+        if (i < parts.length - 1) {
+          const itemGap = typeof item === 'object' && item.gap !== undefined ? item.gap : defaultGapMs;
+          await new Promise((r) => window.setTimeout(r, itemGap));
+        }
+      }
+      if (gen === getSpeechGen()) opts.onDone?.();
+    } catch (err) {
+      const name = (err as { name?: string } | null)?.name;
+      if (name !== 'AbortError' && gen === getSpeechGen()) fallback(parts);
+    } finally {
+      if (inflightAbort === ctrl) inflightAbort = null;
+    }
+  })();
+
+  return true;
+}
+
+/** 数学口诀表等分步高亮中文连读（保留每步高亮，同时走 Google 统一音色 + 缓存） */
+function speakCloudZhSeq(parts: Array<string | SpeechPart>, rate?: number, opts: SpeechSeqOptions = {}): boolean {
+  return speakCloudSeq('zh', parts, rate, opts, (remaining) => speakZhSeqLocal(remaining, rate, opts));
+}
+
+/** 英文单/多段朗读（26 字母 / 单词 / 短句 / 音标例词） */
+function speakCloudEn(parts: SpeechPart[], rate?: number): boolean {
+  if (!parts.length || !canUseGlobalCloud()) return false;
+  if (cachedStatus && (!cachedStatus.configured || cachedStatus.provider === 'gemini')) return false;
+
+  const texts = parts.map((p) => p.text.trim()).filter(Boolean);
+  if (!texts.length) return false;
+  const combined = texts.map((t) => (/[.!?]$/.test(t) ? t : `${t}.`)).join(' ');
+  const effRate = rate || parts[0]?.rate || 0.92;
+
+  return speakCloudSingle(combined, 'en', () => speakSeqLocal(parts, rate), {
+    allowGemini: false,
+    rate: effRate,
+  });
+}
+
+/** 日语朗读（带分步高亮时走预取连读同步高亮；否则合并单次请求） */
 export function speakRichJaParts(
   parts: Array<string | SpeechPart>,
   rate?: number,
@@ -376,68 +526,55 @@ export function speakRichJaParts(
   opts: SpeechSeqOptions = {},
 ): void {
   if (!parts || !parts.length) return;
-  registerHooksOnce();
-
-  if (!isAiTtsEnabled() || isLocalDev() || !navigator.onLine) {
-    speakJaParts(parts, rate, tried, prevGen, opts);
-    return;
-  }
-
-  stopAllSpeech();
-  const gen = getSpeechGen();
-
   const rawTexts = parts
     .map((item) => (typeof item === 'string' ? item : item.text).trim())
     .filter(Boolean);
   if (!rawTexts.length) return;
+
+  // 若需要分步卡片高亮（如日语四步跟读）且云端为 Google/Azure，走分步预取连读以精确同步每步高亮
+  if (parts.length > 1 && opts.onStep && (!cachedStatus || cachedStatus.provider !== 'gemini')) {
+    const seqHandled = speakCloudSeq('ja', parts, rate, opts, (remaining) =>
+      speakJaPartsLocal(remaining, rate, tried, prevGen, opts),
+    );
+    if (seqHandled) return;
+  }
+
   const combined = rawTexts.map((t) => (/[。！？!?]$/.test(t) ? t : `${t}。`)).join(' ');
 
-  void (async () => {
-    const st = await getAiTtsStatus();
-    if (gen !== getSpeechGen()) return;
-    if (!st.configured) {
-      speakJaParts(parts, rate, tried, gen, opts);
-      return;
-    }
+  const handled = speakCloudSingle(
+    combined,
+    'ja',
+    () => speakJaPartsLocal(parts, rate, tried, prevGen, opts),
+    {
+      allowGemini: true,
+      rate: Math.max(0.85, rate || 0.9),
+      onDone: opts.onDone,
+    },
+  );
+  if (handled) {
+    opts.onStep?.(0, parts[0]);
+  } else {
+    speakJaPartsLocal(parts, rate, tried, prevGen, opts);
+  }
+}
 
-    const voice = getAiVoice(st.provider, 'ja');
-    const key = `${st.provider}:ja:${voice}:${combined}`;
-    const ctrl = new AbortController();
-    inflightAbort = ctrl;
-    let toastTimer: number | null = null;
-    if (!memBlobCache.has(key)) {
-      toastTimer = window.setTimeout(() => {
-        if (gen === getSpeechGen()) showLoadingToast('ja');
-      }, 320);
-    }
-
-    try {
-      const res = await getOrFetchAudioUrl(combined, voice, 'ja', st.provider, ctrl.signal);
-      if (toastTimer !== null) window.clearTimeout(toastTimer);
-      hideLoadingToast();
-      if (gen !== getSpeechGen()) return;
-      if (!res.ok) {
-        if (res.status === 429) {
-          showVoiceTip('⚠️ AI 语音今日/本分钟配额已满，已自动切换本地朗读', 'ai-429');
-        }
-        speakJaParts(parts, rate, tried, gen, opts);
-        return;
-      }
-
-      opts.onStep?.(0, parts[0]);
-      const status = await playFreshAudio(res.url, gen);
-      if (status === 'ended' && gen === getSpeechGen()) {
-        opts.onDone?.();
-      } else if (status === 'error' && gen === getSpeechGen()) {
-        speakJaParts(parts, rate, tried, gen, opts);
-      }
-    } catch (err) {
-      if (toastTimer !== null) window.clearTimeout(toastTimer);
-      hideLoadingToast();
-      const name = (err as { name?: string } | null)?.name;
-      if (name !== 'AbortError' && gen === getSpeechGen()) speakJaParts(parts, rate, tried, gen, opts);
-    } finally {
-      if (inflightAbort === ctrl) inflightAbort = null;
-    }
-  })();
+/** 启动时挂载全站统一语音桥接，并后台预热云端状态 */
+export function initAiTtsBridge(): void {
+  registerHooksOnce();
+  registerCloudTtsBridge({
+    speakEn: (parts, rate) => speakCloudEn(parts, rate),
+    speakZh: (text, rate) =>
+      speakCloudSingle(text, 'zh', () => speakZhLocal(text, rate), {
+        allowGemini: false,
+        rate: rate || 0.94,
+      }),
+    speakZhSeq: (parts, rate, opts) => speakCloudZhSeq(parts, rate, opts),
+    speakJaParts: (parts, rate, opts) => {
+      if (!canUseGlobalCloud()) return false;
+      if (cachedStatus && !cachedStatus.configured) return false;
+      speakRichJaParts(parts, rate, false, undefined, opts);
+      return true;
+    },
+  });
+  void getAiTtsStatus();
 }

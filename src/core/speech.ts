@@ -15,6 +15,13 @@ export interface SpeechSeqOptions {
   onDone?: () => void;
 }
 
+export interface CloudTtsBridge {
+  speakEn: (parts: SpeechPart[], rate?: number) => boolean;
+  speakZh: (text: string, rate?: number) => boolean;
+  speakZhSeq: (parts: Array<string | SpeechPart>, rate?: number, opts?: SpeechSeqOptions) => boolean;
+  speakJaParts: (parts: Array<string | SpeechPart>, rate?: number, opts?: SpeechSeqOptions) => boolean;
+}
+
 const US_PREF = [
   /google us english/i,
   /microsoft (aria|jenny|guy|christopher|eric|michelle|ana|emma|andrew)/i,
@@ -32,6 +39,11 @@ const voiceTipsShown = new Set<string>();
 const speechStoppers = new Set<() => void>();
 const unlockHooks = new Set<() => void>();
 const voiceChangeListeners = new Set<() => void>();
+let cloudBridge: CloudTtsBridge | null = null;
+
+export function registerCloudTtsBridge(bridge: CloudTtsBridge): void {
+  cloudBridge = bridge;
+}
 
 export function getSpeechGen(): number {
   return speechGen;
@@ -304,7 +316,7 @@ function splitZhIntoNaturalChunks(raw: string): Array<{ text: string; pauseMs: n
   return chunks;
 }
 
-export function speakSeq(parts: SpeechPart[], rate?: number): void {
+export function speakSeqLocal(parts: SpeechPart[], rate?: number): void {
   if (!('speechSynthesis' in window)) {
     showVoiceTip('当前浏览器不支持语音朗读，请更换 Chrome / Safari / Edge 再试', 'unsupported');
     return;
@@ -347,7 +359,12 @@ export function speakSeq(parts: SpeechPart[], rate?: number): void {
   next();
 }
 
-export function speakZh(text: string, rate?: number, tried?: boolean, prevGen?: number): void {
+export function speakSeq(parts: SpeechPart[], rate?: number): void {
+  if (cloudBridge && cloudBridge.speakEn(parts, rate)) return;
+  speakSeqLocal(parts, rate);
+}
+
+export function speakZhLocal(text: string, rate?: number, tried?: boolean, prevGen?: number): void {
   if (!('speechSynthesis' in window)) {
     showVoiceTip('当前浏览器不支持语音朗读，请更换 Chrome / Safari / Edge 再试', 'unsupported');
     return;
@@ -358,7 +375,7 @@ export function speakZh(text: string, rate?: number, tried?: boolean, prevGen?: 
     if (!tried && !voicesCache.length) {
       loadVoices();
       window.setTimeout(() => {
-        if (gen === speechGen) speakZh(text, rate, true, gen);
+        if (gen === speechGen) speakZhLocal(text, rate, true, gen);
       }, 350);
       return;
     }
@@ -423,7 +440,12 @@ export function speakZh(text: string, rate?: number, tried?: boolean, prevGen?: 
   }
 }
 
-export function speakZhSeq(parts: Array<string | SpeechPart>, rate?: number, opts: SpeechSeqOptions = {}): void {
+export function speakZh(text: string, rate?: number, tried?: boolean, prevGen?: number): void {
+  if (!tried && prevGen === undefined && cloudBridge && cloudBridge.speakZh(text, rate)) return;
+  speakZhLocal(text, rate, tried, prevGen);
+}
+
+export function speakZhSeqLocal(parts: Array<string | SpeechPart>, rate?: number, opts: SpeechSeqOptions = {}): void {
   if (!('speechSynthesis' in window)) {
     showVoiceTip('当前浏览器不支持语音朗读，请更换 Chrome / Safari / Edge 再试', 'unsupported');
     return;
@@ -469,7 +491,12 @@ export function speakZhSeq(parts: Array<string | SpeechPart>, rate?: number, opt
   next();
 }
 
-export function speakJaParts(
+export function speakZhSeq(parts: Array<string | SpeechPart>, rate?: number, opts: SpeechSeqOptions = {}): void {
+  if (cloudBridge && cloudBridge.speakZhSeq(parts, rate, opts)) return;
+  speakZhSeqLocal(parts, rate, opts);
+}
+
+export function speakJaPartsLocal(
   parts: Array<string | SpeechPart>,
   rate?: number,
   tried?: boolean,
@@ -486,7 +513,7 @@ export function speakJaParts(
     if (!tried && !voicesCache.length) {
       loadVoices();
       window.setTimeout(() => {
-        if (gen === speechGen) speakJaParts(parts, rate, true, gen, opts);
+        if (gen === speechGen) speakJaPartsLocal(parts, rate, true, gen, opts);
       }, 350);
       return;
     }
@@ -536,6 +563,17 @@ export function speakJaParts(
     }
   };
   window.setTimeout(next, 90);
+}
+
+export function speakJaParts(
+  parts: Array<string | SpeechPart>,
+  rate?: number,
+  tried?: boolean,
+  prevGen?: number,
+  opts: SpeechSeqOptions = {},
+): void {
+  if (!tried && prevGen === undefined && cloudBridge && cloudBridge.speakJaParts(parts, rate, opts)) return;
+  speakJaPartsLocal(parts, rate, tried, prevGen, opts);
 }
 
 export function speakJa(text: string, rate?: number, tried?: boolean): void {

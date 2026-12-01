@@ -19,6 +19,7 @@ import {
   pickZhVoice,
   setPreferredZhVoiceName,
   setZhSpeechRate,
+  speakSeq,
   speakZh,
 } from '../core/speech';
 
@@ -28,7 +29,7 @@ const SPEED_OPTIONS = [
   { label: '流畅', rate: 1.08 },
 ];
 
-export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
+export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' | 'en' }) {
   const [provider, setProvider] = useState<AiTtsProvider>(null);
   const [aiAvailable, setAiAvailable] = useState(false);
   const [aiOn, setAiOn] = useState<boolean>(() => isAiTtsEnabled());
@@ -79,6 +80,8 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
     setAiVoice(provider, lang, voiceId);
     if (lang === 'ja') {
       speakRichJaParts(['おはようございます！今日も楽しく日本語を勉強しましょう。']);
+    } else if (lang === 'en') {
+      speakSeq([{ text: 'Hello! Let us learn English together!' }]);
     } else {
       speakRichZh('春风轻轻吹过，小花在阳光下露出了甜甜的笑脸。');
     }
@@ -104,7 +107,8 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
         ? '微软 Azure 真人语音'
         : 'AI 老师真人朗读';
 
-  if (lang === 'ja' && !aiAvailable) return null;
+  if (lang !== 'zh' && !aiAvailable) return null;
+  if (lang === 'en' && provider === 'gemini') return null;
   if (!aiAvailable && !voices.length) return null;
 
   return (
@@ -121,7 +125,7 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
             }
             onClick={handleToggleAi}
           >
-            {usingAi ? `✨ ${providerTag} · 已开启` : `✨ 开启${providerTag}`}
+            {usingAi ? `✨ ${providerTag} · 全站统一` : `✨ 开启${providerTag}`}
           </button>
         )}
 
@@ -145,13 +149,15 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
               onClick={() =>
                 lang === 'ja'
                   ? speakRichJaParts(['おはようございます。今日はいい天気ですね！'])
-                  : speakRichZh('清晨，温暖的阳光洒进教室。同学们精神饱满，准备开始快乐的学习！')
+                  : lang === 'en'
+                    ? speakSeq([{ text: 'Good morning! You are doing a wonderful job!' }])
+                    : speakRichZh('清晨，温暖的阳光洒进教室。同学们精神饱满，准备开始快乐的学习！')
               }
             >
               🔊 试听
             </button>
           </>
-        ) : lang === 'ja' ? null : (
+        ) : lang !== 'zh' ? null : (
           <>
             <label className="zvb-label" htmlFor="zhVoiceSelect">
               🎙️ 本地音色
@@ -195,15 +201,15 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
 
         {!aiAvailable && (
           <button type="button" className="zvb-tip-btn" onClick={() => setShowTip((v) => !v)}>
-            {showTip ? '收起提示' : '如何开启微软真人语音？'}
+            {showTip ? '收起提示' : '如何开启 Google 神经网络语音？'}
           </button>
         )}
       </div>
 
       {showTip && !aiAvailable && (
         <p className="zvb-tip">
-          💡 在 Vercel 环境变量中填入 <code>AZURE_SPEECH_KEY</code> 和 <code>AZURE_SPEECH_REGION</code>（如 <code>japaneast</code>）并重新部署，
-          即可开启每月 50 万字免费的微软「晓晓 / 晓伊 / 七海」真人神经网络朗读！
+          💡 在 Vercel 环境变量中填入 <code>GOOGLE_CLOUD_TTS_KEY</code> 并重新部署，
+          即可为全站中/英/日 8 大模块开启每月 100 万字免费的 Google 神经网络统一发音！
         </p>
       )}
     </div>

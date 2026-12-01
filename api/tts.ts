@@ -21,6 +21,7 @@ const GOOGLE_VOICES: Record<TtsLang, Set<string>> = {
   ]),
   en: new Set([
     'en-US-Neural2-F',
+    'en-US-Neural2-C',
     'en-US-Neural2-D',
   ]),
 };
@@ -172,12 +173,17 @@ async function synthesizeGoogleCloud(
   text: string,
   requestedVoice: string,
   lang: TtsLang,
+  requestedRate: number | undefined,
   startMs: number,
 ): Promise<Response> {
   const apiKey = getGoogleTtsKey();
   const voiceName = GOOGLE_VOICES[lang].has(requestedVoice) ? requestedVoice : GOOGLE_DEFAULT_VOICE[lang];
   const languageCode = GOOGLE_LANG_CODE[lang];
-  const speakingRate = lang === 'ja' ? 0.92 : 0.96;
+  const defaultRate = lang === 'ja' ? 0.92 : lang === 'en' ? 0.92 : 0.95;
+  const speakingRate =
+    typeof requestedRate === 'number' && Number.isFinite(requestedRate)
+      ? Math.max(0.75, Math.min(1.15, requestedRate))
+      : defaultRate;
 
   const upstream = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
     method: 'POST',
@@ -347,9 +353,9 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse({ ok: false, configured: false, error: 'No TTS provider configured' }, 503);
   }
 
-  let body: { text?: string; voice?: string; lang?: string };
+  let body: { text?: string; voice?: string; lang?: string; rate?: number };
   try {
-    body = (await request.json()) as { text?: string; voice?: string; lang?: string };
+    body = (await request.json()) as { text?: string; voice?: string; lang?: string; rate?: number };
   } catch {
     return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
   }
@@ -360,9 +366,10 @@ export async function POST(request: Request): Promise<Response> {
 
   const lang: TtsLang = body.lang === 'ja' ? 'ja' : body.lang === 'en' ? 'en' : 'zh';
   const requestedVoice = String(body.voice || '');
+  const requestedRate = typeof body.rate === 'number' ? body.rate : undefined;
 
   try {
-    if (provider === 'google') return await synthesizeGoogleCloud(text, requestedVoice, lang, startMs);
+    if (provider === 'google') return await synthesizeGoogleCloud(text, requestedVoice, lang, requestedRate, startMs);
     if (provider === 'azure') return await synthesizeAzure(text, requestedVoice, lang, startMs);
     return await synthesizeGemini(text, requestedVoice, lang, startMs);
   } catch (err) {
