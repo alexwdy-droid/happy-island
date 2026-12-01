@@ -86,7 +86,7 @@ export interface TtsStatus {
 }
 
 const ENABLED_KEY = 'hi-ai-tts-on';
-const CACHE_NAME = 'island-ai-tts-v4';
+const CACHE_NAME = 'island-ai-tts-v5';
 
 let cachedStatus: TtsStatus | null = null;
 let statusPromise: Promise<TtsStatus> | null = null;
@@ -144,19 +144,47 @@ export function getAiVoice(provider: AiTtsProvider, lang: AiTtsLang): string {
   return opts[0].id;
 }
 
+const GOOGLE_CLASSIC_FEMALE: Record<AiTtsLang, string> = {
+  zh: 'cmn-CN-Wavenet-A',
+  ja: 'ja-JP-Neural2-B',
+  en: 'en-US-Neural2-F',
+};
+
+const GOOGLE_CLASSIC_MALE: Record<AiTtsLang, string> = {
+  zh: 'cmn-CN-Wavenet-B',
+  ja: 'ja-JP-Neural2-C',
+  en: 'en-US-Neural2-D',
+};
+
 export function setAiVoice(provider: AiTtsProvider, lang: AiTtsLang, voice: string): void {
   try {
     window.localStorage.setItem(voicePrefKey(provider, lang), voice);
-    // 切换 Google Chirp 3: HD 角色时，自动同步中/日/英三语为同一位老师声线
-    const chirpMatch = /-Chirp3-HD-([A-Za-z]+)$/.exec(voice);
-    if (provider === 'google' && chirpMatch) {
-      const persona = chirpMatch[1];
-      (['zh', 'ja', 'en'] as AiTtsLang[]).forEach((l) => {
-        const synced = `${GOOGLE_LOCALE_PREFIX[l]}-Chirp3-HD-${persona}`;
-        if (GOOGLE_VOICE_OPTIONS[l].some((x) => x.id === synced)) {
-          window.localStorage.setItem(voicePrefKey('google', l), synced);
-        }
-      });
+    if (provider === 'google') {
+      // 切换 Google Chirp 3: HD 角色时，自动同步中/日/英三语为同一位老师声线
+      const chirpMatch = /-Chirp3-HD-([A-Za-z]+)$/.exec(voice);
+      if (chirpMatch) {
+        const persona = chirpMatch[1];
+        (['zh', 'ja', 'en'] as AiTtsLang[]).forEach((l) => {
+          const synced = `${GOOGLE_LOCALE_PREFIX[l]}-Chirp3-HD-${persona}`;
+          if (GOOGLE_VOICE_OPTIONS[l].some((x) => x.id === synced)) {
+            window.localStorage.setItem(voicePrefKey('google', l), synced);
+          }
+        });
+      } else {
+        // 切换经典 WaveNet / Neural2 音色时，也按同性别同步中/日/英三语
+        const isClassicMale =
+          voice === 'cmn-CN-Wavenet-B' ||
+          voice === 'cmn-CN-Wavenet-C' ||
+          voice === 'ja-JP-Neural2-C' ||
+          voice === 'ja-JP-Neural2-D' ||
+          voice === 'en-US-Neural2-D';
+        const map = isClassicMale ? GOOGLE_CLASSIC_MALE : GOOGLE_CLASSIC_FEMALE;
+        (['zh', 'ja', 'en'] as AiTtsLang[]).forEach((l) => {
+          if (l !== lang) {
+            window.localStorage.setItem(voicePrefKey('google', l), map[l]);
+          }
+        });
+      }
     }
   } catch {
     // ignore
@@ -281,20 +309,22 @@ async function getOrFetchAudioUrl(
   });
 
   if (!res.ok) return { ok: false, status: res.status };
+  const isFallback = res.headers.get('X-TTS-Fallback') === '1';
   const blob = await res.blob();
   if (!blob.size) return { ok: false, status: 502 };
 
-  try {
-    if ('caches' in window) {
-      const cache = await window.caches.open(CACHE_NAME);
-      await cache.put(cacheReqUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } }));
-    }
-  } catch {
-    // ignore
-  }
-
   const objUrl = URL.createObjectURL(blob);
-  memBlobCache.set(key, objUrl);
+  if (!isFallback) {
+    try {
+      if ('caches' in window) {
+        const cache = await window.caches.open(CACHE_NAME);
+        await cache.put(cacheReqUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } }));
+      }
+    } catch {
+      // ignore
+    }
+    memBlobCache.set(key, objUrl);
+  }
   return { ok: true, url: objUrl };
 }
 

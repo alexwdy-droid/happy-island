@@ -186,8 +186,9 @@ function scoreZhVoice(v: SpeechSynthesisVoice): number {
   // 第三梯队：云端在线语音通常比系统基础离线语音更自然
   if (v.localService === false) n += 45;
 
-  // 常见友好中文女声/童声名称微加分
-  if (/xiaoxiao|xiaoyi|yunxi|yunyang|yue|lili|ting-?ting|普通话|简体/i.test(name)) n += 18;
+  // 常见友好中文女声微加分（本地兜底时优先亲切女老师）
+  if (/xiaoxiao|xiaoyi|yue|lili|ting-?ting|普通话|简体/i.test(name)) n += 22;
+  else if (/yunxi|yunyang/i.test(name)) n += 12;
 
   // 惩罚明显机械感/趣味变声的旧版语音
   if (/compact|eloquence|reed|sandy|shelley|grandpa|grandma|eddy|flo|rocko|whisper|zarvox|trinoids|bubbles|boing|bells|cellos|wobble|bahh|superstar/i.test(name)) {

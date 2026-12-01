@@ -44,10 +44,16 @@ const GOOGLE_DEFAULT_VOICE: Record<TtsLang, string> = {
   en: 'en-US-Chirp3-HD-Aoede',
 };
 
-const GOOGLE_FALLBACK_VOICE: Record<TtsLang, string> = {
+const GOOGLE_FALLBACK_VOICE_FEMALE: Record<TtsLang, string> = {
   zh: 'cmn-CN-Wavenet-A',
   ja: 'ja-JP-Neural2-B',
   en: 'en-US-Neural2-F',
+};
+
+const GOOGLE_FALLBACK_VOICE_MALE: Record<TtsLang, string> = {
+  zh: 'cmn-CN-Wavenet-B',
+  ja: 'ja-JP-Neural2-C',
+  en: 'en-US-Neural2-D',
 };
 
 const GOOGLE_LANG_CODE: Record<TtsLang, string> = {
@@ -194,6 +200,12 @@ async function callGoogleTtsApi(
   voiceName: string,
   speakingRate: number,
 ): Promise<Response> {
+  // Google Cloud TTS v1 对 Chirp3-HD 音色传 speakingRate 会返回 400 INVALID_ARGUMENT，必须省略
+  const isChirp = voiceName.includes('Chirp3-HD');
+  const audioConfig: { audioEncoding: string; speakingRate?: number } = isChirp
+    ? { audioEncoding: 'MP3' }
+    : { audioEncoding: 'MP3', speakingRate };
+
   return fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
     method: 'POST',
     headers: {
@@ -203,10 +215,7 @@ async function callGoogleTtsApi(
     body: JSON.stringify({
       input: { text },
       voice: { languageCode, name: voiceName },
-      audioConfig: {
-        audioEncoding: 'MP3',
-        speakingRate,
-      },
+      audioConfig,
     }),
   });
 }
@@ -228,13 +237,16 @@ async function synthesizeGoogleCloud(
       : defaultRate;
 
   let usedVoice = voiceName;
+  let usedFallback = false;
   let upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
 
-  // 若 Chirp 3: HD 临时出错，自动无缝降级到经典 WaveNet / Neural2，绝不静音
+  // 若 Chirp 3: HD 临时出错，按同性别无缝降级到经典 WaveNet / Neural2，绝不静音
   if (!upstream.ok && usedVoice.includes('Chirp3-HD')) {
     const errText = await upstream.text().catch(() => '');
-    console.warn(`[api/tts google] ${usedVoice} HTTP ${upstream.status}, falling back:`, errText.slice(0, 200));
-    usedVoice = GOOGLE_FALLBACK_VOICE[lang];
+    console.warn(`[api/tts google] ${usedVoice} HTTP ${upstream.status}, falling back:`, errText.slice(0, 240));
+    const isMale = /-(Puck|Charon|Fenrir|Orus)$/i.test(usedVoice);
+    usedVoice = isMale ? GOOGLE_FALLBACK_VOICE_MALE[lang] : GOOGLE_FALLBACK_VOICE_FEMALE[lang];
+    usedFallback = true;
     upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
   }
 
@@ -262,8 +274,11 @@ async function synthesizeGoogleCloud(
     status: 200,
     headers: {
       'Content-Type': 'audio/mpeg',
-      'Cache-Control': 'private, max-age=86400',
+      'Cache-Control': usedFallback ? 'no-store' : 'private, max-age=86400',
       'X-Robots-Tag': 'noindex, nofollow',
+      'X-TTS-Provider': 'google',
+      'X-TTS-Voice': usedVoice,
+      'X-TTS-Fallback': usedFallback ? '1' : '0',
     },
   });
 }
