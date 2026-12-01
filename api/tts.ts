@@ -130,8 +130,9 @@ export async function POST(request: Request): Promise<Response> {
     if (!upstream.ok) {
       const errText = await upstream.text().catch(() => '');
       console.error(`[api/tts] Gemini upstream HTTP ${upstream.status}:`, errText.slice(0, 300));
-      metric('tts.request', 1, { status: 'upstream_error' });
-      return jsonResponse({ ok: false, error: `Upstream error (${upstream.status})` }, 502);
+      metric('tts.request', 1, { status: upstream.status === 429 ? 'rate_limited' : 'upstream_error' });
+      const outStatus = upstream.status === 429 ? 429 : 502;
+      return jsonResponse({ ok: false, error: `Upstream error (${upstream.status})` }, outStatus);
     }
 
     const data = (await upstream.json()) as {
