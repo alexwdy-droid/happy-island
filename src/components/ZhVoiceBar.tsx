@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-  AI_VOICE_OPTIONS,
-  checkAiTtsConfigured,
+  getAiTtsStatus,
   getAiVoice,
+  getAiVoiceOptions,
   isAiTtsEnabled,
   setAiTtsEnabled,
   setAiVoice,
   speakRichJaParts,
   speakRichZh,
+  type AiTtsProvider,
 } from '../core/aiTts';
 import {
   getPreferredZhVoiceName,
@@ -28,9 +29,10 @@ const SPEED_OPTIONS = [
 ];
 
 export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
+  const [provider, setProvider] = useState<AiTtsProvider>(null);
   const [aiAvailable, setAiAvailable] = useState(false);
   const [aiOn, setAiOn] = useState<boolean>(() => isAiTtsEnabled());
-  const [aiVoice, setAiVoiceState] = useState<string>(() => getAiVoice());
+  const [aiVoice, setAiVoiceState] = useState<string>('');
 
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => (lang === 'zh' ? getZhVoices() : []));
   const [selected, setSelected] = useState<string>(() => (lang === 'zh' ? getPreferredZhVoiceName() || pickZhVoice()?.name || '' : ''));
@@ -38,8 +40,14 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
   const [showTip, setShowTip] = useState(false);
 
   useEffect(() => {
-    void checkAiTtsConfigured().then(setAiAvailable);
-  }, []);
+    void getAiTtsStatus().then((st) => {
+      setAiAvailable(st.configured);
+      setProvider(st.provider);
+      if (st.configured) {
+        setAiVoiceState(getAiVoice(st.provider, lang));
+      }
+    });
+  }, [lang]);
 
   useEffect(() => {
     if (lang !== 'zh') return;
@@ -58,6 +66,8 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
     return onVoicesChanged(refresh);
   }, [lang]);
 
+  const aiVoiceOptions = getAiVoiceOptions(provider, lang);
+
   const handleToggleAi = () => {
     const next = !aiOn;
     setAiOn(next);
@@ -66,7 +76,7 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
 
   const handleAiVoiceChange = (voiceId: string) => {
     setAiVoiceState(voiceId);
-    setAiVoice(voiceId);
+    setAiVoice(provider, lang, voiceId);
     if (lang === 'ja') {
       speakRichJaParts(['おはようございます！今日も楽しく日本語を勉強しましょう。']);
     } else {
@@ -87,6 +97,7 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
   };
 
   const usingAi = aiAvailable && aiOn;
+  const providerTag = provider === 'azure' ? '微软 Azure 真人语音' : 'AI 老师真人朗读';
 
   if (lang === 'ja' && !aiAvailable) return null;
   if (!aiAvailable && !voices.length) return null;
@@ -105,7 +116,7 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
             }
             onClick={handleToggleAi}
           >
-            {usingAi ? '✨ AI 老师真人朗读 · 已开启' : '✨ 开启 AI 老师朗读'}
+            {usingAi ? `✨ ${providerTag} · 已开启` : `✨ 开启${providerTag}`}
           </button>
         )}
 
@@ -114,10 +125,10 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
             <select
               aria-label="选择 AI 老师音色"
               className="zvb-select"
-              value={aiVoice}
+              value={aiVoice || aiVoiceOptions[0].id}
               onChange={(e) => handleAiVoiceChange(e.target.value)}
             >
-              {AI_VOICE_OPTIONS.map((v) => (
+              {aiVoiceOptions.map((v) => (
                 <option key={v.id} value={v.id}>
                   🎙️ {v.label}
                 </option>
@@ -179,15 +190,15 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
 
         {!aiAvailable && (
           <button type="button" className="zvb-tip-btn" onClick={() => setShowTip((v) => !v)}>
-            {showTip ? '收起提示' : '如何开启真人 AI 音色？'}
+            {showTip ? '收起提示' : '如何开启微软真人语音？'}
           </button>
         )}
       </div>
 
       {showTip && !aiAvailable && (
         <p className="zvb-tip">
-          💡 在 Vercel 环境变量中配置 <code>GEMINI_API_KEY</code> 并重新部署，即可自动启用「✨ AI 语文老师真人朗读」；
-          若继续用本地语音，在 Edge 浏览器自带「微软晓晓」，或在 iPad/Mac 设置里下载中文「增强版 / Siri」语音即可显著改善。
+          💡 在 Vercel 环境变量中填入 <code>AZURE_SPEECH_KEY</code> 和 <code>AZURE_SPEECH_REGION</code>（如 <code>japaneast</code>）并重新部署，
+          即可开启每月 50 万字免费的微软「晓晓 / 晓伊 / 七海」真人神经网络朗读！
         </p>
       )}
     </div>

@@ -1,28 +1,43 @@
 import { metric } from '@vercel/functions';
 
-const MODEL = 'gemini-2.5-flash-preview-tts';
-const MAX_CHARS = 450;
-const ALLOWED_VOICES = new Set(['Aoede', 'Kore', 'Leda', 'Puck', 'Zephyr', 'Sulafat']);
-type TtsLang = 'zh' | 'ja' | 'en';
+const GEMINI_MODEL = 'gemini-2.5-flash-preview-tts';
+const MAX_CHARS = 500;
 
-function buildPrompt(text: string, lang: TtsLang): string {
-  if (lang === 'ja') {
-    return (
-      '以下の日本語を、自然で明瞭な東京標準語のやさしい先生の声で読み上げてください。子どもが聞き取りやすい落ち着いたテンポで、原文だけをそのまま読み上げ、前置きや説明は一切入れないでください：\n\n' +
-      text
-    );
-  }
-  if (lang === 'en') {
-    return (
-      'Read the following English text aloud clearly and warmly in natural General American English suitable for a young learner. Read only the exact text with no preamble or commentary:\n\n' +
-      text
-    );
-  }
-  return (
-    '请用温柔、生动、富有感情的小学语文老师标准中国大陆普通话朗读以下文字，注意标点停顿与自然抑扬顿挫，只朗读原文，不要添加任何开头语或额外说明：\n\n' +
-    text
-  );
-}
+type TtsLang = 'zh' | 'ja' | 'en';
+type TtsProvider = 'azure' | 'gemini';
+
+const AZURE_VOICES: Record<TtsLang, Set<string>> = {
+  zh: new Set([
+    'zh-CN-XiaoxiaoNeural',
+    'zh-CN-XiaoyiNeural',
+    'zh-CN-YunxiNeural',
+    'zh-CN-YunyangNeural',
+  ]),
+  ja: new Set([
+    'ja-JP-NanamiNeural',
+    'ja-JP-MayuNeural',
+    'ja-JP-KeitaNeural',
+  ]),
+  en: new Set([
+    'en-US-JennyNeural',
+    'en-US-AriaNeural',
+    'en-US-GuyNeural',
+  ]),
+};
+
+const AZURE_DEFAULT_VOICE: Record<TtsLang, string> = {
+  zh: 'zh-CN-XiaoxiaoNeural',
+  ja: 'ja-JP-NanamiNeural',
+  en: 'en-US-JennyNeural',
+};
+
+const AZURE_XML_LANG: Record<TtsLang, string> = {
+  zh: 'zh-CN',
+  ja: 'ja-JP',
+  en: 'en-US',
+};
+
+const GEMINI_VOICES = new Set(['Aoede', 'Kore', 'Leda', 'Puck', 'Zephyr', 'Sulafat']);
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -35,8 +50,51 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-function getApiKey(): string {
+function getAzureConfig(): { key: string; region: string } | null {
+  const key = (process.env.AZURE_SPEECH_KEY || '').trim();
+  const region = (process.env.AZURE_SPEECH_REGION || '').trim().toLowerCase();
+  if (!key || !region || !/^[a-z0-9-]+$/.test(region)) return null;
+  return { key, region };
+}
+
+function getGeminiKey(): string {
   return (process.env.GEMINI_API_KEY || '').trim();
+}
+
+function getActiveProvider(): TtsProvider | null {
+  if (getAzureConfig()) return 'azure';
+  if (getGeminiKey()) return 'gemini';
+  return null;
+}
+
+export function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function buildAzureSsml(text: string, voice: string, lang: TtsLang): string {
+  const xmlLang = AZURE_XML_LANG[lang];
+  const rate = lang === 'ja' ? '-6%' : '-2%';
+  const escaped = escapeXml(text);
+  // 晓晓支持温柔亲切风格，适合小学生作文与绘本朗读
+  if (voice === 'zh-CN-XiaoxiaoNeural') {
+    return (
+      `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" ` +
+      `xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${xmlLang}">` +
+      `<voice name="${voice}">` +
+      `<mstts:express-as style="affectionate" styledegree="1.1">` +
+      `<prosody rate="${rate}">${escaped}</prosody>` +
+      `</mstts:express-as></voice></speak>`
+    );
+  }
+  return (
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${xmlLang}">` +
+    `<voice name="${voice}"><prosody rate="${rate}">${escaped}</prosody></voice></speak>`
+  );
 }
 
 /** 将 Gemini TTS 返回的 raw PCM (L16) 字节流封装为浏览器通用 WAV 文件 */
@@ -44,13 +102,12 @@ export function pcmToWav(pcm: Buffer, sampleRate = 24000, channels = 1, bitsPerS
   const byteRate = (sampleRate * channels * bitsPerSample) / 8;
   const blockAlign = (channels * bitsPerSample) / 8;
   const header = Buffer.alloc(44);
-
   header.write('RIFF', 0);
   header.writeUInt32LE(36 + pcm.length, 4);
   header.write('WAVE', 8);
   header.write('fmt ', 12);
-  header.writeUInt32LE(16, 16); // PCM chunk size
-  header.writeUInt16LE(1, 20); // AudioFormat = 1 (PCM)
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
   header.writeUInt16LE(channels, 22);
   header.writeUInt32LE(sampleRate, 24);
   header.writeUInt32LE(byteRate, 28);
@@ -58,7 +115,6 @@ export function pcmToWav(pcm: Buffer, sampleRate = 24000, channels = 1, bitsPerS
   header.writeUInt16LE(bitsPerSample, 34);
   header.write('data', 36);
   header.writeUInt32LE(pcm.length, 40);
-
   return Buffer.concat([header, pcm]);
 }
 
@@ -69,20 +125,142 @@ function parseSampleRate(mimeType: string | undefined): number {
   return Number.isFinite(rate) && rate >= 8000 && rate <= 48000 ? rate : 24000;
 }
 
+function buildGeminiPrompt(text: string, lang: TtsLang): string {
+  if (lang === 'ja') {
+    return (
+      '以下の日本語を、自然で明瞭な東京標準語のやさしい先生の声で読み上げてください。原文だけをそのまま読み上げ、前置きや説明は一切入れないでください：\n\n' +
+      text
+    );
+  }
+  if (lang === 'en') {
+    return 'Read the following English text aloud clearly in natural General American English. Read only the exact text:\n\n' + text;
+  }
+  return '请用温柔、生动、富有感情的小学语文老师标准中国大陆普通话朗读以下文字，只朗读原文，不要添加任何额外说明：\n\n' + text;
+}
+
 export async function GET(): Promise<Response> {
+  const provider = getActiveProvider();
   return jsonResponse({
     ok: true,
-    configured: Boolean(getApiKey()),
-    model: MODEL,
+    configured: Boolean(provider),
+    provider,
+  });
+}
+
+async function synthesizeAzure(
+  text: string,
+  requestedVoice: string,
+  lang: TtsLang,
+  startMs: number,
+): Promise<Response> {
+  const cfg = getAzureConfig()!;
+  const voice = AZURE_VOICES[lang].has(requestedVoice) ? requestedVoice : AZURE_DEFAULT_VOICE[lang];
+  const ssml = buildAzureSsml(text, voice, lang);
+  const endpoint = `https://${cfg.region}.tts.speech.microsoft.com/cognitiveservices/v1`;
+
+  const upstream = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': cfg.key,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+      'User-Agent': 'happy-island',
+    },
+    body: ssml,
+  });
+
+  if (!upstream.ok) {
+    const errText = await upstream.text().catch(() => '');
+    console.error(`[api/tts azure] HTTP ${upstream.status}:`, errText.slice(0, 300));
+    metric('tts.request', 1, { provider: 'azure', status: upstream.status === 429 ? 'rate_limited' : 'upstream_error' });
+    return jsonResponse({ ok: false, provider: 'azure', error: `Azure TTS error (${upstream.status})` }, upstream.status === 429 ? 429 : 502);
+  }
+
+  const audioBytes = await upstream.arrayBuffer();
+  metric('tts.request', 1, { provider: 'azure', status: 'ok', lang });
+  metric('tts.duration_ms', Date.now() - startMs);
+
+  return new Response(audioBytes, {
+    status: 200,
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'Cache-Control': 'private, max-age=86400',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
+  });
+}
+
+async function synthesizeGemini(
+  text: string,
+  requestedVoice: string,
+  lang: TtsLang,
+  startMs: number,
+): Promise<Response> {
+  const apiKey = getGeminiKey();
+  const voice = GEMINI_VOICES.has(requestedVoice) ? requestedVoice : 'Aoede';
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
+  const upstream = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: buildGeminiPrompt(text, lang) }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: voice },
+          },
+        },
+      },
+    }),
+  });
+
+  if (!upstream.ok) {
+    const errText = await upstream.text().catch(() => '');
+    console.error(`[api/tts gemini] HTTP ${upstream.status}:`, errText.slice(0, 300));
+    metric('tts.request', 1, { provider: 'gemini', status: upstream.status === 429 ? 'rate_limited' : 'upstream_error' });
+    return jsonResponse({ ok: false, provider: 'gemini', error: `Gemini TTS error (${upstream.status})` }, upstream.status === 429 ? 429 : 502);
+  }
+
+  const data = (await upstream.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> } }>;
+  };
+  const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+  const b64 = part?.inlineData?.data;
+  const mimeType = part?.inlineData?.mimeType || 'audio/L16;rate=24000';
+  if (!b64) {
+    metric('tts.request', 1, { provider: 'gemini', status: 'empty_audio' });
+    return jsonResponse({ ok: false, error: 'No audio returned' }, 502);
+  }
+
+  const rawBytes = Buffer.from(b64, 'base64');
+  const isAlreadyContainer = /audio\/(wav|mpeg|mp3|ogg|mp4)/i.test(mimeType);
+  const audioBuffer = isAlreadyContainer ? rawBytes : pcmToWav(rawBytes, parseSampleRate(mimeType));
+  const outMime = isAlreadyContainer ? mimeType : 'audio/wav';
+
+  metric('tts.request', 1, { provider: 'gemini', status: 'ok', lang });
+  metric('tts.duration_ms', Date.now() - startMs);
+
+  return new Response(new Uint8Array(audioBuffer), {
+    status: 200,
+    headers: {
+      'Content-Type': outMime,
+      'Cache-Control': 'private, max-age=86400',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
   });
 }
 
 export async function POST(request: Request): Promise<Response> {
   const startMs = Date.now();
-  const apiKey = getApiKey();
-  if (!apiKey) {
+  const provider = getActiveProvider();
+  if (!provider) {
     metric('tts.request', 1, { status: 'unconfigured' });
-    return jsonResponse({ ok: false, configured: false, error: 'GEMINI_API_KEY not configured' }, 503);
+    return jsonResponse({ ok: false, configured: false, error: 'No TTS provider configured' }, 503);
   }
 
   let body: { text?: string; voice?: string; lang?: string };
@@ -93,86 +271,20 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const text = String(body.text || '').trim();
-  if (!text) {
-    return jsonResponse({ ok: false, error: 'Empty text' }, 400);
-  }
-  if (text.length > MAX_CHARS) {
-    return jsonResponse({ ok: false, error: `Text too long (max ${MAX_CHARS} chars)` }, 400);
-  }
+  if (!text) return jsonResponse({ ok: false, error: 'Empty text' }, 400);
+  if (text.length > MAX_CHARS) return jsonResponse({ ok: false, error: `Text too long (max ${MAX_CHARS} chars)` }, 400);
 
-  const voice = ALLOWED_VOICES.has(String(body.voice || '')) ? String(body.voice) : 'Aoede';
   const lang: TtsLang = body.lang === 'ja' ? 'ja' : body.lang === 'en' ? 'en' : 'zh';
-  const prompt = buildPrompt(text, lang);
+  const requestedVoice = String(body.voice || '');
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-    const upstream = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                voiceName: voice,
-              },
-            },
-          },
-        },
-      }),
-    });
-
-    if (!upstream.ok) {
-      const errText = await upstream.text().catch(() => '');
-      console.error(`[api/tts] Gemini upstream HTTP ${upstream.status}:`, errText.slice(0, 300));
-      metric('tts.request', 1, { status: upstream.status === 429 ? 'rate_limited' : 'upstream_error' });
-      const outStatus = upstream.status === 429 ? 429 : 502;
-      return jsonResponse({ ok: false, error: `Upstream error (${upstream.status})` }, outStatus);
+    if (provider === 'azure') {
+      return await synthesizeAzure(text, requestedVoice, lang, startMs);
     }
-
-    const data = (await upstream.json()) as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{
-            inlineData?: { data?: string; mimeType?: string };
-          }>;
-        };
-      }>;
-    };
-
-    const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-    const b64 = part?.inlineData?.data;
-    const mimeType = part?.inlineData?.mimeType || 'audio/L16;rate=24000';
-    if (!b64) {
-      console.error('[api/tts] Gemini response missing audio data');
-      metric('tts.request', 1, { status: 'empty_audio' });
-      return jsonResponse({ ok: false, error: 'No audio returned' }, 502);
-    }
-
-    const rawBytes = Buffer.from(b64, 'base64');
-    const isAlreadyContainer = /audio\/(wav|mpeg|mp3|ogg|mp4)/i.test(mimeType);
-    const audioBuffer = isAlreadyContainer ? rawBytes : pcmToWav(rawBytes, parseSampleRate(mimeType));
-    const outMime = isAlreadyContainer ? mimeType : 'audio/wav';
-
-    metric('tts.request', 1, { status: 'ok', voice });
-    metric('tts.duration_ms', Date.now() - startMs);
-
-    return new Response(new Uint8Array(audioBuffer), {
-      status: 200,
-      headers: {
-        'Content-Type': outMime,
-        'Cache-Control': 'private, max-age=86400',
-        'X-Robots-Tag': 'noindex, nofollow',
-      },
-    });
+    return await synthesizeGemini(text, requestedVoice, lang, startMs);
   } catch (err) {
     console.error('[api/tts] failed:', err);
-    metric('tts.request', 1, { status: 'error' });
+    metric('tts.request', 1, { provider, status: 'error' });
     return jsonResponse({ ok: false, error: 'TTS generation failed' }, 500);
   }
 }
