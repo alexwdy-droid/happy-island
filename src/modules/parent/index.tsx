@@ -91,6 +91,7 @@ const MODULE_LABELS: Record<string, string> = {
   math: '🔢 数学',
   kata: '🗾 日语',
   baby: '🍼 宝宝启蒙屋',
+  jp: '🗼 爸爸日语馆',
 };
 
 const BEST_LABELS: Record<string, string> = {

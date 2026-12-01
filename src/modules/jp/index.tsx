@@ -1,0 +1,1470 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { setAiVoiceOverride, type AiVoiceOverride } from '../../core/aiTts';
+import { shuffle } from '../../core/dom';
+import { beep } from '../../core/sfx';
+import { speakJa, speakJaParts, stopAllSpeech } from '../../core/speech';
+import {
+  GRAMMAR_POINTS,
+  KANJI_READINGS,
+  LISTEN_DRILLS,
+  type GrammarPointItem,
+  type KanjiTrapItem,
+  type ListenDrillItem,
+} from './jpExamData';
+import { JP_LEVEL_META, JP_SCENES, JP_SPEAK_CARDS, type JpScene } from './jpScenesData';
+import {
+  formatNextDue,
+  getDueCards,
+  loadSrsCards,
+  removeSrsCard,
+  reviewSrsCard,
+  stripRuby,
+  upsertSrsCard,
+  type JpLevel,
+  type SrsCard,
+  type SrsQuality,
+} from './jpSrs';
+import './jp.css';
+
+type JpTab = 'scenes' | 'speak' | 'exam' | 'srs';
+type LevelFilter = JpLevel | 'ALL';
+type ScaffoldMode = 'furigana' | 'plain' | 'blind';
+type ExamSub = 'kanji' | 'grammar' | 'listen';
+
+interface JpVoicePreset {
+  id: string;
+  label: string;
+  rate: number;
+  override: AiVoiceOverride;
+}
+
+const JP_VOICE_KEY = 'hi_jp_adult_voice_v1';
+
+const JP_VOICE_PRESETS: JpVoicePreset[] = [
+  {
+    id: 'aoede',
+    label: '🗼 东京女声 · Aoede (Chirp 3 自然常速)',
+    rate: 0.94,
+    override: {
+      voices: {
+        ja: 'ja-JP-Chirp3-HD-Aoede',
+        zh: 'cmn-CN-Chirp3-HD-Aoede',
+        en: 'en-US-Chirp3-HD-Aoede',
+      },
+    },
+  },
+  {
+    id: 'puck',
+    label: '🗼 东京男声 · Puck (Chirp 3 职场推荐)',
+    rate: 0.94,
+    override: {
+      voices: {
+        ja: 'ja-JP-Chirp3-HD-Puck',
+        zh: 'cmn-CN-Chirp3-HD-Puck',
+        en: 'en-US-Chirp3-HD-Puck',
+      },
+    },
+  },
+  {
+    id: 'leda',
+    label: '🗼 活泼女声 · Leda (Chirp 3 日常对话)',
+    rate: 0.94,
+    override: {
+      voices: {
+        ja: 'ja-JP-Chirp3-HD-Leda',
+        zh: 'cmn-CN-Chirp3-HD-Leda',
+        en: 'en-US-Chirp3-HD-Leda',
+      },
+    },
+  },
+  {
+    id: 'slow-f',
+    label: '🐢 慢速清晰女声 (Neural2 · 0.82x 新手跟读)',
+    rate: 0.82,
+    override: {
+      voices: {
+        ja: 'ja-JP-Neural2-B',
+        zh: 'cmn-CN-Wavenet-A',
+        en: 'en-US-Neural2-F',
+      },
+    },
+  },
+  {
+    id: 'slow-m',
+    label: '🐢 慢速清晰男声 (Neural2 · 0.82x 新手跟读)',
+    rate: 0.82,
+    override: {
+      voices: {
+        ja: 'ja-JP-Neural2-C',
+        zh: 'cmn-CN-Wavenet-B',
+        en: 'en-US-Neural2-D',
+      },
+    },
+  },
+];
+
+function loadSavedJpVoice(): string {
+  try {
+    const v = window.localStorage.getItem(JP_VOICE_KEY);
+    if (v && JP_VOICE_PRESETS.some((p) => p.id === v)) return v;
+  } catch {
+    // ignore
+  }
+  return JP_VOICE_PRESETS[0].id;
+}
+
+/** 安全渲染 {漢字|かな} 注音标记（不使用 dangerouslySetInnerHTML） */
+function RubyText({ text, showFurigana = true }: { text: string; showFurigana?: boolean }) {
+  if (!showFurigana) {
+    return <>{stripRuby(text)}</>;
+  }
+  const parts: Array<{ type: 'text'; val: string } | { type: 'ruby'; base: string; rt: string }> = [];
+  const re = /\{([^|{}]+)\|([^|{}]+)\}/g;
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > lastIdx) {
+      parts.push({ type: 'text', val: text.slice(lastIdx, m.index) });
+    }
+    parts.push({ type: 'ruby', base: m[1], rt: m[2] });
+    lastIdx = re.lastIndex;
+  }
+  if (lastIdx < text.length) {
+    parts.push({ type: 'text', val: text.slice(lastIdx) });
+  }
+  return (
+    <>
+      {parts.map((p, idx) =>
+        p.type === 'ruby' ? (
+          <ruby key={idx}>
+            {p.base}
+            <rt>{p.rt}</rt>
+          </ruby>
+        ) : (
+          <span key={idx}>{p.val}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+export default function JpProIsland() {
+  const [tab, setTab] = useState<JpTab>('scenes');
+  const [level, setLevel] = useState<LevelFilter>('L1');
+  const [voiceId, setVoiceId] = useState<string>(() => loadSavedJpVoice());
+
+  // SRS 间隔复习持久化状态
+  const [srsCards, setSrsCards] = useState<SrsCard[]>(() => loadSrsCards());
+  const dueCards = useMemo(() => getDueCards(srsCards), [srsCards]);
+  const srsIdSet = useMemo(() => new Set(srsCards.map((c) => c.id)), [srsCards]);
+
+  // Tab 1: 场景句矿
+  const [sceneId, setSceneId] = useState<string>(JP_SCENES[0].id);
+  const [scaffold, setScaffold] = useState<ScaffoldMode>('furigana');
+  const [playingLine, setPlayingLine] = useState<number>(-1);
+  const [revealedBlindIdx, setRevealedBlindIdx] = useState<number>(-1);
+
+  // Tab 2: 开口回译
+  const [speakIdx, setSpeakIdx] = useState<number>(0);
+  const [speakFlipped, setSpeakFlipped] = useState<boolean>(false);
+  const [speakShowRuby, setSpeakShowRuby] = useState<boolean>(true);
+
+  // Tab 3: N2 阶梯提分
+  const [examSub, setExamSub] = useState<ExamSub>('kanji');
+  const [kanjiIdx, setKanjiIdx] = useState<number>(0);
+  const [kanjiPicked, setKanjiPicked] = useState<string | null>(null);
+  const [grammarMode, setGrammarMode] = useState<'study' | 'quiz'>('study');
+  const [grammarIdx, setGrammarIdx] = useState<number>(0);
+  const [grammarPicked, setGrammarPicked] = useState<string | null>(null);
+  const [listenIdx, setListenIdx] = useState<number>(0);
+  const [listenPeek, setListenPeek] = useState<boolean>(false);
+  const [listenPicked, setListenPicked] = useState<number | null>(null);
+
+  // Tab 4: SRS 复习 & 随手句矿
+  const [srsRevealed, setSrsRevealed] = useState<boolean>(false);
+  const [srsShowRuby, setSrsShowRuby] = useState<boolean>(true);
+  const [customJp, setCustomJp] = useState<string>('');
+  const [customZh, setCustomZh] = useState<string>('');
+  const [customNote, setCustomNote] = useState<string>('');
+  const [showAllVault, setShowAllVault] = useState<boolean>(false);
+
+  const activeVoicePreset = useMemo(
+    () => JP_VOICE_PRESETS.find((p) => p.id === voiceId) || JP_VOICE_PRESETS[0],
+    [voiceId],
+  );
+
+  // 独立激活东京成人日语语音，离开页面自动恢复孩子的全局设置
+  useEffect(() => {
+    setAiVoiceOverride(activeVoicePreset.override);
+  }, [activeVoicePreset]);
+
+  useEffect(() => {
+    return () => {
+      setAiVoiceOverride(null);
+      stopAllSpeech();
+    };
+  }, []);
+
+  const sayJa = useCallback(
+    (jpRubyOrPlain: string) => {
+      const plain = stripRuby(jpRubyOrPlain).trim();
+      if (!plain) return;
+      speakJa(plain, activeVoicePreset.rate);
+    },
+    [activeVoicePreset.rate],
+  );
+
+  const handleVoiceChange = (nextId: string) => {
+    setVoiceId(nextId);
+    try {
+      window.localStorage.setItem(JP_VOICE_KEY, nextId);
+    } catch {
+      // ignore
+    }
+    const preset = JP_VOICE_PRESETS.find((p) => p.id === nextId) || JP_VOICE_PRESETS[0];
+    setAiVoiceOverride(preset.override);
+    stopAllSpeech();
+    speakJa('こんにちは。毎日少しずつ練習して、来年N2に合格しましょう！', preset.rate);
+  };
+
+  const matchLevel = useCallback(
+    (lv: JpLevel) => level === 'ALL' || lv === level,
+    [level],
+  );
+
+  /* ---------- Tab 1: 场景句矿数据 ---------- */
+  const filteredScenes = useMemo(() => JP_SCENES.filter((s) => matchLevel(s.level)), [matchLevel]);
+  const curScene: JpScene =
+    filteredScenes.find((s) => s.id === sceneId) || filteredScenes[0] || JP_SCENES[0];
+  const curScenePos = Math.max(0, filteredScenes.findIndex((s) => s.id === curScene.id));
+
+  const playFullScene = () => {
+    stopAllSpeech();
+    const parts = curScene.lines.map((ln) => ({
+      text: stripRuby(ln.jpRuby),
+      rate: activeVoicePreset.rate,
+      gap: 480,
+    }));
+    speakJaParts(parts, activeVoicePreset.rate, false, undefined, {
+      gapMs: 480,
+      onStep: (idx) => setPlayingLine(idx),
+      onDone: () => setPlayingLine(-1),
+    });
+  };
+
+  const toggleSaveSrs = (input: {
+    id: string;
+    level: JpLevel;
+    kind: SrsCard['kind'];
+    jpRuby: string;
+    zh: string;
+    note?: string;
+    altRegister?: string;
+  }) => {
+    if (srsIdSet.has(input.id)) {
+      setSrsCards((prev) => removeSrsCard(prev, input.id));
+    } else {
+      setSrsCards((prev) => upsertSrsCard(prev, input));
+      beep('ok');
+    }
+  };
+
+  /* ---------- Tab 2: 开口回译数据 ---------- */
+  const filteredSpeak = useMemo(() => JP_SPEAK_CARDS.filter((c) => matchLevel(c.level)), [matchLevel]);
+  const curSpeak = filteredSpeak[speakIdx % Math.max(1, filteredSpeak.length)] || JP_SPEAK_CARDS[0];
+
+  const handleRateSpeak = (q: SrsQuality) => {
+    setSrsCards((prev) => {
+      const withCard = upsertSrsCard(prev, {
+        id: curSpeak.id,
+        level: curSpeak.level,
+        kind: 'speaking',
+        jpRuby: curSpeak.jpRuby,
+        zh: curSpeak.zhPrompt,
+        note: curSpeak.tip,
+        altRegister: curSpeak.casualRuby,
+      });
+      return reviewSrsCard(withCard, curSpeak.id, q);
+    });
+    if (q === 'good') beep('ok');
+    setSpeakFlipped(false);
+    setSpeakIdx((i) => (i + 1) % filteredSpeak.length);
+  };
+
+  /* ---------- Tab 3: N2 阶梯提分数据 ---------- */
+  const filteredKanji = useMemo(() => KANJI_READINGS.filter((k) => matchLevel(k.level)), [matchLevel]);
+  const curKanji: KanjiTrapItem =
+    filteredKanji[kanjiIdx % Math.max(1, filteredKanji.length)] || KANJI_READINGS[0];
+  const kanjiOptions = useMemo(
+    () => shuffle([curKanji.reading, ...curKanji.distractors]),
+    [curKanji.id, curKanji.reading, curKanji.distractors],
+  );
+
+  const filteredGrammar = useMemo(() => GRAMMAR_POINTS.filter((g) => matchLevel(g.level)), [matchLevel]);
+  const curGrammar: GrammarPointItem =
+    filteredGrammar[grammarIdx % Math.max(1, filteredGrammar.length)] || GRAMMAR_POINTS[0];
+  const grammarOptions = useMemo(
+    () => shuffle([...curGrammar.options]),
+    [curGrammar.id, curGrammar.options],
+  );
+
+  const filteredListen = useMemo(() => LISTEN_DRILLS.filter((l) => matchLevel(l.level)), [matchLevel]);
+  const curListen: ListenDrillItem =
+    filteredListen[listenIdx % Math.max(1, filteredListen.length)] || LISTEN_DRILLS[0];
+  const listenShuffled = useMemo(() => {
+    const indexed = curListen.options.map((text, idx) => ({
+      text,
+      isAns: idx === curListen.ansIdx,
+    }));
+    return shuffle(indexed);
+  }, [curListen.id, curListen.options, curListen.ansIdx]);
+
+  const handleChooseKanji = (opt: string) => {
+    if (kanjiPicked !== null) return;
+    setKanjiPicked(opt);
+    const ok = opt === curKanji.reading;
+    beep(ok ? 'ok' : 'no');
+    sayJa(curKanji.word);
+    if (!ok) {
+      setSrsCards((prev) =>
+        upsertSrsCard(prev, {
+          id: curKanji.id,
+          level: curKanji.level,
+          kind: 'kanji',
+          jpRuby: `{${curKanji.word}|${curKanji.reading}}`,
+          zh: `${curKanji.zh}（读音：${curKanji.reading}）`,
+          note: curKanji.trapTip,
+        }),
+      );
+    }
+  };
+
+  const handleChooseGrammar = (opt: string) => {
+    if (grammarPicked !== null) return;
+    setGrammarPicked(opt);
+    const ok = opt === curGrammar.ans;
+    beep(ok ? 'ok' : 'no');
+    const filled = stripRuby(curGrammar.quizSentenceRuby).replace('（　　）', curGrammar.ans);
+    sayJa(filled);
+    if (!ok) {
+      setSrsCards((prev) =>
+        upsertSrsCard(prev, {
+          id: curGrammar.id,
+          level: curGrammar.level,
+          kind: 'grammar',
+          jpRuby: curGrammar.exampleRuby,
+          zh: `【${curGrammar.title}】${curGrammar.exampleZh}`,
+          note: curGrammar.compareTip,
+        }),
+      );
+    }
+  };
+
+  const handleChooseListen = (optIdx: number) => {
+    if (listenPicked !== null) return;
+    setListenPicked(optIdx);
+    const pickedObj = listenShuffled[optIdx];
+    const ok = Boolean(pickedObj?.isAns);
+    beep(ok ? 'ok' : 'no');
+    const correctOpt = curListen.options[curListen.ansIdx];
+    sayJa(correctOpt);
+    if (!ok) {
+      setSrsCards((prev) =>
+        upsertSrsCard(prev, {
+          id: curListen.id,
+          level: curListen.level,
+          kind: 'sentence',
+          jpRuby: `${curListen.promptRuby} → ${correctOpt}`,
+          zh: `${curListen.promptZh} → 应答：${correctOpt}`,
+          note: curListen.explain,
+        }),
+      );
+    }
+  };
+
+  /* ---------- Tab 4: SRS 复习 & 自定义句矿 ---------- */
+  const curDue = dueCards[0] || null;
+
+  const handleSeedStarterSrs = () => {
+    const starter = JP_SPEAK_CARDS.filter((c) => c.level === 'L1').slice(0, 6);
+    setSrsCards((prev) => {
+      let next = prev;
+      starter.forEach((s) => {
+        next = upsertSrsCard(next, {
+          id: s.id,
+          level: s.level,
+          kind: 'speaking',
+          jpRuby: s.jpRuby,
+          zh: s.zhPrompt,
+          note: s.tip,
+          altRegister: s.casualRuby,
+        });
+      });
+      return next;
+    });
+    beep('ok');
+  };
+
+  const handleAddCustomCard = () => {
+    const jp = customJp.trim();
+    const zh = customZh.trim();
+    if (!jp) return;
+    const id = `custom-${Date.now()}`;
+    setSrsCards((prev) =>
+      upsertSrsCard(prev, {
+        id,
+        level: level === 'ALL' ? 'L1' : level,
+        kind: 'custom',
+        jpRuby: jp,
+        zh: zh || '自定义句矿',
+        note: customNote.trim() || undefined,
+      }),
+    );
+    setCustomJp('');
+    setCustomZh('');
+    setCustomNote('');
+    beep('ok');
+    sayJa(jp);
+  };
+
+  const switchLevel = (next: LevelFilter) => {
+    stopAllSpeech();
+    setPlayingLine(-1);
+    setLevel(next);
+    setSpeakIdx(0);
+    setSpeakFlipped(false);
+    setKanjiIdx(0);
+    setKanjiPicked(null);
+    setGrammarIdx(0);
+    setGrammarPicked(null);
+    setListenIdx(0);
+    setListenPicked(null);
+    setListenPeek(false);
+  };
+
+  const switchTab = (next: JpTab) => {
+    if (next === tab) return;
+    stopAllSpeech();
+    setPlayingLine(-1);
+    setTab(next);
+  };
+
+  const masteredCount = useMemo(
+    () => srsCards.filter((c) => c.intervalDays >= 7).length,
+    [srsCards],
+  );
+
+  return (
+    <div className="jp-root">
+      {/* 顶部东京日语专属语音条 */}
+      <div className="jp-voice-bar">
+        <span className="jp-voice-badge">🗼 东京日语语音</span>
+        <select
+          className="jp-voice-select"
+          aria-label="选择东京日语语音"
+          value={voiceId}
+          onChange={(e) => handleVoiceChange(e.target.value)}
+        >
+          {JP_VOICE_PRESETS.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="jp-voice-test"
+          onClick={() => sayJa('お疲れ様です。毎日少しずつ練習しましょう！')}
+        >
+          🔊 试听
+        </button>
+      </div>
+
+      {/* 三级成长阶梯 + 今日待复习看板 */}
+      <div className="jp-level-bar">
+        <div className="jp-level-pills" role="group" aria-label="日语学习阶段">
+          {(['L1', 'L2', 'L3'] as JpLevel[]).map((lv) => (
+            <button
+              key={lv}
+              type="button"
+              className={`jp-lv-btn${level === lv ? ' on' : ''}`}
+              onClick={() => switchLevel(lv)}
+            >
+              {JP_LEVEL_META[lv].label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`jp-lv-btn${level === 'ALL' ? ' on' : ''}`}
+            onClick={() => switchLevel('ALL')}
+          >
+            🌐 全部
+          </button>
+        </div>
+        <button
+          type="button"
+          className={`jp-due-pill${dueCards.length > 0 ? ' has-due' : ''}`}
+          onClick={() => switchTab('srs')}
+        >
+          🧠 今日待复习 <b>{dueCards.length}</b>
+        </button>
+      </div>
+
+      {/* 4 大核心模式条 */}
+      <div className="island-mode-bar jp-mode-bar" role="tablist" aria-label="爸爸日语模块切换">
+        <button
+          type="button"
+          className={`imb-btn${tab === 'scenes' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'scenes'}
+          onClick={() => switchTab('scenes')}
+        >
+          🏙️ 场景句矿
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'speak' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'speak'}
+          onClick={() => switchTab('speak')}
+        >
+          🗣️ 开口回译
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'exam' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'exam'}
+          onClick={() => switchTab('exam')}
+        >
+          🎯 N2阶梯
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'srs' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'srs'}
+          onClick={() => switchTab('srs')}
+        >
+          🧠 复习({dueCards.length})
+        </button>
+      </div>
+
+      {/* ===================== TAB 1: 日本真实场景句矿 ===================== */}
+      {tab === 'scenes' && (
+        <div className="panel-card jp-panel">
+          <div className="jp-head">
+            <h2>🏙️ 日本生活 & 职场场景句矿</h2>
+            <p>
+              {level === 'ALL'
+                ? '覆盖 N5 起步 → N3 进阶 → N2 冲刺全部 12 个在日高频场景，支持假名开关、双语体对照与盲听。'
+                : JP_LEVEL_META[level].desc}
+            </p>
+          </div>
+
+          <div className="jp-scene-chips">
+            {filteredScenes.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`jp-scene-chip${s.id === curScene.id ? ' on' : ''}`}
+                onClick={() => {
+                  stopAllSpeech();
+                  setPlayingLine(-1);
+                  setRevealedBlindIdx(-1);
+                  setSceneId(s.id);
+                }}
+              >
+                <span>{s.emoji}</span>
+                <span>{s.title}</span>
+                <span className={`jp-lv-dot ${s.level}`}>{s.level}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="jp-stage">
+            <div className="jp-stage-top">
+              <div>
+                <div className="jp-stage-title">
+                  {curScene.emoji} {curScene.title}
+                  <span className={`jp-badge ${curScene.level}`}>{JP_LEVEL_META[curScene.level].short}</span>
+                </div>
+                <div className="jp-stage-jp">
+                  <RubyText text={curScene.jpTitle} showFurigana={scaffold === 'furigana'} />
+                </div>
+                <div className="jp-stage-desc">{curScene.summary}</div>
+              </div>
+
+              <div className="jp-stage-actions">
+                {playingLine >= 0 ? (
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => {
+                      stopAllSpeech();
+                      setPlayingLine(-1);
+                    }}
+                  >
+                    ⏹️ 停止连播
+                  </button>
+                ) : (
+                  <button type="button" className="btn primary sm" onClick={playFullScene}>
+                    🔊 整段连播
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="jp-scaffold-row">
+              <span className="jp-mini-label">脚手架：</span>
+              {(
+                [
+                  ['furigana', '🅰️ 汉字带假名'],
+                  ['plain', '漢 隐藏假名'],
+                  ['blind', '🎧 纯盲听练耳'],
+                ] as [ScaffoldMode, string][]
+              ).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`jp-scaf-btn${scaffold === m ? ' on' : ''}`}
+                  onClick={() => {
+                    setScaffold(m);
+                    setRevealedBlindIdx(-1);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="jp-tags-row">
+              {curScene.tags.map((tg, i) => (
+                <span key={i} className="jp-key-tag">
+                  📌 <RubyText text={tg} showFurigana={scaffold !== 'plain'} />
+                </span>
+              ))}
+            </div>
+
+            <div className="jp-lines">
+              {curScene.lines.map((ln, idx) => {
+                const lineCardId = `sc-${curScene.id}-${idx}`;
+                const saved = srsIdSet.has(lineCardId);
+                const isBlindHidden = scaffold === 'blind' && revealedBlindIdx !== idx;
+                return (
+                  <div
+                    key={idx}
+                    className={`jp-line ${ln.side}${playingLine === idx ? ' playing' : ''}`}
+                  >
+                    <div className="jp-line-head">
+                      <span className="jp-speaker">{ln.speaker}</span>
+                      <div className="jp-line-tools">
+                        <button
+                          type="button"
+                          className="jp-tool-btn"
+                          onClick={() => sayJa(ln.jpRuby)}
+                        >
+                          🔊 朗读
+                        </button>
+                        {scaffold === 'blind' && (
+                          <button
+                            type="button"
+                            className="jp-tool-btn"
+                            onClick={() =>
+                              setRevealedBlindIdx((cur) => (cur === idx ? -1 : idx))
+                            }
+                          >
+                            {isBlindHidden ? '👀 看原文' : '🙈 遮住'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={`jp-tool-btn save${saved ? ' saved' : ''}`}
+                          onClick={() =>
+                            toggleSaveSrs({
+                              id: lineCardId,
+                              level: curScene.level,
+                              kind: 'sentence',
+                              jpRuby: ln.jpRuby,
+                              zh: ln.zh,
+                              note: ln.tip,
+                              altRegister: ln.altRuby,
+                            })
+                          }
+                        >
+                          {saved ? '✅ 已入句矿' : '⭐ 收入复习'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isBlindHidden ? (
+                      <button
+                        type="button"
+                        className="jp-blind-mask"
+                        onClick={() => {
+                          sayJa(ln.jpRuby);
+                        }}
+                      >
+                        🎧 点击盲听这一句（听完点右上角「👀 看原文」核对）
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="jp-line-text"
+                          onClick={() => sayJa(ln.jpRuby)}
+                        >
+                          <RubyText text={ln.jpRuby} showFurigana={scaffold === 'furigana'} />
+                        </button>
+                        <div className="jp-line-zh">{ln.zh}</div>
+                        {ln.altRuby && (
+                          <div className="jp-line-alt">
+                            <span className="jp-alt-tag">{ln.altLabel || '口语替换'}</span>
+                            <button
+                              type="button"
+                              className="jp-alt-play"
+                              onClick={() => sayJa(ln.altRuby!)}
+                            >
+                              🔊 <RubyText text={ln.altRuby} showFurigana={scaffold === 'furigana'} />
+                            </button>
+                          </div>
+                        )}
+                        {ln.tip && <div className="jp-line-tip">💡 {ln.tip}</div>}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="jp-nav-row">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  stopAllSpeech();
+                  setPlayingLine(-1);
+                  const prev = filteredScenes[(curScenePos - 1 + filteredScenes.length) % filteredScenes.length];
+                  if (prev) setSceneId(prev.id);
+                }}
+              >
+                ◀ 上一场景
+              </button>
+              <span className="jp-nav-pos">
+                {curScenePos + 1} / {filteredScenes.length}
+              </span>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  stopAllSpeech();
+                  setPlayingLine(-1);
+                  const next = filteredScenes[(curScenePos + 1) % filteredScenes.length];
+                  if (next) setSceneId(next.id);
+                }}
+              >
+                下一场景 ▶
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== TAB 2: 开口回译 & 影子跟读 ===================== */}
+      {tab === 'speak' && curSpeak && (
+        <div className="panel-card jp-panel">
+          <div className="jp-head">
+            <h2>🗣️ 开口回译 · 中译日主动输出</h2>
+            <p>先看中文自己张嘴组织日语 → 翻卡对照地道表达并跟读，专治“看得懂、说不出”。</p>
+          </div>
+
+          <div className="jp-speak-meta">
+            <span className="jp-badge-soft">
+              {curSpeak.sceneTag} · {JP_LEVEL_META[curSpeak.level].short}
+            </span>
+            <button
+              type="button"
+              className="jp-scaf-btn"
+              onClick={() => setSpeakShowRuby((v) => !v)}
+            >
+              {speakShowRuby ? '🅰️ 假名已开启' : '漢 已隐藏假名'}
+            </button>
+            <span className="jp-count-txt">
+              {(speakIdx % filteredSpeak.length) + 1} / {filteredSpeak.length}
+            </span>
+          </div>
+
+          <div className="jp-flashcard">
+            <div className="jp-fc-label">💬 在日本遇到这个场景，用日语怎么说？</div>
+            <div className="jp-fc-prompt">{curSpeak.zhPrompt}</div>
+
+            {!speakFlipped ? (
+              <div className="jp-fc-cover">
+                <p>先在心里或小声开口说一遍，再点下面揭晓地道日语！</p>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    setSpeakFlipped(true);
+                    sayJa(curSpeak.jpRuby);
+                  }}
+                >
+                  👀 亮出地道日语 & 听原声
+                </button>
+              </div>
+            ) : (
+              <div className="jp-fc-answer">
+                <button
+                  type="button"
+                  className="jp-fc-jp"
+                  onClick={() => sayJa(curSpeak.jpRuby)}
+                >
+                  <RubyText text={curSpeak.jpRuby} showFurigana={speakShowRuby} />
+                </button>
+                <div className="jp-fc-btns">
+                  <button type="button" className="btn ghost sm" onClick={() => sayJa(curSpeak.jpRuby)}>
+                    🔊 再听一遍跟读
+                  </button>
+                  {curSpeak.casualRuby && (
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => sayJa(curSpeak.casualRuby!)}
+                    >
+                      🗣️ 听口语版
+                    </button>
+                  )}
+                </div>
+                {curSpeak.casualRuby && (
+                  <div className="jp-line-alt">
+                    <span className="jp-alt-tag">口语简化</span>
+                    <span>
+                      <RubyText text={curSpeak.casualRuby} showFurigana={speakShowRuby} />
+                    </span>
+                  </div>
+                )}
+                <div className="jp-line-tip">💡 {curSpeak.tip}</div>
+
+                <div className="jp-rate-prompt">刚才这句说出来了吗？（评价后自动加入科学间隔复习）</div>
+                <div className="jp-rate-row">
+                  <button
+                    type="button"
+                    className="jp-rate-btn again"
+                    onClick={() => handleRateSpeak('again')}
+                  >
+                    😵 没说出来
+                    <small>今天再练</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="jp-rate-btn hard"
+                    onClick={() => handleRateSpeak('hard')}
+                  >
+                    🤔 有点卡壳
+                    <small>1～2天复习</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="jp-rate-btn good"
+                    onClick={() => handleRateSpeak('good')}
+                  >
+                    😎 脱口而出
+                    <small>3～7天复习</small>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="jp-nav-row">
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                stopAllSpeech();
+                setSpeakFlipped(false);
+                setSpeakIdx((i) => (i - 1 + filteredSpeak.length) % filteredSpeak.length);
+              }}
+            >
+              ◀ 上一句
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                stopAllSpeech();
+                setSpeakFlipped(false);
+                setSpeakIdx((i) => (i + 1) % filteredSpeak.length);
+              }}
+            >
+              跳过下一句 ▶
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ===================== TAB 3: N2 阶梯提分 ===================== */}
+      {tab === 'exam' && (
+        <div className="panel-card jp-panel">
+          <div className="jp-head">
+            <h2>🎯 N2 阶梯提分 · 专攻中国人三大弱点</h2>
+            <p>错题会自动收入你的「🧠 间隔复习」本，通勤碎片时间随手刷最稳。</p>
+          </div>
+
+          <div className="jp-exam-tabs">
+            <button
+              type="button"
+              className={`jp-scaf-btn${examSub === 'kanji' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setExamSub('kanji');
+              }}
+            >
+              漢 汉字读音防雷（{filteredKanji.length}）
+            </button>
+            <button
+              type="button"
+              className={`jp-scaf-btn${examSub === 'grammar' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setExamSub('grammar');
+              }}
+            >
+              🧩 语法对比闯关（{filteredGrammar.length}）
+            </button>
+            <button
+              type="button"
+              className={`jp-scaf-btn${examSub === 'listen' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setExamSub('listen');
+              }}
+            >
+              🎧 听力即时应答（{filteredListen.length}）
+            </button>
+          </div>
+
+          {/* 3A: 汉字读音防雷 */}
+          {examSub === 'kanji' && curKanji && (
+            <div className="jp-quiz-box">
+              <div className="dt-meta-bar">
+                <span className="q-badge">
+                  {JP_LEVEL_META[curKanji.level].short} · 读音防雷 {(kanjiIdx % filteredKanji.length) + 1} /{' '}
+                  {filteredKanji.length}
+                </span>
+                <button
+                  type="button"
+                  className="jp-tool-btn"
+                  onClick={() => sayJa(curKanji.word)}
+                >
+                  🔊 听读音提示
+                </button>
+              </div>
+
+              <div className="jp-kanji-hero">
+                <div className="jp-kanji-word">{curKanji.word}</div>
+                <div className="jp-kanji-zh">中文意思：{curKanji.zh}</div>
+              </div>
+
+              <div className="jp-opt-grid">
+                {kanjiOptions.map((opt) => {
+                  const isRight = opt === curKanji.reading;
+                  const cls =
+                    kanjiPicked === null
+                      ? ''
+                      : isRight
+                        ? ' ok'
+                        : opt === kanjiPicked
+                          ? ' bad'
+                          : '';
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      className={`jp-opt-btn${cls}`}
+                      onClick={() => handleChooseKanji(opt)}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {kanjiPicked !== null && (
+                <div className="jp-explain-card">
+                  <div className="jp-explain-head">
+                    {kanjiPicked === curKanji.reading ? '✅ 读对了！' : `❌ 正确读音：${curKanji.reading}（已自动加入复习本）`}
+                  </div>
+                  <div className="jp-explain-tip">💡 {curKanji.trapTip}</div>
+                  <button
+                    type="button"
+                    className="jp-explain-ex"
+                    onClick={() => sayJa(curKanji.exampleRuby)}
+                  >
+                    🔊 <RubyText text={curKanji.exampleRuby} showFurigana />
+                    <span>{curKanji.exampleZh}</span>
+                  </button>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => {
+                        setKanjiPicked(null);
+                        setKanjiIdx((i) => (i + 1) % filteredKanji.length);
+                      }}
+                    >
+                      下一题 ▶
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 3B: 语法对比 & 四选一 */}
+          {examSub === 'grammar' && curGrammar && (
+            <div className="jp-quiz-box">
+              <div className="jp-grammar-switch">
+                <button
+                  type="button"
+                  className={`hz-chip${grammarMode === 'study' ? ' on' : ''}`}
+                  onClick={() => setGrammarMode('study')}
+                >
+                  📖 语法对比速览
+                </button>
+                <button
+                  type="button"
+                  className={`hz-chip${grammarMode === 'quiz' ? ' on' : ''}`}
+                  onClick={() => {
+                    setGrammarMode('quiz');
+                    setGrammarPicked(null);
+                  }}
+                >
+                  ⚡ 真题风四选一
+                </button>
+              </div>
+
+              {grammarMode === 'study' ? (
+                <div className="jp-grammar-list">
+                  {filteredGrammar.map((g) => {
+                    const saved = srsIdSet.has(g.id);
+                    return (
+                      <div key={g.id} className="jp-grammar-card">
+                        <div className="jp-gr-top">
+                          <div>
+                            <span className={`jp-badge ${g.level}`}>{g.jlpt}</span>
+                            <strong className="jp-gr-title">{g.title}</strong>
+                          </div>
+                          <button
+                            type="button"
+                            className={`jp-tool-btn save${saved ? ' saved' : ''}`}
+                            onClick={() =>
+                              toggleSaveSrs({
+                                id: g.id,
+                                level: g.level,
+                                kind: 'grammar',
+                                jpRuby: g.exampleRuby,
+                                zh: `【${g.title}】${g.exampleZh}`,
+                                note: g.compareTip,
+                              })
+                            }
+                          >
+                            {saved ? '✅ 已收藏' : '⭐ 收藏'}
+                          </button>
+                        </div>
+                        <div className="jp-gr-mean">含义：{g.meaning}</div>
+                        <div className="jp-gr-tip">💡 {g.compareTip}</div>
+                        <button
+                          type="button"
+                          className="jp-explain-ex"
+                          onClick={() => sayJa(g.exampleRuby)}
+                        >
+                          🔊 <RubyText text={g.exampleRuby} showFurigana />
+                          <span>{g.exampleZh}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div>
+                  <div className="dt-meta-bar">
+                    <span className="q-badge">
+                      {curGrammar.jlpt} · 语法题 {(grammarIdx % filteredGrammar.length) + 1} /{' '}
+                      {filteredGrammar.length}
+                    </span>
+                    <span className="q-score">{curGrammar.meaning}</span>
+                  </div>
+
+                  <div className="jp-q-prompt">
+                    <div className="jp-q-sent">
+                      <RubyText text={curGrammar.quizSentenceRuby} showFurigana />
+                    </div>
+                    <div className="jp-q-zh">{curGrammar.quizZh}</div>
+                  </div>
+
+                  <div className="jp-opt-grid">
+                    {grammarOptions.map((opt) => {
+                      const isRight = opt === curGrammar.ans;
+                      const cls =
+                        grammarPicked === null
+                          ? ''
+                          : isRight
+                            ? ' ok'
+                            : opt === grammarPicked
+                              ? ' bad'
+                              : '';
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          className={`jp-opt-btn${cls}`}
+                          onClick={() => handleChooseGrammar(opt)}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {grammarPicked !== null && (
+                    <div className="jp-explain-card">
+                      <div className="jp-explain-head">
+                        {grammarPicked === curGrammar.ans
+                          ? `✅ 答对了！考点：${curGrammar.title}`
+                          : `❌ 正确答案：${curGrammar.ans}（已自动收入复习本）`}
+                      </div>
+                      <div className="jp-explain-tip">💡 {curGrammar.explain}</div>
+                      <div className="jp-explain-tip">📌 辨析：{curGrammar.compareTip}</div>
+                      <div className="btn-row">
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => {
+                            setGrammarPicked(null);
+                            setGrammarIdx((i) => (i + 1) % filteredGrammar.length);
+                          }}
+                        >
+                          下一题 ▶
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 3C: 听力即时应答 */}
+          {examSub === 'listen' && curListen && (
+            <div className="jp-quiz-box">
+              <div className="dt-meta-bar">
+                <span className="q-badge">
+                  {curListen.tag} · 第 {(listenIdx % filteredListen.length) + 1} / {filteredListen.length} 题
+                </span>
+                <button
+                  type="button"
+                  className="jp-tool-btn"
+                  onClick={() => setListenPeek((v) => !v)}
+                >
+                  {listenPeek ? '🙈 隐藏提问' : '👀 看提问原文'}
+                </button>
+              </div>
+
+              <div className="jp-listen-stage">
+                <button
+                  type="button"
+                  className="btn primary jp-listen-play"
+                  onClick={() => sayJa(curListen.promptRuby)}
+                >
+                  🎧 点击听对方提问（盲听选最自然回应）
+                </button>
+                {(listenPeek || listenPicked !== null) && (
+                  <div className="jp-listen-reveal">
+                    <div className="jp-listen-jp">
+                      <RubyText text={curListen.promptRuby} showFurigana />
+                    </div>
+                    <div className="jp-listen-zh">{curListen.promptZh}</div>
+                  </div>
+                )}
+              </div>
+
+              <div className="jp-opt-col">
+                {listenShuffled.map((item, i) => {
+                  const cls =
+                    listenPicked === null
+                      ? ''
+                      : item.isAns
+                        ? ' ok'
+                        : i === listenPicked
+                          ? ' bad'
+                          : '';
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      className={`jp-opt-btn wide${cls}`}
+                      onClick={() => handleChooseListen(i)}
+                    >
+                      <span className="jp-opt-num">{i + 1}.</span>
+                      <span>{item.text}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {listenPicked !== null && (
+                <div className="jp-explain-card">
+                  <div className="jp-explain-head">
+                    {listenShuffled[listenPicked]?.isAns
+                      ? '✅ 反应非常地道！'
+                      : `❌ 最自然回应：${curListen.options[curListen.ansIdx]}（已收入复习本）`}
+                  </div>
+                  <div className="jp-explain-tip">💡 {curListen.explain}</div>
+                  <div className="btn-row">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      onClick={() => {
+                        setListenPicked(null);
+                        setListenPeek(false);
+                        const nextIdx = (listenIdx + 1) % filteredListen.length;
+                        setListenIdx(nextIdx);
+                        sayJa(filteredListen[nextIdx].promptRuby);
+                      }}
+                    >
+                      下一题 & 自动播音 ▶
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===================== TAB 4: SM-2 间隔复习 & 个人句矿 ===================== */}
+      {tab === 'srs' && (
+        <div className="panel-card jp-panel">
+          <div className="jp-head">
+            <h2>🧠 科学间隔复习（SM-2）& 个人句矿本</h2>
+            <p>所有收藏的场景句、开口卡、做错的读音/语法都在这里，按遗忘曲线自动排期复习。</p>
+          </div>
+
+          <div className="jp-srs-stats">
+            <div className="jp-stat-box">
+              <b>{dueCards.length}</b>
+              <span>今日待复习</span>
+            </div>
+            <div className="jp-stat-box">
+              <b>{srsCards.length}</b>
+              <span>句矿总卡片</span>
+            </div>
+            <div className="jp-stat-box">
+              <b>{masteredCount}</b>
+              <span>已熟练(≥7天)</span>
+            </div>
+          </div>
+
+          {curDue ? (
+            <div className="jp-flashcard">
+              <div className="jp-speak-meta">
+                <span className={`jp-badge ${curDue.level}`}>{JP_LEVEL_META[curDue.level].short}</span>
+                <button
+                  type="button"
+                  className="jp-scaf-btn"
+                  onClick={() => setSrsShowRuby((v) => !v)}
+                >
+                  {srsShowRuby ? '🅰️ 显示假名' : '漢 隐藏假名'}
+                </button>
+                <button
+                  type="button"
+                  className="jp-tool-btn"
+                  onClick={() => sayJa(curDue.jpPlain)}
+                >
+                  🔊 听发音提示
+                </button>
+              </div>
+
+              <div className="jp-fc-prompt">{curDue.zh}</div>
+
+              {!srsRevealed ? (
+                <div className="jp-fc-cover">
+                  <p>先回想对应的日语表达和读音，再翻卡核对！</p>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      setSrsRevealed(true);
+                      sayJa(curDue.jpPlain);
+                    }}
+                  >
+                    👀 翻转看答案 & 朗读
+                  </button>
+                </div>
+              ) : (
+                <div className="jp-fc-answer">
+                  <button
+                    type="button"
+                    className="jp-fc-jp"
+                    onClick={() => sayJa(curDue.jpPlain)}
+                  >
+                    <RubyText text={curDue.jpRuby} showFurigana={srsShowRuby} />
+                  </button>
+                  {curDue.altRegister && (
+                    <div className="jp-line-alt">
+                      <span className="jp-alt-tag">替换表达</span>
+                      <button
+                        type="button"
+                        className="jp-alt-play"
+                        onClick={() => sayJa(curDue.altRegister!)}
+                      >
+                        🔊 <RubyText text={curDue.altRegister} showFurigana={srsShowRuby} />
+                      </button>
+                    </div>
+                  )}
+                  {curDue.note && <div className="jp-line-tip">💡 {curDue.note}</div>}
+
+                  <div className="jp-rate-row">
+                    <button
+                      type="button"
+                      className="jp-rate-btn again"
+                      onClick={() => {
+                        setSrsCards((prev) => reviewSrsCard(prev, curDue.id, 'again'));
+                        setSrsRevealed(false);
+                      }}
+                    >
+                      😵 忘了
+                      <small>今天重来</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="jp-rate-btn hard"
+                      onClick={() => {
+                        setSrsCards((prev) => reviewSrsCard(prev, curDue.id, 'hard'));
+                        setSrsRevealed(false);
+                      }}
+                    >
+                      🤔 有点模糊
+                      <small>1～2天</small>
+                    </button>
+                    <button
+                      type="button"
+                      className="jp-rate-btn good"
+                      onClick={() => {
+                        setSrsCards((prev) => reviewSrsCard(prev, curDue.id, 'good'));
+                        beep('ok');
+                        setSrsRevealed(false);
+                      }}
+                    >
+                      😎 秒懂
+                      <small>拉长间隔</small>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="jp-srs-done">
+              <div className="jp-srs-done-ico">🎉</div>
+              <h3>{srsCards.length ? '今天的复习任务全部清空啦！' : '你的个人句矿本还是空的'}</h3>
+              <p>
+                {srsCards.length
+                  ? '系统已按遗忘曲线为你排好下次复习时间。继续去「场景句矿」或「N2阶梯」采新句子吧！'
+                  : '在任意场景点「⭐ 收入复习」或直接在下方录入你在日本遇到的好句子，也可以先一键导入 6 句在日每天必用的 L1 起步句试试看！'}
+              </p>
+              {!srsCards.length && (
+                <button type="button" className="btn primary" onClick={handleSeedStarterSrs}>
+                  ✨ 一键导入 6 句 L1 必用起步句
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 随手记一句（自定义句矿） */}
+          <div className="jp-custom-box">
+            <h3>✍️ 随手记一句（把日本生活中看到的好句子收进句矿）</h3>
+            <p>支持直接贴纯日文，也可以用 <code>{'{漢字|かな}'}</code> 手动标假名，保存后立刻配东京语音！</p>
+            <input
+              type="text"
+              className="jp-input"
+              value={customJp}
+              onChange={(e) => setCustomJp(e.target.value)}
+              placeholder="日文句子（例：お手数ですが、ご確認いただけますでしょうか。）"
+            />
+            <input
+              type="text"
+              className="jp-input"
+              value={customZh}
+              onChange={(e) => setCustomZh(e.target.value)}
+              placeholder="中文意思（例：麻烦您抽空确认一下可以吗？）"
+            />
+            <input
+              type="text"
+              className="jp-input"
+              value={customNote}
+              onChange={(e) => setCustomNote(e.target.value)}
+              placeholder="备忘笔记（可选，例：公司 Slack 常用礼貌句）"
+            />
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!customJp.trim()}
+                onClick={handleAddCustomCard}
+              >
+                ➕ 加入复习句矿并试听
+              </button>
+            </div>
+          </div>
+
+          {/* 全部已收藏卡片管理 */}
+          {srsCards.length > 0 && (
+            <div className="jp-vault-wrap">
+              <button
+                type="button"
+                className="jp-vault-toggle"
+                onClick={() => setShowAllVault((v) => !v)}
+              >
+                {showAllVault ? '▲ 收起全部句矿' : `▼ 查看全部已存句矿（${srsCards.length} 条）`}
+              </button>
+              {showAllVault && (
+                <div className="jp-vault-list">
+                  {srsCards.map((c) => (
+                    <div key={c.id} className="jp-vault-item">
+                      <div className="jp-vault-body">
+                        <div className="jp-vault-jp">
+                          <RubyText text={c.jpRuby} showFurigana />
+                        </div>
+                        <div className="jp-vault-zh">{c.zh}</div>
+                        <div className="jp-vault-meta">
+                          {JP_LEVEL_META[c.level].short} · {formatNextDue(c)} · 已复习 {c.reps} 次
+                        </div>
+                      </div>
+                      <div className="jp-vault-ops">
+                        <button
+                          type="button"
+                          className="jp-tool-btn"
+                          onClick={() => sayJa(c.jpPlain)}
+                        >
+                          🔊
+                        </button>
+                        <button
+                          type="button"
+                          className="jp-tool-btn"
+                          onClick={() => setSrsCards((prev) => removeSrsCard(prev, c.id))}
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

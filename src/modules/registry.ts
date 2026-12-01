@@ -6,6 +6,7 @@ export interface IslandModuleMeta {
   subtitle: string;
   icon: string;
   colors: [string, string];
+  section?: 'kids' | 'adult';
   component: LazyExoticComponent<ComponentType>;
 }
 
@@ -95,6 +96,15 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
     icon: '🍼',
     colors: ['#FFE6EF', '#FFC2D9'],
     component: lazy(() => import('./baby')),
+  },
+  {
+    id: 'jp',
+    title: '爸爸的日语馆',
+    subtitle: 'N5起步 → N2冲刺 · 在日实战句矿 · 开口回译 · 间隔复习',
+    icon: '🗼',
+    colors: ['#1E3356', '#2D4E80'],
+    section: 'adult',
+    component: lazy(() => import('./jp')),
   },
 ];
 

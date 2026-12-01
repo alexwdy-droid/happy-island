@@ -1,0 +1,956 @@
+@layer modules {
+  .jp-root {
+    width: 100%;
+  }
+
+  /* 顶部东京日语语音条（宽度与 .panel-card 对齐） */
+  .jp-voice-bar {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto 10px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #1e3356, #2b4a7a);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    box-shadow: 0 6px 18px rgba(30, 51, 86, 0.16);
+  }
+  .jp-voice-badge {
+    flex: none;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 5px 11px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .jp-voice-select {
+    flex: 1 1 200px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.96);
+    color: #1c2e4a;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+  }
+  .jp-voice-test {
+    flex: none;
+    border: none;
+    border-radius: 999px;
+    background: #e25b55;
+    color: #fff;
+    padding: 7px 13px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* 阶梯选择 + 今日复习栏 */
+  .jp-level-bar {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto 10px;
+    padding: 8px 12px;
+    border-radius: 18px;
+    background: #f5f7fb;
+    border: 1.5px solid #dce4f2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-level-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .jp-lv-btn {
+    border: 1.5px solid #d5dfef;
+    background: #fff;
+    color: #3a4f70;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .jp-lv-btn.on {
+    background: #1e3356;
+    border-color: #1e3356;
+    color: #fff;
+    box-shadow: 0 3px 8px rgba(30, 51, 86, 0.2);
+  }
+  .jp-due-pill {
+    border: 1.5px solid #cfd9eb;
+    background: #fff;
+    color: #364e73;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .jp-due-pill.has-due {
+    background: #fff3f2;
+    border-color: #f0b5b2;
+    color: #c63b35;
+  }
+
+  .jp-mode-bar .imb-btn {
+    font-size: 13px;
+    padding: 10px 6px;
+  }
+  .jp-mode-bar .imb-btn.active {
+    background: linear-gradient(135deg, #274472, #1b3154);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(27, 49, 84, 0.22);
+  }
+
+  .jp-panel {
+    background: #ffffff;
+  }
+  .jp-head {
+    margin-bottom: 12px;
+  }
+  .jp-head h2 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    color: #192b48;
+  }
+  .jp-head p {
+    margin: 0;
+    font-size: 13px;
+    color: #5e6d84;
+    line-height: 1.55;
+  }
+
+  /* Furigana 注音排版 */
+  .jp-root ruby {
+    ruby-position: over;
+  }
+  .jp-root rt {
+    font-size: 0.56em;
+    font-weight: 600;
+    color: #5f7494;
+    letter-spacing: 0.02em;
+  }
+
+  /* 场景筛选芯片 */
+  .jp-scene-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+  .jp-scene-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1.5px solid #dbe3f0;
+    background: #f9fbfe;
+    color: #294063;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .jp-scene-chip.on {
+    background: #1e3356;
+    border-color: #1e3356;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(30, 51, 86, 0.22);
+  }
+  .jp-lv-dot {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(30, 51, 86, 0.1);
+  }
+  .jp-scene-chip.on .jp-lv-dot {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+  }
+
+  .jp-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .jp-badge.L1 {
+    background: #e7f6ee;
+    color: #1e6e48;
+  }
+  .jp-badge.L2 {
+    background: #e7f1ff;
+    color: #1c539e;
+  }
+  .jp-badge.L3 {
+    background: #ffeceb;
+    color: #c53b35;
+  }
+  .jp-badge-soft {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #edf2fa;
+    color: #264069;
+  }
+
+  /* 场景舞台 */
+  .jp-stage {
+    background: #fbfbf9;
+    border: 1.5px solid #e1e7f2;
+    border-radius: 20px;
+    padding: 14px;
+  }
+  .jp-stage-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .jp-stage-title {
+    font-size: 18px;
+    font-weight: 900;
+    color: #1a2d4c;
+  }
+  .jp-stage-jp {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #465d80;
+    margin-top: 3px;
+  }
+  .jp-stage-desc {
+    font-size: 12.5px;
+    color: #65748b;
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+
+  .jp-scaffold-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .jp-mini-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: #64758e;
+  }
+  .jp-scaf-btn {
+    border: 1.5px solid #d5dfef;
+    background: #fff;
+    color: #364e73;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .jp-scaf-btn.on {
+    background: #274472;
+    border-color: #274472;
+    color: #fff;
+  }
+
+  .jp-tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .jp-key-tag {
+    font-size: 12px;
+    font-weight: 700;
+    color: #2b4875;
+    background: #edf3fc;
+    border: 1px solid #d7e4f7;
+    border-radius: 10px;
+    padding: 3px 9px;
+  }
+
+  /* 场景对话气泡 */
+  .jp-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-line {
+    background: #fff;
+    border: 1.5px solid #e2e8f3;
+    border-radius: 16px;
+    padding: 11px 13px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .jp-line.right {
+    background: #f5f9ff;
+    border-color: #d0e1fa;
+  }
+  .jp-line.playing {
+    border-color: #2c5ba8;
+    box-shadow: 0 0 0 3px rgba(44, 91, 168, 0.16);
+  }
+  .jp-line-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .jp-speaker {
+    font-size: 12px;
+    font-weight: 800;
+    color: #3e5b88;
+    background: rgba(39, 68, 114, 0.08);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+  .jp-line-tools {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .jp-tool-btn {
+    border: 1px solid #d5dfef;
+    background: #fff;
+    color: #324a6e;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .jp-tool-btn.save.saved {
+    background: #e8f7ef;
+    border-color: #a6dfc0;
+    color: #1c6b43;
+  }
+  .jp-line-text {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: clamp(17px, 4.4vw, 20px);
+    font-weight: 700;
+    color: #16263f;
+    line-height: 1.9;
+    cursor: pointer;
+  }
+  .jp-line-zh {
+    font-size: 13.5px;
+    color: #54647c;
+    margin-top: 2px;
+    font-weight: 600;
+  }
+  .jp-line-alt {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+    padding: 6px 9px;
+    border-radius: 10px;
+    background: #f2f6fc;
+    font-size: 13px;
+    color: #2b446c;
+  }
+  .jp-alt-tag {
+    font-size: 11px;
+    font-weight: 800;
+    background: #dce8fa;
+    color: #204680;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .jp-alt-play {
+    border: none;
+    background: transparent;
+    color: #1d3a68;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+  }
+  .jp-line-tip {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: #6b5222;
+    background: #fff9eb;
+    border: 1px solid #f2e2bd;
+    border-radius: 10px;
+    padding: 6px 9px;
+    line-height: 1.55;
+  }
+  .jp-blind-mask {
+    width: 100%;
+    border: 1.5px dashed #b9cae6;
+    background: #f3f7fd;
+    color: #36527c;
+    border-radius: 12px;
+    padding: 14px 12px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .jp-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .jp-nav-row .btn {
+    flex: 1;
+    max-width: 180px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+  }
+  .jp-nav-pos {
+    font-size: 13px;
+    font-weight: 800;
+    color: #5e7291;
+    min-width: 48px;
+    text-align: center;
+  }
+
+  /* TAB 2 & TAB 4 主动回忆闪卡 */
+  .jp-speak-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .jp-count-txt {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #607290;
+  }
+  .jp-flashcard {
+    background: linear-gradient(160deg, #f8faff, #ffffff 70%);
+    border: 1.5px solid #d6e1f2;
+    border-radius: 22px;
+    padding: 18px 16px;
+  }
+  .jp-fc-label {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #546d94;
+    margin-bottom: 8px;
+  }
+  .jp-fc-prompt {
+    font-size: clamp(19px, 5vw, 23px);
+    font-weight: 900;
+    color: #182a47;
+    line-height: 1.5;
+    margin-bottom: 16px;
+  }
+  .jp-fc-cover {
+    text-align: center;
+    padding: 18px 10px 8px;
+    border-top: 1.5px dashed #dce4f2;
+  }
+  .jp-fc-cover p {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: #697a94;
+  }
+  .jp-fc-answer {
+    border-top: 1.5px solid #e2e9f5;
+    padding-top: 14px;
+  }
+  .jp-fc-jp {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: #eef4fd;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: clamp(19px, 5vw, 23px);
+    font-weight: 800;
+    color: #162b4d;
+    line-height: 1.95;
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+  .jp-fc-btns {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .jp-rate-prompt {
+    font-size: 12px;
+    font-weight: 700;
+    color: #627490;
+    margin: 14px 0 8px;
+    text-align: center;
+  }
+  .jp-rate-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .jp-rate-btn {
+    border: 1.5px solid transparent;
+    border-radius: 14px;
+    padding: 10px 6px;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .jp-rate-btn small {
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+  .jp-rate-btn.again {
+    background: #fff0f0;
+    border-color: #f3c0be;
+    color: #c23934;
+  }
+  .jp-rate-btn.hard {
+    background: #fff8e6;
+    border-color: #f2d99b;
+    color: #946212;
+  }
+  .jp-rate-btn.good {
+    background: #eaf8f0;
+    border-color: #a8dfc0;
+    color: #1c6b43;
+  }
+
+  /* TAB 3: N2 阶梯提分 */
+  .jp-exam-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+  .jp-quiz-box {
+    background: #fbfcfe;
+    border: 1.5px solid #e1e8f3;
+    border-radius: 20px;
+    padding: 14px;
+  }
+  .jp-kanji-hero {
+    text-align: center;
+    padding: 18px 10px;
+  }
+  .jp-kanji-word {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    font-size: clamp(38px, 11vw, 52px);
+    font-weight: 900;
+    color: #192d4f;
+    letter-spacing: 0.08em;
+  }
+  .jp-kanji-zh {
+    font-size: 14.5px;
+    color: #5e708b;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+  .jp-opt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .jp-opt-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .jp-opt-btn {
+    border: 1.5px solid #d5e0f0;
+    background: #fff;
+    color: #1e3356;
+    border-radius: 15px;
+    padding: 14px 12px;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+  .jp-opt-btn.wide {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    font-size: 15px;
+    padding: 12px 14px;
+  }
+  .jp-opt-num {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #edf2fa;
+    color: #2b4875;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+  }
+  .jp-opt-btn.ok {
+    background: #e7f7ee;
+    border-color: #46b274;
+    color: #166039;
+  }
+  .jp-opt-btn.bad {
+    background: #ffefef;
+    border-color: #e06560;
+    color: #b52f2a;
+  }
+  .jp-explain-card {
+    margin-top: 14px;
+    background: #fff;
+    border: 1.5px solid #dce5f2;
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .jp-explain-head {
+    font-size: 14.5px;
+    font-weight: 900;
+    color: #1c3257;
+    margin-bottom: 6px;
+  }
+  .jp-explain-tip {
+    font-size: 13px;
+    color: #53647e;
+    line-height: 1.6;
+    margin-bottom: 6px;
+  }
+  .jp-explain-ex {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    text-align: left;
+    border: 1px solid #dde7f6;
+    background: #f4f8ff;
+    border-radius: 12px;
+    padding: 9px 11px;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: #1a3258;
+    line-height: 1.85;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  .jp-explain-ex span {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #5b6d88;
+  }
+
+  .jp-grammar-switch {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .jp-grammar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-grammar-card {
+    background: #fff;
+    border: 1.5px solid #dfe7f4;
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .jp-gr-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .jp-gr-title {
+    font-size: 15.5px;
+    color: #182d4f;
+    margin-left: 6px;
+  }
+  .jp-gr-mean {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #216645;
+    margin-bottom: 4px;
+  }
+  .jp-gr-tip {
+    font-size: 12.5px;
+    color: #6b5222;
+    background: #fffaf0;
+    border: 1px solid #f2e2be;
+    border-radius: 10px;
+    padding: 6px 9px;
+    line-height: 1.55;
+  }
+  .jp-q-prompt {
+    background: #fff;
+    border: 1.5px solid #dce6f5;
+    border-radius: 16px;
+    padding: 16px 14px;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .jp-q-sent {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    font-size: clamp(18px, 4.8vw, 22px);
+    font-weight: 800;
+    color: #162947;
+    line-height: 1.9;
+  }
+  .jp-q-zh {
+    font-size: 13.5px;
+    color: #5e708a;
+    margin-top: 6px;
+    font-weight: 600;
+  }
+
+  .jp-listen-stage {
+    text-align: center;
+    padding: 14px 10px 16px;
+  }
+  .jp-listen-play {
+    padding: 13px 20px;
+    font-size: 15px;
+  }
+  .jp-listen-reveal {
+    margin-top: 12px;
+    background: #fff;
+    border: 1px solid #dce6f4;
+    border-radius: 14px;
+    padding: 10px 12px;
+  }
+  .jp-listen-jp {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    color: #172b4d;
+    line-height: 1.85;
+  }
+  .jp-listen-zh {
+    font-size: 13px;
+    color: #5d6e89;
+    margin-top: 3px;
+  }
+
+  /* TAB 4: SRS 统计与随手句矿 */
+  .jp-srs-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .jp-stat-box {
+    background: #f5f8fd;
+    border: 1.5px solid #dde6f4;
+    border-radius: 16px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .jp-stat-box b {
+    display: block;
+    font-family: 'Baloo 2', sans-serif;
+    font-size: 26px;
+    color: #1d355d;
+    line-height: 1.1;
+  }
+  .jp-stat-box span {
+    font-size: 12px;
+    font-weight: 700;
+    color: #60728f;
+  }
+  .jp-srs-done {
+    text-align: center;
+    background: #f7fafc;
+    border: 1.5px dashed #cdd9ec;
+    border-radius: 20px;
+    padding: 22px 16px;
+  }
+  .jp-srs-done-ico {
+    font-size: 40px;
+    margin-bottom: 6px;
+  }
+  .jp-srs-done h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    color: #1c3257;
+  }
+  .jp-srs-done p {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: #60718c;
+    line-height: 1.6;
+  }
+
+  .jp-custom-box {
+    margin-top: 16px;
+    background: #fafbfe;
+    border: 1.5px solid #dce5f4;
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .jp-custom-box h3 {
+    margin: 0;
+    font-size: 15px;
+    color: #1b3155;
+  }
+  .jp-custom-box p {
+    margin: 0 0 2px;
+    font-size: 12.5px;
+    color: #60728e;
+  }
+  .jp-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1.5px solid #d5dfef;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #1b2f4d;
+    background: #fff;
+    outline: none;
+  }
+  .jp-input:focus {
+    border-color: #355fa3;
+    box-shadow: 0 0 0 3px rgba(53, 95, 163, 0.14);
+  }
+
+  .jp-vault-wrap {
+    margin-top: 14px;
+  }
+  .jp-vault-toggle {
+    width: 100%;
+    border: 1.5px solid #d9e2f2;
+    background: #f5f8fd;
+    color: #2b456e;
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .jp-vault-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .jp-vault-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #fff;
+    border: 1.5px solid #e1e8f3;
+    border-radius: 14px;
+    padding: 10px 12px;
+  }
+  .jp-vault-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .jp-vault-jp {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: #1a2d4c;
+    line-height: 1.75;
+  }
+  .jp-vault-zh {
+    font-size: 12.5px;
+    color: #5b6d88;
+  }
+  .jp-vault-meta {
+    font-size: 11px;
+    color: #8292ab;
+    margin-top: 3px;
+  }
+  .jp-vault-ops {
+    display: flex;
+    gap: 5px;
+    flex: none;
+  }
+
+  /* 响应式对齐（与 .panel-card 一致 + 手机防 iOS 自动缩放） */
+  @media (min-width: 740px) {
+    .jp-voice-bar,
+    .jp-level-bar {
+      max-width: 820px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .jp-voice-bar,
+    .jp-level-bar {
+      max-width: 880px;
+    }
+  }
+  @media (max-width: 560px) {
+    .jp-voice-bar {
+      border-radius: 20px;
+    }
+    .jp-voice-select,
+    .jp-input {
+      font-size: 16px;
+    }
+    .jp-mode-bar .imb-btn {
+      font-size: 12px;
+      padding: 9px 4px;
+    }
+  }
+}
