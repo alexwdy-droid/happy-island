@@ -5,11 +5,14 @@ import { LegacyIslandHost } from '../../core/LegacyIslandHost';
 import { stopAllSpeech } from '../../core/speech';
 import { clearAppTimers } from '../../core/timers';
 import { mount, WORD_DATA } from './controller';
+import { DialogueGrammarPanel } from './DialogueGrammarPanel';
 import { templateHtml } from './template';
 import './word.css';
 
+type WordTab = 'learn' | 'dictation' | 'dialogue';
+
 export default function WordIsland() {
-  const [tab, setTab] = useState<'learn' | 'dictation'>('learn');
+  const [tab, setTab] = useState<WordTab>('learn');
 
   const dictationGroups = useMemo<DictationGroup[]>(() => {
     const mapEntry = (w: (typeof WORD_DATA)[number]) => ({
@@ -29,7 +32,7 @@ export default function WordIsland() {
     ];
   }, []);
 
-  const switchTab = (next: 'learn' | 'dictation') => {
+  const switchTab = (next: WordTab) => {
     if (next === tab) return;
     stopAllSpeech();
     clearAppTimers();
@@ -47,7 +50,7 @@ export default function WordIsland() {
           aria-selected={tab === 'learn'}
           onClick={() => switchTab('learn')}
         >
-          📚 认词与拼写
+          📚 认词拼写
         </button>
         <button
           type="button"
@@ -58,10 +61,19 @@ export default function WordIsland() {
         >
           🎙️ 自动报听写
         </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'dialogue' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'dialogue'}
+          onClick={() => switchTab('dialogue')}
+        >
+          💬 对话与语法
+        </button>
       </div>
       {tab === 'learn' ? (
         <LegacyIslandHost id="word" html={templateHtml} mount={mount} />
-      ) : (
+      ) : tab === 'dictation' ? (
         <DictationPanel
           mode="en"
           moduleId="word"
@@ -70,6 +82,8 @@ export default function WordIsland() {
           groups={dictationGroups}
           defaultGroupId="lv1"
         />
+      ) : (
+        <DialogueGrammarPanel />
       )}
     </>
   );

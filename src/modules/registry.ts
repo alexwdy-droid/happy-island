@@ -51,7 +51,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'word',
     title: '英文单词学习',
-    subtitle: '核心词 · 拼写 · 自动报听写',
+    subtitle: '单词 · 自动听写 · 对话与语法',
     icon: '📚',
     colors: ['#DFEDFF', '#A9CDFB'],
     component: lazy(() => import('./word')),
