@@ -129,6 +129,8 @@ function ensureAudio(): HTMLAudioElement {
   return audioEl;
 }
 
+let activePlayResolve: ((result: 'ended' | 'aborted' | 'error') => void) | null = null;
+
 export function stopAiTts(): void {
   hideLoadingToast();
   if (inflightAbort) {
@@ -139,11 +141,17 @@ export function stopAiTts(): void {
     }
     inflightAbort = null;
   }
+  if (activePlayResolve) {
+    const resolve = activePlayResolve;
+    activePlayResolve = null;
+    resolve('aborted');
+  }
   if (audioEl) {
     audioEl.onended = null;
     audioEl.onerror = null;
     try {
       audioEl.pause();
+      audioEl.currentTime = 0;
     } catch {
       // ignore
     }
@@ -215,27 +223,48 @@ async function getOrFetchAudioUrl(
   return objUrl;
 }
 
-function playAudioUrl(url: string, gen: number): Promise<boolean> {
+function playAudioUrl(url: string, gen: number): Promise<'ended' | 'aborted' | 'error'> {
   return new Promise((resolve) => {
     if (gen !== getSpeechGen()) {
-      resolve(false);
+      resolve('aborted');
       return;
     }
+    // 播放 AI 音频前再次强制清空系统朗读队列，彻底杜绝双声叠加
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    if (activePlayResolve) {
+      const prev = activePlayResolve;
+      activePlayResolve = null;
+      prev('aborted');
+    }
+
     const audio = ensureAudio();
-    audio.onended = () => {
+    const finish = (status: 'ended' | 'aborted' | 'error') => {
+      if (activePlayResolve === finish) activePlayResolve = null;
       audio.onended = null;
       audio.onerror = null;
-      resolve(true);
+      resolve(status);
     };
-    audio.onerror = () => {
-      audio.onended = null;
-      audio.onerror = null;
-      resolve(false);
-    };
+    activePlayResolve = finish;
+
+    audio.onended = () => finish('ended');
+    audio.onerror = () => finish(gen !== getSpeechGen() ? 'aborted' : 'error');
     audio.src = url;
     const p = audio.play();
     if (p && typeof p.catch === 'function') {
-      p.catch(() => resolve(false));
+      p.catch((err: unknown) => {
+        const name = (err as { name?: string } | null)?.name;
+        if (name === 'AbortError' || gen !== getSpeechGen()) {
+          finish('aborted');
+        } else {
+          finish('error');
+        }
+      });
     }
   });
 }
@@ -282,14 +311,15 @@ export function speakRichZh(text: string, fallbackRate = 0.94): void {
         speakZh(clean, fallbackRate);
         return;
       }
-      const ok = await playAudioUrl(url, gen);
-      if (!ok && gen === getSpeechGen()) {
+      const status = await playAudioUrl(url, gen);
+      if (status === 'error' && gen === getSpeechGen()) {
         speakZh(clean, fallbackRate);
       }
-    } catch {
+    } catch (err) {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
-      if (gen === getSpeechGen()) speakZh(clean, fallbackRate);
+      const name = (err as { name?: string } | null)?.name;
+      if (name !== 'AbortError' && gen === getSpeechGen()) speakZh(clean, fallbackRate);
     } finally {
       if (inflightAbort === ctrl) inflightAbort = null;
     }
@@ -354,9 +384,10 @@ export function speakRichJaParts(
         }
 
         opts.onStep?.(i, item);
-        const ok = await playAudioUrl(url, gen);
-        if (!ok) {
-          if (gen === getSpeechGen()) speakJaParts(parts.slice(i), rate, tried, gen, opts);
+        const status = await playAudioUrl(url, gen);
+        if (status === 'aborted' || gen !== getSpeechGen()) return;
+        if (status === 'error') {
+          speakJaParts(parts.slice(i), rate, tried, gen, opts);
           return;
         }
         if (i < parts.length - 1 && itemGap > 0) {
@@ -364,9 +395,12 @@ export function speakRichJaParts(
         }
       }
       if (gen === getSpeechGen()) opts.onDone?.();
-    } catch {
+    } catch (err) {
       hideLoadingToast();
-      if (gen === getSpeechGen()) speakJaParts(parts, rate, tried, gen, opts);
+      const name = (err as { name?: string } | null)?.name;
+      if (name !== 'AbortError' && gen === getSpeechGen()) {
+        speakJaParts(parts, rate, tried, gen, opts);
+      }
     } finally {
       if (inflightAbort === ctrl) inflightAbort = null;
     }

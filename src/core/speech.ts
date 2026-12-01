@@ -119,8 +119,7 @@ export function showVoiceTip(msg: string, key?: string): void {
   window.setTimeout(() => el.remove(), 4200);
 }
 
-export function stopAllSpeech(): void {
-  speechGen += 1;
+export function stopExternalAudio(): void {
   speechStoppers.forEach((fn) => {
     try {
       fn();
@@ -128,6 +127,11 @@ export function stopAllSpeech(): void {
       // ignore
     }
   });
+}
+
+export function stopAllSpeech(): void {
+  speechGen += 1;
+  stopExternalAudio();
   document.querySelectorAll('#kaDetail .ka-step.playing').forEach((el) => el.classList.remove('playing'));
   if ('speechSynthesis' in window) {
     try {
@@ -306,6 +310,7 @@ export function speakSeq(parts: SpeechPart[], rate?: number): void {
     return;
   }
   const gen = ++speechGen;
+  stopExternalAudio();
   try {
     window.speechSynthesis.cancel();
   } catch {
@@ -369,6 +374,7 @@ export function speakZh(text: string, rate?: number, tried?: boolean, prevGen?: 
   const finalPitch = isLongText ? 1.03 : 1;
 
   try {
+    stopExternalAudio();
     window.speechSynthesis.cancel();
     unlockSpeech();
 
@@ -488,6 +494,7 @@ export function speakJaParts(
     return;
   }
   if (gen !== speechGen) return;
+  stopExternalAudio();
   try {
     window.speechSynthesis.cancel();
   } catch {
