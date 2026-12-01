@@ -73,7 +73,11 @@ export function App() {
 
   return (
     <div className="app">
-      <Header showHome={Boolean(ActiveComponent)} onGoHome={() => navigate(null)} />
+      <Header
+        showHome={Boolean(ActiveComponent)}
+        longPressHome={activeId === 'baby'}
+        onGoHome={() => navigate(null)}
+      />
       {ActiveComponent ? (
         <Suspense fallback={<LoadingIsland />}>
           <ActiveComponent />

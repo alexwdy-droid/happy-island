@@ -88,6 +88,14 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
     colors: ['#DDF6F2', '#9ADFCF'],
     component: lazy(() => import('./kata')),
   },
+  {
+    id: 'baby',
+    title: '宝宝启蒙屋',
+    subtitle: '1-3岁 · 点读卡 · 躲猫猫 · 彩虹琴 · 磨耳朵',
+    icon: '🍼',
+    colors: ['#FFE6EF', '#FFC2D9'],
+    component: lazy(() => import('./baby')),
+  },
 ];
 
 export const ISLAND_BY_ID: Record<string, IslandModuleMeta> = Object.fromEntries(

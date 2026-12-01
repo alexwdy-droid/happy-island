@@ -1,13 +1,81 @@
+import { useEffect, useRef, useState } from 'react';
 import { clearPwaCaches } from '../core/authGuard';
 import { useStars } from '../core/stars';
 
 interface HeaderProps {
   showHome: boolean;
   onGoHome: () => void;
+  /** 宝宝模式开启长按 2 秒防误触返回首页 */
+  longPressHome?: boolean;
 }
 
-export function Header({ showHome, onGoHome }: HeaderProps) {
+const HOLD_MS = 1800;
+
+export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProps) {
   const stars = useStars();
+  const [holdPct, setHoldPct] = useState<number>(0);
+  const [showHoldHint, setShowHoldHint] = useState<boolean>(false);
+  const rafRef = useRef<number | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
+  const startRef = useRef<number>(0);
+  const completedRef = useRef<boolean>(false);
+
+  const stopHold = () => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setHoldPct(0);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopHold();
+      if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+    };
+  }, []);
+
+  const flashHoldHint = () => {
+    setShowHoldHint(true);
+    if (hintTimerRef.current !== null) window.clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = window.setTimeout(() => setShowHoldHint(false), 1800);
+  };
+
+  const handleHomePointerDown = () => {
+    if (!longPressHome) return;
+    completedRef.current = false;
+    startRef.current = performance.now();
+    const tick = (now: number) => {
+      const pct = Math.min(100, ((now - startRef.current) / HOLD_MS) * 100);
+      setHoldPct(pct);
+      if (pct >= 100) {
+        completedRef.current = true;
+        stopHold();
+        setShowHoldHint(false);
+        onGoHome();
+        return;
+      }
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+    rafRef.current = window.requestAnimationFrame(tick);
+  };
+
+  const handleHomePointerEnd = () => {
+    if (!longPressHome) return;
+    const wasHolding = rafRef.current !== null;
+    stopHold();
+    if (wasHolding && !completedRef.current) {
+      flashHoldHint();
+    }
+  };
+
+  const handleHomeClick = () => {
+    if (longPressHome) {
+      if (!completedRef.current) flashHoldHint();
+      return;
+    }
+    onGoHome();
+  };
 
   const handleLock = () => {
     if (window.confirm('确定要锁定并退出登录吗？下次进入需要重新输入家庭口令。')) {
@@ -19,19 +87,31 @@ export function Header({ showHome, onGoHome }: HeaderProps) {
 
   return (
     <header className="hero">
-      <button
-        type="button"
-        className="home-btn"
-        id="homeBtn"
-        aria-label="返回首页"
-        hidden={!showHome}
-        onClick={onGoHome}
-      >
-        🏠
-      </button>
+      <div className="home-btn-wrap" hidden={!showHome}>
+        <button
+          type="button"
+          className={`home-btn${longPressHome ? ' hold-guard' : ''}`}
+          id="homeBtn"
+          aria-label={longPressHome ? '长按2秒返回首页' : '返回首页'}
+          title={longPressHome ? '防误触：长按 2 秒返回首页' : '返回首页'}
+          onPointerDown={handleHomePointerDown}
+          onPointerUp={handleHomePointerEnd}
+          onPointerLeave={handleHomePointerEnd}
+          onPointerCancel={handleHomePointerEnd}
+          onClick={handleHomeClick}
+        >
+          {longPressHome && holdPct > 0 && (
+            <span className="home-hold-fill" style={{ height: `${holdPct}%` }} />
+          )}
+          <span className="home-btn-ico">🏠</span>
+        </button>
+        {longPressHome && showHoldHint && (
+          <span className="home-hold-tip">长按 2 秒返回首页</span>
+        )}
+      </div>
       <div className="hero-text">
         <h1>快乐学习岛-等等加油</h1>
-        <p>汉字·拼音·作文·英文·数学·日语 · 边玩边学</p>
+        <p>汉字·拼音·作文·英文·数学·日语·宝宝启蒙</p>
       </div>
       <div className="hero-actions">
         <div className="star-badge" aria-label="获得星星">

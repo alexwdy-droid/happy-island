@@ -90,6 +90,7 @@ const MODULE_LABELS: Record<string, string> = {
   phonics: '🔤 音标',
   math: '🔢 数学',
   kata: '🗾 日语',
+  baby: '🍼 宝宝启蒙屋',
 };
 
 const BEST_LABELS: Record<string, string> = {
