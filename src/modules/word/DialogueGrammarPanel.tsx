@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { shuffle } from '../../core/dom';
 import { beep, confetti } from '../../core/sfx';
 import { speakSeq, speakZh, stopAllSpeech } from '../../core/speech';
 import { addStars } from '../../core/stars';
 import { recordEvent, recordWrong } from '../../core/telemetry';
 import {
+  DIALOGUE_CATEGORIES,
   DIALOGUE_SCENES,
   GRAMMAR_QUIZ_BANK,
   GRAMMAR_RULES,
+  type DialogueCategory,
   type DialogueScene,
   type GrammarQuizItem,
 } from './dialogueGrammarData';
@@ -23,6 +25,7 @@ const QUIZ_LEN = 6;
 
 export function DialogueGrammarPanel() {
   const [sub, setSub] = useState<SubMode>('dialogue');
+  const [catFilter, setCatFilter] = useState<'all' | DialogueCategory>('all');
   const [sceneId, setSceneId] = useState<string>(DIALOGUE_SCENES[0].id);
   const [hideZh, setHideZh] = useState<boolean>(false);
   const [playingLineIdx, setPlayingLineIdx] = useState<number>(-1);
@@ -38,8 +41,17 @@ export function DialogueGrammarPanel() {
   const quizTimerRef = useRef<number | null>(null);
   const playGenRef = useRef<number>(0);
 
+  const visibleScenes = useMemo(
+    () =>
+      catFilter === 'all'
+        ? DIALOGUE_SCENES
+        : DIALOGUE_SCENES.filter((s) => s.cat === catFilter),
+    [catFilter],
+  );
+
   const scene: DialogueScene =
-    DIALOGUE_SCENES.find((s) => s.id === sceneId) || DIALOGUE_SCENES[0];
+    visibleScenes.find((s) => s.id === sceneId) || visibleScenes[0] || DIALOGUE_SCENES[0];
+  const scenePos = Math.max(0, visibleScenes.findIndex((s) => s.id === scene.id));
 
   const clearSeq = () => {
     playGenRef.current += 1;
@@ -196,8 +208,41 @@ export function DialogueGrammarPanel() {
 
       {sub === 'dialogue' && (
         <div className="dg-wrap">
+          <div className="dg-cats" role="tablist" aria-label="对话主题分类">
+            <button
+              type="button"
+              className={`dg-cat-chip${catFilter === 'all' ? ' on' : ''}`}
+              onClick={() => {
+                clearSeq();
+                stopAllSpeech();
+                setCatFilter('all');
+              }}
+            >
+              ✨ 全部（{DIALOGUE_SCENES.length}）
+            </button>
+            {DIALOGUE_CATEGORIES.map((c) => {
+              const cnt = DIALOGUE_SCENES.filter((s) => s.cat === c.id).length;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`dg-cat-chip${catFilter === c.id ? ' on' : ''}`}
+                  onClick={() => {
+                    clearSeq();
+                    stopAllSpeech();
+                    setCatFilter(c.id);
+                    const first = DIALOGUE_SCENES.find((s) => s.cat === c.id);
+                    if (first) setSceneId(first.id);
+                  }}
+                >
+                  {c.emoji} {c.label}（{cnt}）
+                </button>
+              );
+            })}
+          </div>
+
           <div className="dg-scenes">
-            {DIALOGUE_SCENES.map((s) => (
+            {visibleScenes.map((s) => (
               <button
                 key={s.id}
                 type="button"
@@ -220,12 +265,27 @@ export function DialogueGrammarPanel() {
                 <div className="dg-stage-title">
                   {scene.emoji} {scene.title}
                 </div>
-                <div className="dg-stage-sub">{scene.zhTitle} · 点任意气泡跟读单句</div>
+                <div className="dg-stage-sub">
+                  {scene.zhTitle}（第 {scenePos + 1} / {visibleScenes.length} 个）· 点任意气泡跟读单句
+                </div>
               </div>
               <div className="dg-head-btns">
-                <button type="button" className="btn primary dg-play-all" onClick={playFullDialogue}>
-                  🔊 听整段对话
-                </button>
+                {playingLineIdx >= 0 ? (
+                  <button
+                    type="button"
+                    className="btn ghost dg-play-all"
+                    onClick={() => {
+                      clearSeq();
+                      stopAllSpeech();
+                    }}
+                  >
+                    ⏹️ 停止播放
+                  </button>
+                ) : (
+                  <button type="button" className="btn primary dg-play-all" onClick={playFullDialogue}>
+                    🔊 听整段对话
+                  </button>
+                )}
                 <button
                   type="button"
                   className="dg-zh-toggle"
@@ -259,6 +319,33 @@ export function DialogueGrammarPanel() {
             <div className="dg-tip">
               <span>💡 重点句型：</span>
               <span>{scene.keyTip}</span>
+            </div>
+
+            <div className="dg-nav-row">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  clearSeq();
+                  stopAllSpeech();
+                  const prev = visibleScenes[(scenePos - 1 + visibleScenes.length) % visibleScenes.length];
+                  if (prev) setSceneId(prev.id);
+                }}
+              >
+                ◀ 上一个场景
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  clearSeq();
+                  stopAllSpeech();
+                  const next = visibleScenes[(scenePos + 1) % visibleScenes.length];
+                  if (next) setSceneId(next.id);
+                }}
+              >
+                下一个场景 ▶
+              </button>
             </div>
           </div>
         </div>
