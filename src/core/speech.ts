@@ -245,11 +245,13 @@ function pickJaVoice(): SpeechSynthesisVoice | null {
   const score = (v: SpeechSynthesisVoice): number => {
     let n = 0;
     const name = v.name || '';
-    if (/google/i.test(name)) n += 50;
+    if (/natural|neural|online/i.test(name)) n += 90;
+    if (/google/i.test(name)) n += 75;
+    if (/siri|premium|enhanced/i.test(name)) n += 65;
     if (/nanami|keita|aria|haruka|yui|serina|daichi|asuna|nozomi/i.test(name)) n += 30;
     if (/kyoko|misaki|otoya|takumi|hikari|ryo|aoi|sakura|jun/i.test(name)) n += 15;
-    if (/natural|neural|online|premium|enhanced/i.test(name)) n += 15;
-    if (v.localService === false) n += 10;
+    if (v.localService === false) n += 25;
+    if (/compact|eloquence|reed|sandy|shelley/i.test(name)) n -= 40;
     return n;
   };
   return pool.slice().sort((a, b) => score(b) - score(a))[0];
@@ -511,8 +513,8 @@ export function speakJaParts(
       const u = new SpeechSynthesisUtterance(text);
       u.voice = v;
       u.lang = 'ja-JP';
-      u.rate = itemRate;
-      u.pitch = 1.05;
+      u.rate = Math.max(0.86, itemRate);
+      u.pitch = 1;
       u.volume = 1;
       u.onend = () => {
         if (gen === speechGen) window.setTimeout(next, itemGap);

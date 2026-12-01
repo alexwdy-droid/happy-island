@@ -6,6 +6,7 @@ import {
   isAiTtsEnabled,
   setAiTtsEnabled,
   setAiVoice,
+  speakRichJaParts,
   speakRichZh,
 } from '../core/aiTts';
 import {
@@ -26,13 +27,13 @@ const SPEED_OPTIONS = [
   { label: '流畅', rate: 1.08 },
 ];
 
-export function ZhVoiceBar() {
+export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' }) {
   const [aiAvailable, setAiAvailable] = useState(false);
   const [aiOn, setAiOn] = useState<boolean>(() => isAiTtsEnabled());
   const [aiVoice, setAiVoiceState] = useState<string>(() => getAiVoice());
 
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getZhVoices());
-  const [selected, setSelected] = useState<string>(() => getPreferredZhVoiceName() || pickZhVoice()?.name || '');
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => (lang === 'zh' ? getZhVoices() : []));
+  const [selected, setSelected] = useState<string>(() => (lang === 'zh' ? getPreferredZhVoiceName() || pickZhVoice()?.name || '' : ''));
   const [rate, setRate] = useState<number>(() => getZhSpeechRate());
   const [showTip, setShowTip] = useState(false);
 
@@ -41,6 +42,7 @@ export function ZhVoiceBar() {
   }, []);
 
   useEffect(() => {
+    if (lang !== 'zh') return;
     const refresh = () => {
       const list = getZhVoices();
       setVoices(list);
@@ -54,7 +56,7 @@ export function ZhVoiceBar() {
     loadVoices();
     refresh();
     return onVoicesChanged(refresh);
-  }, []);
+  }, [lang]);
 
   const handleToggleAi = () => {
     const next = !aiOn;
@@ -65,7 +67,11 @@ export function ZhVoiceBar() {
   const handleAiVoiceChange = (voiceId: string) => {
     setAiVoiceState(voiceId);
     setAiVoice(voiceId);
-    speakRichZh('春风轻轻吹过，小花在阳光下露出了甜甜的笑脸。');
+    if (lang === 'ja') {
+      speakRichJaParts(['おはようございます！今日も楽しく日本語を勉強しましょう。']);
+    } else {
+      speakRichZh('春风轻轻吹过，小花在阳光下露出了甜甜的笑脸。');
+    }
   };
 
   const handleLocalVoiceChange = (name: string) => {
@@ -82,6 +88,7 @@ export function ZhVoiceBar() {
 
   const usingAi = aiAvailable && aiOn;
 
+  if (lang === 'ja' && !aiAvailable) return null;
   if (!aiAvailable && !voices.length) return null;
 
   return (
@@ -119,12 +126,16 @@ export function ZhVoiceBar() {
             <button
               type="button"
               className="zvb-pill"
-              onClick={() => speakRichZh('清晨，温暖的阳光洒进教室。同学们精神饱满，准备开始快乐的学习！')}
+              onClick={() =>
+                lang === 'ja'
+                  ? speakRichJaParts(['おはようございます。今日はいい天気ですね！'])
+                  : speakRichZh('清晨，温暖的阳光洒进教室。同学们精神饱满，准备开始快乐的学习！')
+              }
             >
               🔊 试听
             </button>
           </>
-        ) : (
+        ) : lang === 'ja' ? null : (
           <>
             <label className="zvb-label" htmlFor="zhVoiceSelect">
               🎙️ 本地音色

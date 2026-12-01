@@ -3,6 +3,26 @@ import { metric } from '@vercel/functions';
 const MODEL = 'gemini-2.5-flash-preview-tts';
 const MAX_CHARS = 450;
 const ALLOWED_VOICES = new Set(['Aoede', 'Kore', 'Leda', 'Puck', 'Zephyr', 'Sulafat']);
+type TtsLang = 'zh' | 'ja' | 'en';
+
+function buildPrompt(text: string, lang: TtsLang): string {
+  if (lang === 'ja') {
+    return (
+      '以下の日本語を、自然で明瞭な東京標準語のやさしい先生の声で読み上げてください。子どもが聞き取りやすい落ち着いたテンポで、原文だけをそのまま読み上げ、前置きや説明は一切入れないでください：\n\n' +
+      text
+    );
+  }
+  if (lang === 'en') {
+    return (
+      'Read the following English text aloud clearly and warmly in natural General American English suitable for a young learner. Read only the exact text with no preamble or commentary:\n\n' +
+      text
+    );
+  }
+  return (
+    '请用温柔、生动、富有感情的小学语文老师标准中国大陆普通话朗读以下文字，注意标点停顿与自然抑扬顿挫，只朗读原文，不要添加任何开头语或额外说明：\n\n' +
+    text
+  );
+}
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -65,9 +85,9 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse({ ok: false, configured: false, error: 'GEMINI_API_KEY not configured' }, 503);
   }
 
-  let body: { text?: string; voice?: string };
+  let body: { text?: string; voice?: string; lang?: string };
   try {
-    body = (await request.json()) as { text?: string; voice?: string };
+    body = (await request.json()) as { text?: string; voice?: string; lang?: string };
   } catch {
     return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
   }
@@ -81,11 +101,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const voice = ALLOWED_VOICES.has(String(body.voice || '')) ? String(body.voice) : 'Aoede';
-
-  // 给模型清晰的朗读语气指令：温柔、生动、清晰的小学语文老师标准普通话，绝不乱加旁白
-  const prompt =
-    '请用温柔、生动、富有感情的小学语文老师标准中国大陆普通话朗读以下文字，注意标点停顿与自然抑扬顿挫，只朗读原文，不要添加任何开头语或额外说明：\n\n' +
-    text;
+  const lang: TtsLang = body.lang === 'ja' ? 'ja' : body.lang === 'en' ? 'en' : 'zh';
+  const prompt = buildPrompt(text, lang);
 
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
