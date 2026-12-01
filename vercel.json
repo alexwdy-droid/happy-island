@@ -1,4 +1,9 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "proxy": {
+    "entrypoint": "proxy.ts",
+    "matcher": ["/((?!icons/|manifest\\.webmanifest$|robots\\.txt$).*)"]
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ],

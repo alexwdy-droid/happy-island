@@ -8,6 +8,12 @@ interface HeaderProps {
 export function Header({ showHome, onGoHome }: HeaderProps) {
   const stars = useStars();
 
+  const handleLock = () => {
+    if (window.confirm('确定要锁定并退出登录吗？下次进入需要重新输入家庭口令。')) {
+      window.location.href = '/__auth/logout';
+    }
+  };
+
   return (
     <header className="hero">
       <button
@@ -24,8 +30,19 @@ export function Header({ showHome, onGoHome }: HeaderProps) {
         <h1>快乐学习岛-等等加油</h1>
         <p>汉字·拼音·作文·英文·数学·日语 · 边玩边学</p>
       </div>
-      <div className="star-badge" aria-label="获得星星">
-        ⭐ <b id="starCount">{stars}</b>
+      <div className="hero-actions">
+        <div className="star-badge" aria-label="获得星星">
+          ⭐ <b id="starCount">{stars}</b>
+        </div>
+        <button
+          type="button"
+          className="lock-btn"
+          aria-label="锁定并退出登录"
+          title="锁定并退出登录"
+          onClick={handleLock}
+        >
+          🔒
+        </button>
       </div>
     </header>
   );
