@@ -17,14 +17,22 @@ def slice_lines(lines: list[str], start: int, end: int) -> str:
 
 
 def extract_section_inner(html: str, screen_id: str) -> str:
-    m = re.search(
-        rf'<section\s+class="screen[^"]*"\s+id="screen-{re.escape(screen_id)}"[^>]*>(.*?)</section>',
+    start_m = re.search(
+        rf'<section\s+class="screen[^"]*"\s+id="screen-{re.escape(screen_id)}"[^>]*>',
         html,
-        re.S,
     )
-    if not m:
+    if not start_m:
         raise RuntimeError(f"Missing section screen-{screen_id}")
-    return m.group(1).strip()
+    pos = start_m.end()
+    depth = 1
+    for m in re.finditer(r"<section\b|</section>", html[pos:]):
+        if m.group(0).startswith("<section"):
+            depth += 1
+        else:
+            depth -= 1
+            if depth == 0:
+                return html[pos : pos + m.start()].strip()
+    raise RuntimeError(f"Unclosed section screen-{screen_id}")
 
 
 def extract_css_blocks(lines: list[str]) -> None:
