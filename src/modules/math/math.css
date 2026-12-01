@@ -1,7 +1,7 @@
 @layer modules {
  /* ===== 数学乐园 ===== */
- #mathModes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:100%;border-radius:18px;padding:5px;margin:0 0 14px}
- #mathModes button{font-family:inherit;font-size:12.5px;padding:9px 4px;border-radius:13px;white-space:nowrap}
+ #mathModes{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:100%;border-radius:18px;padding:5px;margin:0 0 14px}
+ #mathModes button{font-family:inherit;font-size:12px;padding:9px 3px;border-radius:13px;white-space:nowrap}
  .math-subbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
  .math-subbar .hz-chip{border-color:#D5EBDD;background:#F6FCF8;color:#2e7a53}
  .math-subbar .hz-chip.on{background:#DDF5E6;border-color:#85D6A8;color:#14683f;box-shadow:0 2px 0 #BCE8CE}
@@ -59,6 +59,14 @@
  .ms-scene{font-size:clamp(26px,7vw,34px);text-align:center;letter-spacing:3px;line-height:1.35;margin-bottom:8px;word-break:break-word}
  .ms-text{font-size:clamp(15px,4vw,17px);font-weight:700;color:#3d3730;line-height:1.65}
  .ms-eq{margin-top:8px;font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:14.5px;font-weight:800;color:#1d7d58;background:#E8F8EE;padding:6px 11px;border-radius:10px;display:inline-block}
+ /* 钟表与电车时刻表 + 单位余数 */
+ .math-clock-card{display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(155deg,#EDF7FF,#FFFFFF 72%,#F2FBF6);border:1.5px solid #CDE5F7;border-radius:20px;padding:14px 15px;margin:12px 0}
+ .mc-badge{display:inline-flex;align-items:center;gap:5px;background:#1E7ED4;color:#fff;font-size:12px;font-weight:800;padding:4px 12px;border-radius:999px}
+ .mc-svg-wrap{display:flex;justify-content:center}
+ .mc-clock-svg{width:clamp(146px,36vw,176px);height:auto;filter:drop-shadow(0 6px 14px rgba(30,126,212,.14))}
+ .mc-text{text-align:center}
+ .opt-q-mid{font-size:clamp(24px,6.8vw,38px);line-height:1.35;padding:0 6px}
+ .option.opt-text{font-size:clamp(18px,4.8vw,25px);height:auto;min-height:clamp(74px,16vw,98px);padding:12px 8px;line-height:1.25}
  /* 60秒极速挑战 */
  .sp-hud{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#F4FBF7;border:1.5px solid #D6EDDF;border-radius:16px;padding:10px 14px;margin-bottom:12px}
  .sp-timer{font-family:'Baloo 2',sans-serif;font-size:clamp(22px,6vw,28px);font-weight:800;color:#1d7d58;min-width:74px;text-align:left}
@@ -77,12 +85,18 @@
  .sp-skip{margin-top:10px;background:none;border:none;color:#8a94a6;font-size:12.5px;font-weight:700;cursor:pointer;padding:6px 12px;font-family:inherit}
  .wrong-list .wrong-chip{display:inline-block}
  @media (max-width:560px){
+   #mathModes{grid-template-columns:repeat(4,1fr);gap:4px;padding:4px}
+   #mathModes button{font-size:11px;padding:8px 2px}
    .kt-grid{gap:4px}
    .kt-cell{border-radius:9px;padding:5px 1px}
    .kt-now{padding:11px}
    .kt-speaker{width:50px;height:50px;font-size:21px}
    .kt-family{justify-content:flex-start}
    .sp-key{height:50px;font-size:22px}
+ }
+ @media (max-width:380px){
+   #mathModes{grid-template-columns:repeat(2,1fr)}
+   #mathModes button{font-size:12px;padding:8px 4px}
  }
 
 

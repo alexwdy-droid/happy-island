@@ -19,7 +19,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'hanzi',
     title: '汉字字词练习',
-    subtitle: '认读 · 拼音 · 田字格描红',
+    subtitle: '认读 · 描红 · 自动报听写',
     icon: '🈶',
     colors: ['#FFE9CB', '#FFC98B'],
     component: lazy(() => import('./hanzi')),
@@ -35,7 +35,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'essay',
     title: '小学作文工坊',
-    subtitle: '扩句魔法 · 好词 · 搭积木 · 病句',
+    subtitle: '扩句 · 好词 · 搭积木 · 写电车',
     icon: '✍️',
     colors: ['#F1E8FF', '#D4B8FF'],
     component: lazy(() => import('./essay')),
@@ -43,7 +43,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'word',
     title: '英文单词学习',
-    subtitle: '小学核心词 · 拼写 · 短句跟读',
+    subtitle: '核心词 · 拼写 · 自动报听写',
     icon: '📚',
     colors: ['#DFEDFF', '#A9CDFB'],
     component: lazy(() => import('./word')),
@@ -67,7 +67,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'math',
     title: '数学乐园',
-    subtitle: '口诀 · 加减乘除 · 比大小 · 应用题 · 极速算',
+    subtitle: '口诀 · 钟表时刻表 · 单位余数 · 极速算',
     icon: '🔢',
     colors: ['#E4F8E8', '#A6E3B6'],
     component: lazy(() => import('./math')),
@@ -75,7 +75,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'kata',
     title: '日语入门练习',
-    subtitle: '平假名 · 片假名 · 词语短句',
+    subtitle: '五十音 · 词语短句 · 日本电车馆',
     icon: '🗾',
     colors: ['#DDF6F2', '#9ADFCF'],
     component: lazy(() => import('./kata')),

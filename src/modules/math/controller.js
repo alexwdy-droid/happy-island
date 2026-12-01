@@ -4,6 +4,7 @@ import { speakZh, speakZhSeq, stopAllSpeech } from '../../core/speech';
 import { clearAppTimers, clearTrackedInterval, onClearTimers, scheduleTask, trackInterval } from '../../core/timers';
 import { shuffle } from '../../core/dom';
 import { recordEvent, recordWrong } from '../../core/telemetry';
+import { genClockQ, genTrainStoryQ, genUnitRemQ } from './grade2Generators';
 
 export function mount(root) {
 /* ===================== 数学乐园：口诀表 · 加减 · 乘除 · 比大小 · 应用题 · 60秒极速 ===================== */
@@ -286,6 +287,7 @@ const STORY_THINGS = [
   { e:'🌸', n:'小红花', u:'朵' }, { e:'⭐', n:'贴纸', u:'张' }
 ];
 function genStoryQ(lv){
+  if (Math.random() < 0.55) return genTrainStoryQ(lv, mkOptions, rhymeOf);
   const it = STORY_THINGS[mRand(0, STORY_THINGS.length - 1)];
   if (lv === 1){
     if (Math.random() < 0.5){
@@ -333,6 +335,8 @@ function genQuestion(mode, lv){
   if (mode === 'addsub') return genAddSubQ(lv);
   if (mode === 'muldiv') return genMulDivQ(mathSub, lv);
   if (mode === 'compare') return genCompareQ(lv);
+  if (mode === 'clock') return genClockQ(lv);
+  if (mode === 'unitrem') return genUnitRemQ(mathSub, lv);
   return genStoryQ(lv);
 }
 
@@ -353,25 +357,42 @@ const MATH_META = {
     2:'进阶：加减与乘法算式比大小，先算再比较。',
     3:'挑战：四则混合算式比大小，考验估算与心算准度。'
   }},
-  story: { emoji:'📖', title:'趣味应用题', desc:{
-    1:'基础：生活中的一步加减法故事，支持语音读题。',
-    2:'进阶：平均分与倍数关系的一步乘除法故事。',
-    3:'挑战：两步综合小问题（买东西找零、打包计数）。'
+  clock: { emoji:'🕒🚅', title:'钟表与电车时刻表', desc:{
+    1:'基础：看彩色仿真钟表认「几时几分」（短红时针 + 长蓝分针）。',
+    2:'进阶：日本电车发车时刻表！算一算新干线、山手线、浪漫特快几时到站。',
+    3:'挑战：跨整点时刻表推算 + 算算一共坐了多少分钟电车。'
+  }},
+  unitrem: { emoji:'📏➗', title:'单位换算与有余数除法', desc:{
+    1:'基础：二年级必考！小数有余数除法 + 元角分 / 米厘米 / 厘米毫米换算。',
+    2:'进阶：表内大数余数除法 + 轨道长度、新干线小时分钟、克与千克换算。',
+    3:'挑战：坐江之电「进一法」余数应用题 + 隼号 15 米车头厘米换算挑战！'
+  }},
+  story: { emoji:'📖🚄', title:'趣味应用题（含电车专题）', desc:{
+    1:'基础：山手线上下车、收集电车贴纸与生活一步加减法，支持语音读题。',
+    2:'进阶：新干线车厢座位、平均分与倍数关系的一步乘除法故事。',
+    3:'挑战：隼号+小町号合体总人数、买浪漫特快儿童票找零等两步综合题！'
   }}
 };
 const LV_NAME = ['', '基础', '进阶', '挑战'];
 const MULDIV_SUBS = [{ id:'mix', label:'乘除混合' }, { id:'mult', label:'只练乘法' }, { id:'div', label:'只练除法' }];
+const UNITREM_SUBS = [{ id:'mix', label:'综合挑战' }, { id:'rem', label:'有余数除法' }, { id:'unit', label:'单位换算' }];
 const SPEED_SUBS = [{ id:'addsub', label:'加减口算' }, { id:'muldiv', label:'表内乘除' }, { id:'all', label:'四则全能' }];
 
 function mathBestKey(){
   if (mathMode === 'speed') return 'math-speed-best-' + mathSub;
-  return 'math-best-' + mathMode + '-' + (mathMode === 'muldiv' ? mathSub + '-' : '') + mathLv;
+  return 'math-best-' + mathMode + '-' + ((mathMode === 'muldiv' || mathMode === 'unitrem') ? mathSub + '-' : '') + mathLv;
 }
 function mathBest(){ try { return parseInt(localStorage.getItem(mathBestKey()) || '0', 10) || 0; } catch (e) { return 0; } }
 function mathSetBest(v){ try { if (v > mathBest()) localStorage.setItem(mathBestKey(), String(v)); } catch (e) {} }
 
 function renderMathSubSeg(){
-  const list = mathMode === 'muldiv' ? MULDIV_SUBS : (mathMode === 'speed' ? SPEED_SUBS : null);
+  const list = mathMode === 'muldiv'
+    ? MULDIV_SUBS
+    : mathMode === 'unitrem'
+      ? UNITREM_SUBS
+      : mathMode === 'speed'
+        ? SPEED_SUBS
+        : null;
   if (!list){ mathSubSeg.hidden = true; return; }
   if (!list.some(x => x.id === mathSub)) mathSub = list[0].id;
   mathSubSeg.hidden = false;
@@ -464,7 +485,27 @@ function renderMathQ(){
       '<div class="cmp-opts">' +
         q.opts.map((sym, i) => '<button class="cmp-btn" data-act="math-choose" data-i="' + i + '">' + sym + '</button>').join('') +
       '</div>';
+  } else if (q.type === 'clock'){
+    body =
+      '<div class="math-clock-card">' +
+        '<div class="mc-badge">' + q.badge + '</div>' +
+        '<div class="mc-svg-wrap">' + q.clockSvg + '</div>' +
+        '<div class="ms-text mc-text">' + q.text + '</div>' +
+      '</div>' +
+      '<button class="speaker quiz-speaker" data-act="math-play" aria-label="听题目">🔊</button>' +
+      '<div class="options">' +
+        q.opts.map((v, i) => '<button class="option opt-text" data-act="math-choose" data-i="' + i + '">' + v + '</button>').join('') +
+      '</div>';
+  } else if (q.type === 'unitrem'){
+    body =
+      '<div class="math-q opt-q-mid">' + (q.missing ? q.q : q.q + ' = ?') + '</div>' +
+      '<div class="math-sub">点喇叭听题目，选出正确答案</div>' +
+      '<button class="speaker quiz-speaker" data-act="math-play" aria-label="听题目">🔊</button>' +
+      '<div class="options">' +
+        q.opts.map((v, i) => '<button class="option opt-text" data-act="math-choose" data-i="' + i + '">' + v + '</button>').join('') +
+      '</div>';
   } else if (q.type === 'story'){
+    const isTextOpt = typeof q.opts[0] === 'string';
     body =
       '<div class="math-story">' +
         '<div class="ms-scene">' + q.scene + '</div>' +
@@ -473,7 +514,7 @@ function renderMathQ(){
       '</div>' +
       '<button class="speaker quiz-speaker" data-act="math-play" aria-label="听题目">🔊</button>' +
       '<div class="options">' +
-        q.opts.map((v, i) => '<button class="option" data-act="math-choose" data-i="' + i + '">' + v + '</button>').join('') +
+        q.opts.map((v, i) => '<button class="option' + (isTextOpt ? ' opt-text' : '') + '" data-act="math-choose" data-i="' + i + '">' + v + '</button>').join('') +
       '</div>';
   } else {
     body =
@@ -485,7 +526,7 @@ function renderMathQ(){
       '</div>';
   }
   mathStage.innerHTML = head + body + '<div class="math-fb" id="mathFb"></div>';
-  scheduleTask(() => speakZh(q.say, q.type === 'story' ? 0.92 : 0.85), 320);
+  scheduleTask(() => speakZh(q.say, (q.type === 'story' || q.type === 'clock') ? 0.92 : 0.85), 320);
 }
 function onMathChoose(btn){
   if (MK.locked || MK.done || !MK.started) return;
@@ -520,7 +561,7 @@ function onMathChoose(btn){
     recordWrong({
       module: 'math',
       category: (MATH_META[mathMode] && MATH_META[mathMode].title) || mathMode,
-      question: q.type === 'compare' ? q.left.txt + ' ○ ' + q.right.txt : (q.type === 'story' ? (q.text || q.q) : q.q),
+      question: q.type === 'compare' ? q.left.txt + ' ○ ' + q.right.txt : ((q.type === 'story' || q.type === 'clock') ? (q.text || q.q) : q.q),
       correctAnswer: String(q.ans),
       userAnswer: String(val),
     });
@@ -530,7 +571,7 @@ function onMathChoose(btn){
     fb.textContent = '😊 正确答案是 ' + q.ans + '。' + (q.tip || '');
     speakZh('正确答案是' + (q.ans === '<' ? '小于号' : q.ans === '>' ? '大于号' : q.ans === '=' ? '等于号' : q.ans), 0.88);
   }
-  scheduleTask(() => { MK.locked = false; MK.idx += 1; renderMathQ(); }, q.type === 'story' ? 2000 : 1650);
+  scheduleTask(() => { MK.locked = false; MK.idx += 1; renderMathQ(); }, (q.type === 'story' || q.type === 'clock' || q.type === 'unitrem') ? 2100 : 1650);
 }
 function finishMath(){
   MK.done = true; MK.locked = true;

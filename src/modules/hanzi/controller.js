@@ -2,7 +2,7 @@ import { speakZh } from '../../core/speech';
 import { resizeCanvasPair, scrollCardIntoView } from '../../core/dom';
 import { getCachedStrokes, loadStrokeData } from '../../core/strokeData';
 
-const HANZI = [
+export const HANZI = [
   { c: '一', py: 'yī', words: ['一个', '一天', '一起'], g: 1, t: '1' },
   { c: '二', py: 'èr', words: ['二月', '第二', '二十'], g: 1, t: '1' },
   { c: '三', py: 'sān', words: ['三个', '三月', '再三'], g: 1, t: '1' },

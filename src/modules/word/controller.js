@@ -5,9 +5,8 @@ import { scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
 import { recordEvent, recordWrong } from '../../core/telemetry';
 
-export function mount(root) {
 /* ===================== 英文单词（小学核心词 · 分级 / 拼写 / 短句） ===================== */
-const W_LEVELS = [
+export const W_LEVELS = [
   {lv:0, short:"全部"},
   {lv:1, short:"三年级"},
   {lv:2, short:"四年级"},
@@ -15,7 +14,7 @@ const W_LEVELS = [
   {lv:4, short:"六年级"}
 ];
 /* lv：1 基础（三年级）2 生活（四年级）3 活动（五年级）4 提升（六年级）；s 短句英文，z 短句中文 */
-const WORD_DATA = [
+export const WORD_DATA = [
   /* ---- 三年级 · 基础 ---- */
   {w:"ruler",zh:"尺子",e:"📏",lv:1,s:"I have a ruler.",z:"我有一把尺子。"},
   {w:"pencil",zh:"铅笔",e:"✏️",lv:1,s:"This is my pencil.",z:"这是我的铅笔。"},
@@ -206,6 +205,7 @@ const WORD_DATA = [
   {w:"ship",zh:"大船；轮船",e:"🚢",lv:4,s:"The ship is big.",z:"这艘船很大。"}
 ];
 
+export function mount(root) {
 const wordGrid = document.getElementById('wordGrid');
 const wordDetail = document.getElementById('wordDetail');
 const wordSpell = document.getElementById('wordSpell');

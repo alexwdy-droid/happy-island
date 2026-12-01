@@ -257,6 +257,94 @@
   font-weight:700;cursor:pointer;text-decoration:underline;margin-left:auto;
  }
  .zvb-tip{margin:8px 0 0;font-size:12px;color:#6f6488;line-height:1.65;background:#faf7ff;padding:8px 10px;border-radius:12px}
+
+ /* ===== 模块顶部双模式切换（认读 vs 自动报听写） ===== */
+ .island-mode-bar{
+  display:flex;gap:6px;background:#fff;border-radius:999px;padding:5px;
+  box-shadow:var(--shadow);max-width:640px;margin:0 auto 12px;
+ }
+ .imb-btn{
+  flex:1;border:none;background:transparent;padding:10px 8px;border-radius:999px;
+  font-family:inherit;font-size:clamp(13px,3.6vw,15px);font-weight:800;color:var(--muted);
+  cursor:pointer;transition:background .18s,color .18s,transform .12s;white-space:nowrap;
+ }
+ .imb-btn.active{background:linear-gradient(135deg,#FFE4B8,#FFC478);color:#5A3100;box-shadow:0 4px 12px rgba(255,168,76,.28)}
+ .imb-btn:active{transform:scale(.97)}
+
+ /* ===== 自动报听写面板 ===== */
+ .dt-setup{display:flex;flex-direction:column;gap:14px}
+ .dt-sec{display:flex;flex-direction:column;gap:7px}
+ .dt-sec-label{font-size:13.5px;font-weight:800;color:#414a63}
+ .dt-chips{display:flex;flex-wrap:wrap;gap:7px}
+ .hz-chip{flex:0 0 auto;border:1.5px solid #EFE3D6;background:#FFFDF9;border-radius:999px;padding:7px 12px;font-family:inherit;font-size:13px;font-weight:700;color:#8B7259;cursor:pointer;transition:all .18s}
+ .hz-chip.on{background:#FFF3DC;border-color:#F0C98B;color:#8A5A18;box-shadow:0 2px 0 #EFD9B2}
+ .dt-tip-card{
+  display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:16px;
+  background:linear-gradient(145deg,#FFF8EB,#FFFDF9);border:1.5px solid #F3DFB8;
+  font-size:13.5px;color:#6B4D1D;line-height:1.65;font-weight:600;
+ }
+ .dt-start-btn{padding:13px 26px;font-size:16px}
+ .dt-progress{height:8px;background:#eef2f9;border-radius:999px;overflow:hidden;margin:10px 0 14px}
+ .dt-progress-fill{height:100%;background:linear-gradient(90deg,#ff9a6b,#ff6b9d);border-radius:999px;transition:width .35s ease}
+ .dt-stage-box{
+  display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px 16px;
+  border-radius:20px;background:linear-gradient(155deg,#FFF8F2,#FFFFFF 70%,#F4F8FF);
+  border:1.5px solid #F1E5DC;text-align:center;
+ }
+ .dt-speaker{width:88px;height:88px;font-size:36px}
+ .dt-status-big{font-size:clamp(16px,4.5vw,20px);font-weight:800;color:#353d56;line-height:1.45}
+ .dt-hint-btn{
+  border:1.5px solid #CFE3FA;background:#EEF6FF;color:#1D5FA8;border-radius:999px;
+  padding:7px 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;
+ }
+ .dt-peek-link{
+  border:none;background:none;color:#8c93a8;font-size:12.5px;font-weight:700;
+  text-decoration:underline;cursor:pointer;font-family:inherit;padding:4px 8px;
+ }
+ .dt-peek-box{
+  display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 18px;
+  border-radius:14px;background:#FFF7E2;border:1.5px dashed #F0C46C;
+ }
+ .dt-peek-ans{font-size:28px;font-weight:900;color:#8A4B00}
+ .dt-peek-sub{font-size:12.5px;color:#8D6B36;font-weight:700}
+ .dt-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:16px}
+ .dt-controls .btn{padding:11px 16px;font-size:14px}
+ .dt-early-row{text-align:center;margin-top:10px}
+ .dt-review-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+ .dt-review-head h3{margin:0;font-size:17px;font-weight:800;color:#303750}
+ .dt-review-head p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+ .dt-all-ok{padding:9px 15px;font-size:13.5px}
+ .dt-ans-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-bottom:16px}
+ .dt-ans-card{
+  display:flex;flex-direction:column;background:#FBFBFD;border:2px solid #E8ECF5;
+  border-radius:18px;overflow:hidden;transition:border-color .18s,background .18s;
+ }
+ .dt-ans-card.ok{border-color:#6AD69A;background:#F2FCF6}
+ .dt-ans-card.bad{border-color:#F59AA4;background:#FFF5F6}
+ .dt-ans-top{
+  position:relative;border:none;background:transparent;padding:12px 10px 10px;
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;
+  font-family:inherit;text-align:center;
+ }
+ .dt-ans-num{position:absolute;left:9px;top:8px;font-size:11px;font-weight:800;color:#9aa2b6}
+ .dt-tianzige{
+  width:68px;height:68px;display:grid;place-items:center;font-size:44px;font-weight:800;color:#2c3248;
+  border:2px solid #F0B6A4;border-radius:10px;background:
+    linear-gradient(to right,transparent calc(50% - 0.5px),rgba(235,140,120,.38) 50%,transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom,transparent calc(50% - 0.5px),rgba(235,140,120,.38) 50%,transparent calc(50% + 0.5px)),
+    #fff;
+ }
+ .dt-en-word{font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:23px;font-weight:800;color:#1F4D8C;line-height:1.25;word-break:break-word;margin-top:8px}
+ .dt-ans-sub{font-size:13px;font-weight:800;color:#5c6a85}
+ .dt-ans-mean{font-size:12px;color:#737b92;line-height:1.4}
+ .dt-mark-row{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;background:rgba(255,255,255,.7);border-top:1px solid #edf0f7}
+ .dt-mark-btn{
+  border:none;border-radius:10px;padding:7px 4px;font-family:inherit;font-size:12px;font-weight:800;
+  cursor:pointer;background:#eef2f8;color:#5c647b;transition:background .15s,color .15s;
+ }
+ .dt-mark-btn.ok.active{background:#2FC283;color:#fff}
+ .dt-mark-btn.bad.active{background:#F05A6B;color:#fff}
+ .dt-done{text-align:center;padding:10px 4px}
  /* ===== 跨模块共用测验与结果样式 ===== */
  .speaker{
   width:82px;height:82px;flex:none;border-radius:50%;border:none;cursor:pointer;font-size:34px;

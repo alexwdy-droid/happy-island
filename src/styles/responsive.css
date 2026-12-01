@@ -8,7 +8,8 @@
     padding-left:max(26px, env(safe-area-inset-left,0px));
   }
   .panel-card,.listen-panel,.match-panel,.quiz-panel{max-width:820px;padding:22px 24px}
-  .zh-voice-bar{max-width:820px;padding:10px 16px}
+  .zh-voice-bar,.island-mode-bar{max-width:820px}
+  .zh-voice-bar{padding:10px 16px}
   .tabs,.stage{max-width:820px;margin-left:auto;margin-right:auto}
   #screen-hanzi .panel-card{padding:18px 22px 16px}
   .alpha-grid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:11px}
@@ -23,7 +24,7 @@
   #screen-hanzi .hz-wrap{height:clamp(210px,30vh,280px)}
   #screen-hanzi .hz-grid{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px}
   .kt-cell{padding:9px 4px}
-  #mathModes{grid-template-columns:repeat(6,1fr);border-radius:999px}
+  #mathModes{grid-template-columns:repeat(4,1fr);border-radius:18px}
   #esModes{grid-template-columns:repeat(4,1fr);border-radius:999px}
   .es-step-grid{grid-template-columns:repeat(4,1fr)}
   .sp-pad{max-width:380px;gap:10px}
@@ -32,7 +33,7 @@
  @media (min-width:1024px){
   .app{max-width:1020px}
   .panel-card,.listen-panel,.match-panel,.quiz-panel{max-width:880px;padding:24px 28px}
-  .zh-voice-bar{max-width:880px}
+  .zh-voice-bar,.island-mode-bar{max-width:880px}
   .tabs,.stage{max-width:880px}
   .menu-grid{max-width:960px;gap:14px}
  }
