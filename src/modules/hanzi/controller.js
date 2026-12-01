@@ -41,7 +41,7 @@ export function mount(root) {
   const hzCustomPanel = root.querySelector('#hzCustomPanel');
   const hzCustomInput = root.querySelector('#hzCustomInput');
 
-  const HZ = { ctx: null, ictx: null, w: 0, h: 0, dpr: 0, hasInk: false };
+  const HZ = { ctx: null, ictx: null, w: 0, h: 0, dpr: 0, hasInk: false, box: { x: 0, y: 0, side: 0 } };
 
   // 默认进入二年级上册（贴合二年级日常使用）
   let hzGrade = 2; // 1..6 | 'custom'
@@ -464,20 +464,71 @@ export function mount(root) {
     drawHzBase();
   }
 
+  function calcHzBox(w, h) {
+    const side = Math.min(h * 0.86, w * 0.72);
+    return { x: (w - side) / 2, y: (h - side) / 2, side };
+  }
+
+  function isInsideHzBox(p, pad = 0) {
+    const b = HZ.box;
+    return (
+      b.side > 0 &&
+      p.x >= b.x + pad &&
+      p.x <= b.x + b.side - pad &&
+      p.y >= b.y + pad &&
+      p.y <= b.y + b.side - pad
+    );
+  }
+
+  function clampToHzBox(p, pad = 1.5) {
+    const b = HZ.box;
+    return {
+      x: Math.max(b.x + pad, Math.min(b.x + b.side - pad, p.x)),
+      y: Math.max(b.y + pad, Math.min(b.y + b.side - pad, p.y)),
+    };
+  }
+
+  let outWarnTimer = null;
+  function flashOutOfBoxWarn() {
+    const wrap = root.querySelector('#hzWrap');
+    if (!wrap) return;
+    wrap.classList.add('hz-out-warn');
+    clearTimeout(outWarnTimer);
+    outWarnTimer = setTimeout(() => {
+      wrap.classList.remove('hz-out-warn');
+    }, 520);
+  }
+
   function drawHzBase() {
     if (!HZ.ctx) return;
     const ctx = HZ.ctx, w = HZ.w, h = HZ.h;
     ctx.clearRect(0, 0, w, h);
-    const side = Math.min(h * 0.84, w * 0.62);
-    const x = (w - side) / 2, y = (h - side) / 2;
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#eadcc9';
-    ctx.strokeRect(x, y, side, side);
-    ctx.setLineDash([8, 8]);
-    ctx.strokeStyle = '#f0e2cf';
+
+    const box = calcHzBox(w, h);
+    HZ.box = box;
+    const { x, y, side } = box;
+
+    // 框外柔和底色，明确区分可写区域与不可写边距
+    ctx.fillStyle = '#FAF7F2';
+    ctx.fillRect(0, 0, w, h);
+
+    // 红框田字格内部纯白书写区
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(x, y, side, side);
+
+    // 田字格中心红色虚线
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = 'rgba(224, 90, 71, 0.36)';
     ctx.beginPath(); ctx.moveTo(x + side / 2, y); ctx.lineTo(x + side / 2, y + side); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x, y + side / 2); ctx.lineTo(x + side, y + side / 2); ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 标准小学红框田字格外框
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#E05A47';
+    ctx.strokeRect(x, y, side, side);
 
     const cur = hzList()[hzIdx];
     if (!cur) return;
@@ -485,7 +536,7 @@ export function mount(root) {
     ctx.font = '600 ' + fs + 'px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = Math.max(3, side * 0.014);
+    ctx.lineWidth = Math.max(2.5, side * 0.014);
     ctx.strokeStyle = '#E6D5BE';
     ctx.strokeText(cur.c, w / 2, h / 2);
   }
@@ -495,44 +546,102 @@ export function mount(root) {
     HZ.hasInk = false;
   }
 
-  // Pointer drawing on Tianzige canvas
+  function withHzBoxClip(drawFn) {
+    const b = HZ.box;
+    if (!HZ.ictx || b.side <= 0) return;
+    const inset = 1.5;
+    HZ.ictx.save();
+    HZ.ictx.beginPath();
+    HZ.ictx.rect(b.x + inset, b.y + inset, b.side - inset * 2, b.side - inset * 2);
+    HZ.ictx.clip();
+    drawFn(HZ.ictx);
+    HZ.ictx.restore();
+  }
+
+  // Pointer drawing strictly inside red Tianzige box (cannot escape outside)
   let down = false;
   let last = null;
+  let leftBox = false;
   const getPos = (e) => {
     const r = hzInk.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
+  const strokeWidthFor = (e) => {
+    const side = HZ.box.side || Math.min(HZ.w, HZ.h);
+    const baseW = Math.max(5.5, Math.min(11, side * 0.056));
+    return e.pointerType === 'pen' ? baseW * 0.78 : baseW;
+  };
   const onTouchMove = (e) => e.preventDefault();
   const onPointerDown = (e) => {
     if (!HZ.ictx) return;
+    const p = getPos(e);
+    if (!isInsideHzBox(p, 1.5)) {
+      flashOutOfBoxWarn();
+      return;
+    }
     e.preventDefault();
     down = true;
+    leftBox = false;
     HZ.hasInk = true;
-    last = getPos(e);
+    last = p;
     try { hzInk.setPointerCapture(e.pointerId); } catch {}
-    HZ.ictx.lineCap = 'round';
-    HZ.ictx.lineJoin = 'round';
-    const baseW = Math.max(7, HZ.w * 0.032);
-    HZ.ictx.lineWidth = e.pointerType === 'pen' ? baseW * 0.8 : baseW;
-    HZ.ictx.strokeStyle = '#D98A4E';
-    HZ.ictx.beginPath();
-    HZ.ictx.arc(last.x, last.y, HZ.ictx.lineWidth / 2, 0, Math.PI * 2);
-    HZ.ictx.fillStyle = '#D98A4E';
-    HZ.ictx.fill();
+    const lw = strokeWidthFor(e);
+    withHzBoxClip((ctx) => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, lw / 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#D98A4E';
+      ctx.fill();
+    });
   };
   const onPointerMove = (e) => {
     if (!down) return;
     e.preventDefault();
     const p = getPos(e);
-    HZ.ictx.beginPath();
-    HZ.ictx.moveTo(last.x, last.y);
-    HZ.ictx.lineTo(p.x, p.y);
-    HZ.ictx.stroke();
+    const inside = isInsideHzBox(p, 1.5);
+    if (!inside) {
+      if (!leftBox && last) {
+        // 笔触刚滑出红框：仅补画到红框内缘即停笔，绝不越界
+        const edge = clampToHzBox(p, 1.5);
+        const lw = strokeWidthFor(e);
+        withHzBoxClip((ctx) => {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = lw;
+          ctx.strokeStyle = '#D98A4E';
+          ctx.beginPath();
+          ctx.moveTo(last.x, last.y);
+          ctx.lineTo(edge.x, edge.y);
+          ctx.stroke();
+        });
+        flashOutOfBoxWarn();
+      }
+      leftBox = true;
+      last = null;
+      return;
+    }
+    if (leftBox || !last) {
+      // 从框外重新滑回红框内时另起新笔段，不连线穿框
+      leftBox = false;
+      last = p;
+      return;
+    }
+    const lw = strokeWidthFor(e);
+    withHzBoxClip((ctx) => {
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = '#D98A4E';
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    });
     last = p;
   };
   const onPointerEnd = () => {
     down = false;
     last = null;
+    leftBox = false;
   };
 
   if (hzInk) {
@@ -807,6 +916,7 @@ export function mount(root) {
     mounted = false;
     clearTimeout(rzTimer);
     clearTimeout(searchTimer);
+    clearTimeout(outWarnTimer);
     root.removeEventListener('click', onClick);
     if (hzSearch) hzSearch.removeEventListener('input', onSearchInput);
     if (hzInk) {

@@ -16,8 +16,18 @@
  .hz-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
  .hz-actions .btn{padding:9px 14px;font-size:13.5px}
  .hz-wrap{
-  position:relative;width:100%;height:clamp(190px,26vw,240px);background:#fff;border-radius:16px;
+  position:relative;width:100%;height:clamp(190px,26vw,240px);background:#FAF7F2;border-radius:16px;
   box-shadow:inset 0 0 0 2px #f5eee4, 0 8px 18px rgba(45,52,84,.06);overflow:hidden;touch-action:none;
+  transition:box-shadow .18s;
+ }
+ .hz-wrap.hz-out-warn{
+  box-shadow:inset 0 0 0 2.5px rgba(224,90,71,.75), 0 8px 18px rgba(224,90,71,.14);
+ }
+ .hz-wrap.hz-out-warn::after{
+  content:"请在红框田字格内写字哦";
+  position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+  padding:3px 10px;border-radius:999px;background:rgba(224,90,71,.92);color:#fff;
+  font-size:11px;font-weight:700;pointer-events:none;white-space:nowrap;z-index:4;
  }
  .hz-wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
  #hzInk{touch-action:none;cursor:crosshair}
