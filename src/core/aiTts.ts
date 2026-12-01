@@ -1,8 +1,6 @@
 import {
   getSpeechGen,
   registerSpeechStopper,
-  registerUnlockHook,
-  showVoiceTip,
   speakJaParts,
   speakZh,
   stopAllSpeech,
@@ -12,9 +10,9 @@ import {
 
 /**
  * Gemini 真人老师 AI 朗读客户端（支持中文 & 日语）：
- * - 同步手势预热 audioEl，彻底解决首次点击等待期间 NotAllowedError 误回退旧声音
- * - 日语多段合并单次请求，大幅提速并避免触发 Gemini 免费版频率限制
- * - 开启 AI 朗读模式时，严禁静默混出旧系统语音；仅在离线/未配 Key/用户关闭 AI 开关时走本地语音
+ * - 每次播放独立 Audio 实例 + 全局 speechGen 单声道互斥，零竞态、零串音
+ * - 内存 + Cache API 双层缓存，同一句/假名二次点击 0 延迟秒播
+ * - 仅在请求确实失败（429/5xx/离线）且未被新点击打断时，才平滑回退到本地朗读，保证绝不哑火
  */
 
 export type AiTtsLang = 'zh' | 'ja' | 'en';
@@ -35,19 +33,13 @@ const ENABLED_KEY = 'hi-ai-tts-on';
 const VOICE_KEY = 'hi-ai-tts-voice';
 const CACHE_NAME = 'island-ai-tts-v2';
 
-// 极短 1 样本静音 WAV（用于点击瞬间同步解锁 Safari / Chrome 异步音频播放权限）
-const SILENT_WAV_DATA_URI =
-  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-
 let serverConfigured: boolean | null = null;
 let statusPromise: Promise<boolean> | null = null;
-let audioEl: HTMLAudioElement | null = null;
-let audioPrimed = false;
+let activeAudio: HTMLAudioElement | null = null;
 let inflightAbort: AbortController | null = null;
 let hooksRegistered = false;
 const memBlobCache = new Map<string, string>();
 let loadingToastEl: HTMLDivElement | null = null;
-let activePlayResolve: ((result: 'ended' | 'aborted' | 'error') => void) | null = null;
 
 function isLocalDev(): boolean {
   return window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
@@ -127,47 +119,6 @@ function showLoadingToast(lang: AiTtsLang): void {
   loadingToastEl = el;
 }
 
-function showEphemeralTip(msg: string): void {
-  const el = document.createElement('div');
-  el.className = 'voice-tip';
-  el.textContent = msg;
-  document.body.appendChild(el);
-  window.setTimeout(() => el.remove(), 3200);
-}
-
-function ensureAudio(): HTMLAudioElement {
-  if (!audioEl) {
-    audioEl = new Audio();
-    audioEl.setAttribute('playsinline', '');
-  }
-  return audioEl;
-}
-
-/** 必须在用户点击同步调用栈内触发一次静音播放，解锁 iOS/Safari/Chrome 异步 audio.play() */
-function primeAudioElement(): void {
-  if (audioPrimed) return;
-  try {
-    const audio = ensureAudio();
-    audio.muted = true;
-    audio.src = SILENT_WAV_DATA_URI;
-    const p = audio.play();
-    if (p && typeof p.then === 'function') {
-      p.then(() => {
-        audio.pause();
-        audio.muted = false;
-        audioPrimed = true;
-      }).catch(() => {
-        audio.muted = false;
-      });
-    } else {
-      audio.muted = false;
-      audioPrimed = true;
-    }
-  } catch {
-    // ignore
-  }
-}
-
 export function stopAiTts(): void {
   hideLoadingToast();
   if (inflightAbort) {
@@ -178,17 +129,14 @@ export function stopAiTts(): void {
     }
     inflightAbort = null;
   }
-  if (activePlayResolve) {
-    const resolve = activePlayResolve;
-    activePlayResolve = null;
-    resolve('aborted');
-  }
-  if (audioEl) {
-    audioEl.onended = null;
-    audioEl.onerror = null;
+  if (activeAudio) {
+    const a = activeAudio;
+    activeAudio = null;
+    a.onended = null;
+    a.onerror = null;
     try {
-      audioEl.pause();
-      audioEl.currentTime = 0;
+      a.pause();
+      a.currentTime = 0;
     } catch {
       // ignore
     }
@@ -199,24 +147,17 @@ function registerHooksOnce(): void {
   if (hooksRegistered) return;
   hooksRegistered = true;
   registerSpeechStopper(stopAiTts);
-  registerUnlockHook(() => {
-    primeAudioElement();
-  });
 }
-
-type FetchAudioResult =
-  | { ok: true; url: string }
-  | { ok: false; reason: 'unconfigured' | 'rate_limited' | 'error' };
 
 async function getOrFetchAudioUrl(
   text: string,
   voice: string,
   lang: AiTtsLang,
   signal: AbortSignal,
-): Promise<FetchAudioResult> {
+): Promise<string | null> {
   const key = `${lang}:${voice}:${text}`;
   const inMem = memBlobCache.get(key);
-  if (inMem) return { ok: true, url: inMem };
+  if (inMem) return inMem;
 
   const cacheReqUrl = `/__tts_cache__/${encodeURIComponent(lang)}/${encodeURIComponent(voice)}/${encodeURIComponent(text)}`;
   try {
@@ -227,11 +168,11 @@ async function getOrFetchAudioUrl(
         const blob = await hit.blob();
         const url = URL.createObjectURL(blob);
         memBlobCache.set(key, url);
-        return { ok: true, url };
+        return url;
       }
     }
   } catch {
-    // ignore cache API errors
+    // ignore cache errors
   }
 
   const res = await fetch('/api/tts', {
@@ -242,12 +183,9 @@ async function getOrFetchAudioUrl(
     body: JSON.stringify({ text, voice, lang }),
   });
 
-  if (res.status === 503) return { ok: false, reason: 'unconfigured' };
-  if (res.status === 429) return { ok: false, reason: 'rate_limited' };
-  if (!res.ok) return { ok: false, reason: 'error' };
-
+  if (!res.ok) return null;
   const blob = await res.blob();
-  if (!blob.size) return { ok: false, reason: 'error' };
+  if (!blob.size) return null;
 
   try {
     if ('caches' in window) {
@@ -260,16 +198,16 @@ async function getOrFetchAudioUrl(
 
   const objUrl = URL.createObjectURL(blob);
   memBlobCache.set(key, objUrl);
-  return { ok: true, url: objUrl };
+  return objUrl;
 }
 
-function playAudioUrl(url: string, gen: number): Promise<'ended' | 'aborted' | 'error'> {
+function playFreshAudio(url: string, gen: number): Promise<'ended' | 'aborted' | 'error'> {
   return new Promise((resolve) => {
     if (gen !== getSpeechGen()) {
       resolve('aborted');
       return;
     }
-    // 播放 AI 音频前再次强制清空系统朗读队列，彻底杜绝双声叠加
+    // 播放前清空系统语音，确保绝对单声道
     if ('speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -277,49 +215,48 @@ function playAudioUrl(url: string, gen: number): Promise<'ended' | 'aborted' | '
         // ignore
       }
     }
-    if (activePlayResolve) {
-      const prev = activePlayResolve;
-      activePlayResolve = null;
-      prev('aborted');
+    // 先停掉旧 Audio 实例
+    if (activeAudio) {
+      const old = activeAudio;
+      activeAudio = null;
+      old.onended = null;
+      old.onerror = null;
+      try {
+        old.pause();
+      } catch {
+        // ignore
+      }
     }
 
-    const audio = ensureAudio();
-    audio.muted = false;
-    const finish = (status: 'ended' | 'aborted' | 'error') => {
-      if (activePlayResolve === finish) activePlayResolve = null;
+    const audio = new Audio(url);
+    audio.setAttribute('playsinline', '');
+    activeAudio = audio;
+
+    let settled = false;
+    const done = (status: 'ended' | 'aborted' | 'error') => {
+      if (settled) return;
+      settled = true;
+      if (activeAudio === audio) activeAudio = null;
       audio.onended = null;
       audio.onerror = null;
       resolve(status);
     };
-    activePlayResolve = finish;
 
-    audio.onended = () => finish('ended');
-    audio.onerror = () => finish(gen !== getSpeechGen() ? 'aborted' : 'error');
-    audio.src = url;
+    audio.onended = () => done('ended');
+    audio.onerror = () => done(gen !== getSpeechGen() ? 'aborted' : 'error');
+
     const p = audio.play();
     if (p && typeof p.catch === 'function') {
       p.catch((err: unknown) => {
         const name = (err as { name?: string } | null)?.name;
         if (name === 'AbortError' || gen !== getSpeechGen()) {
-          finish('aborted');
+          done('aborted');
         } else {
-          finish('error');
+          done('error');
         }
       });
     }
   });
-}
-
-function handleAiFailure(reason: 'unconfigured' | 'rate_limited' | 'error', fallback: () => void): void {
-  if (reason === 'unconfigured') {
-    fallback();
-    return;
-  }
-  if (reason === 'rate_limited') {
-    showEphemeralTip('⏳ 免费版 AI 语音点太快啦，请稍等几秒再听（或关闭顶部 AI 开关用本地语音）');
-    return;
-  }
-  showVoiceTip('⚠️ AI 语音暂时繁忙，请稍后再试（或点击顶部按钮切换本地语音）', 'ai-tts-busy');
 }
 
 /** 作文/长句优选中文朗读 */
@@ -334,7 +271,6 @@ export function speakRichZh(text: string, fallbackRate = 0.94): void {
   }
 
   stopAllSpeech();
-  primeAudioElement();
   const gen = getSpeechGen();
   const voice = getAiVoice();
   const key = `zh:${voice}:${clean}`;
@@ -353,28 +289,28 @@ export function speakRichZh(text: string, fallbackRate = 0.94): void {
     if (!memBlobCache.has(key)) {
       toastTimer = window.setTimeout(() => {
         if (gen === getSpeechGen()) showLoadingToast('zh');
-      }, 220);
+      }, 240);
     }
 
     try {
-      const result = await getOrFetchAudioUrl(clean, voice, 'zh', ctrl.signal);
+      const url = await getOrFetchAudioUrl(clean, voice, 'zh', ctrl.signal);
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
       if (gen !== getSpeechGen()) return;
-      if (!result.ok) {
-        handleAiFailure(result.reason, () => speakZh(clean, fallbackRate));
+      if (!url) {
+        speakZh(clean, fallbackRate);
         return;
       }
-      const status = await playAudioUrl(result.url, gen);
+      const status = await playFreshAudio(url, gen);
       if (status === 'error' && gen === getSpeechGen()) {
-        showEphemeralTip('🔊 请再点一次播放 AI 语音');
+        speakZh(clean, fallbackRate);
       }
     } catch (err) {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
       const name = (err as { name?: string } | null)?.name;
       if (name !== 'AbortError' && gen === getSpeechGen()) {
-        handleAiFailure('error', () => speakZh(clean, fallbackRate));
+        speakZh(clean, fallbackRate);
       }
     } finally {
       if (inflightAbort === ctrl) inflightAbort = null;
@@ -382,11 +318,7 @@ export function speakRichZh(text: string, fallbackRate = 0.94): void {
   })();
 }
 
-/**
- * 日语朗读（优先 Gemini 东京标准日语）：
- * - 将多段词句（如 ['あ', 'あ', 'あめ']）合并为单次 /api/tts 请求，响应提速 3 倍且不触发限流
- * - 绝不在 AI 模式下静默混出旧系统语音
- */
+/** 日语朗读（多段合并为单次 Gemini 请求，播放干净流畅） */
 export function speakRichJaParts(
   parts: Array<string | SpeechPart>,
   rate?: number,
@@ -403,18 +335,14 @@ export function speakRichJaParts(
   }
 
   stopAllSpeech();
-  primeAudioElement();
   const gen = getSpeechGen();
   const voice = getAiVoice();
 
-  // 合并成一条自然带停顿的日语文本，一次请求完成（大幅提速、不混音、不限流）
   const rawTexts = parts
     .map((item) => (typeof item === 'string' ? item : item.text).trim())
     .filter(Boolean);
   if (!rawTexts.length) return;
-  const combined = rawTexts
-    .map((t) => (/[。！？!?]$/.test(t) ? t : `${t}。`))
-    .join(' ');
+  const combined = rawTexts.map((t) => (/[。！？!?]$/.test(t) ? t : `${t}。`)).join(' ');
   const key = `ja:${voice}:${combined}`;
 
   void (async () => {
@@ -431,32 +359,32 @@ export function speakRichJaParts(
     if (!memBlobCache.has(key)) {
       toastTimer = window.setTimeout(() => {
         if (gen === getSpeechGen()) showLoadingToast('ja');
-      }, 220);
+      }, 240);
     }
 
     try {
-      const result = await getOrFetchAudioUrl(combined, voice, 'ja', ctrl.signal);
+      const url = await getOrFetchAudioUrl(combined, voice, 'ja', ctrl.signal);
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
       if (gen !== getSpeechGen()) return;
-      if (!result.ok) {
-        handleAiFailure(result.reason, () => speakJaParts(parts, rate, tried, gen, opts));
+      if (!url) {
+        speakJaParts(parts, rate, tried, gen, opts);
         return;
       }
 
       opts.onStep?.(0, parts[0]);
-      const status = await playAudioUrl(result.url, gen);
+      const status = await playFreshAudio(url, gen);
       if (status === 'ended' && gen === getSpeechGen()) {
         opts.onDone?.();
       } else if (status === 'error' && gen === getSpeechGen()) {
-        showEphemeralTip('🔊 请再点一次播放 AI 日语语音');
+        speakJaParts(parts, rate, tried, gen, opts);
       }
     } catch (err) {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       hideLoadingToast();
       const name = (err as { name?: string } | null)?.name;
       if (name !== 'AbortError' && gen === getSpeechGen()) {
-        handleAiFailure('error', () => speakJaParts(parts, rate, tried, gen, opts));
+        speakJaParts(parts, rate, tried, gen, opts);
       }
     } finally {
       if (inflightAbort === ctrl) inflightAbort = null;
