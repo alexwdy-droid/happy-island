@@ -1,6 +1,7 @@
 import { addStars } from '../../core/stars';
 import { beep, confetti } from '../../core/sfx';
-import { showVoiceTip, speakZh, stopAllSpeech } from '../../core/speech';
+import { showVoiceTip, stopAllSpeech } from '../../core/speech';
+import { speakRichZh as speakZh } from '../../core/aiTts';
 import { clearAppTimers, scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
 import { recordEvent, recordWrong, syncSnapshot } from '../../core/telemetry';

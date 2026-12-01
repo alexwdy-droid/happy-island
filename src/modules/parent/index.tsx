@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { speakRichZh } from '../../core/aiTts';
 import { speakJa, speakSeq, speakZh } from '../../core/speech';
 import './parent.css';
 
@@ -550,7 +551,7 @@ export default function ParentDashboard() {
                         <button
                           type="button"
                           className="pd-mini-btn"
-                          onClick={() => speakZh(`${work.title || ''}。${work.text || ''}`, 0.9)}
+                          onClick={() => speakRichZh(`${work.title || ''}。${work.text || ''}`, 0.9)}
                         >
                           🔊 朗读全文
                         </button>

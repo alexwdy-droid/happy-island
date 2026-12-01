@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
+  AI_VOICE_OPTIONS,
+  checkAiTtsConfigured,
+  getAiVoice,
+  isAiTtsEnabled,
+  setAiTtsEnabled,
+  setAiVoice,
+  speakRichZh,
+} from '../core/aiTts';
+import {
   getPreferredZhVoiceName,
   getZhSpeechRate,
   getZhVoices,
@@ -18,10 +27,18 @@ const SPEED_OPTIONS = [
 ];
 
 export function ZhVoiceBar() {
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const [aiOn, setAiOn] = useState<boolean>(() => isAiTtsEnabled());
+  const [aiVoice, setAiVoiceState] = useState<string>(() => getAiVoice());
+
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getZhVoices());
   const [selected, setSelected] = useState<string>(() => getPreferredZhVoiceName() || pickZhVoice()?.name || '');
   const [rate, setRate] = useState<number>(() => getZhSpeechRate());
   const [showTip, setShowTip] = useState(false);
+
+  useEffect(() => {
+    void checkAiTtsConfigured().then(setAiAvailable);
+  }, []);
 
   useEffect(() => {
     const refresh = () => {
@@ -39,7 +56,19 @@ export function ZhVoiceBar() {
     return onVoicesChanged(refresh);
   }, []);
 
-  const handleVoiceChange = (name: string) => {
+  const handleToggleAi = () => {
+    const next = !aiOn;
+    setAiOn(next);
+    setAiTtsEnabled(next);
+  };
+
+  const handleAiVoiceChange = (voiceId: string) => {
+    setAiVoiceState(voiceId);
+    setAiVoice(voiceId);
+    speakRichZh('春风轻轻吹过，小花在阳光下露出了甜甜的笑脸。');
+  };
+
+  const handleLocalVoiceChange = (name: string) => {
     setSelected(name);
     setPreferredZhVoiceName(name);
     speakZh('春风轻轻吹过，小花在阳光下露出了甜甜的笑脸。');
@@ -51,58 +80,103 @@ export function ZhVoiceBar() {
     speakZh('小鸟在枝头欢快地唱着歌，校园里充满了欢声笑语。');
   };
 
-  if (!voices.length) return null;
+  const usingAi = aiAvailable && aiOn;
+
+  if (!aiAvailable && !voices.length) return null;
 
   return (
     <div className="zh-voice-bar">
       <div className="zvb-row">
-        <label className="zvb-label" htmlFor="zhVoiceSelect">
-          🎙️ 朗读音色
-        </label>
-        <select
-          id="zhVoiceSelect"
-          className="zvb-select"
-          value={selected}
-          onChange={(e) => handleVoiceChange(e.target.value)}
-        >
-          {voices.map((v) => (
-            <option key={v.name} value={v.name}>
-              {v.name}
-              {v.localService === false ? '（在线高清）' : ''}
-            </option>
-          ))}
-        </select>
+        {aiAvailable && (
+          <button
+            type="button"
+            className={`zvb-pill${usingAi ? ' on' : ''}`}
+            style={
+              usingAi
+                ? { background: 'linear-gradient(135deg,#ff9a6b,#ff6b9d)', color: '#fff' }
+                : undefined
+            }
+            onClick={handleToggleAi}
+          >
+            {usingAi ? '✨ AI 老师真人朗读 · 已开启' : '✨ 开启 AI 老师朗读'}
+          </button>
+        )}
 
-        <div className="zvb-speeds" role="group" aria-label="朗读语速">
-          {SPEED_OPTIONS.map((opt) => (
-            <button
-              key={opt.label}
-              type="button"
-              className={`zvb-pill${Math.abs(rate - opt.rate) < 0.03 ? ' on' : ''}`}
-              onClick={() => handleRateChange(opt.rate)}
+        {usingAi ? (
+          <>
+            <select
+              aria-label="选择 AI 老师音色"
+              className="zvb-select"
+              value={aiVoice}
+              onChange={(e) => handleAiVoiceChange(e.target.value)}
             >
-              {opt.label}
+              {AI_VOICE_OPTIONS.map((v) => (
+                <option key={v.id} value={v.id}>
+                  🎙️ {v.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="zvb-pill"
+              onClick={() => speakRichZh('清晨，温暖的阳光洒进教室。同学们精神饱满，准备开始快乐的学习！')}
+            >
+              🔊 试听
             </button>
-          ))}
-        </div>
+          </>
+        ) : (
+          <>
+            <label className="zvb-label" htmlFor="zhVoiceSelect">
+              🎙️ 本地音色
+            </label>
+            <select
+              id="zhVoiceSelect"
+              className="zvb-select"
+              value={selected}
+              onChange={(e) => handleLocalVoiceChange(e.target.value)}
+            >
+              {voices.map((v) => (
+                <option key={v.name} value={v.name}>
+                  {v.name}
+                  {v.localService === false ? '（在线高清）' : ''}
+                </option>
+              ))}
+            </select>
 
-        <button
-          type="button"
-          className="zvb-pill"
-          onClick={() => speakZh('清晨，温暖的阳光洒进教室。同学们精神饱满，准备开始快乐的学习！')}
-        >
-          🔊 试听
-        </button>
+            <div className="zvb-speeds" role="group" aria-label="朗读语速">
+              {SPEED_OPTIONS.map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  className={`zvb-pill${Math.abs(rate - opt.rate) < 0.03 ? ' on' : ''}`}
+                  onClick={() => handleRateChange(opt.rate)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
 
-        <button type="button" className="zvb-tip-btn" onClick={() => setShowTip((v) => !v)}>
-          {showTip ? '收起提示' : '如何更像真人？'}
-        </button>
+            <button
+              type="button"
+              className="zvb-pill"
+              onClick={() => speakZh('清晨，温暖的阳光洒进教室。同学们精神饱满，准备开始快乐的学习！')}
+            >
+              🔊 试听
+            </button>
+          </>
+        )}
+
+        {!aiAvailable && (
+          <button type="button" className="zvb-tip-btn" onClick={() => setShowTip((v) => !v)}>
+            {showTip ? '收起提示' : '如何开启真人 AI 音色？'}
+          </button>
+        )}
       </div>
 
-      {showTip && (
+      {showTip && !aiAvailable && (
         <p className="zvb-tip">
-          💡 本地语音效果取决于设备已安装的中文语音包：用 <b>Edge 浏览器</b> 打开自带「微软晓晓 Online」接近真人音色；
-          在 <b>iPad / iPhone / Mac</b> 可前往「系统设置 → 辅助功能 → 朗读内容 → 声音 → 中文」下载免费的 <b>增强版 / Siri</b> 语音，刷新后会自动优先使用！
+          💡 在 Vercel 环境变量中配置 <code>GEMINI_API_KEY</code> 并重新部署，即可自动启用「✨ AI 语文老师真人朗读」；
+          若继续用本地语音，在 Edge 浏览器自带「微软晓晓」，或在 iPad/Mac 设置里下载中文「增强版 / Siri」语音即可显著改善。
         </p>
       )}
     </div>
