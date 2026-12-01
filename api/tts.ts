@@ -8,18 +8,30 @@ type TtsProvider = 'google' | 'azure' | 'gemini';
 
 const GOOGLE_VOICES: Record<TtsLang, Set<string>> = {
   zh: new Set([
+    'cmn-CN-Chirp3-HD-Aoede',
+    'cmn-CN-Chirp3-HD-Leda',
+    'cmn-CN-Chirp3-HD-Kore',
+    'cmn-CN-Chirp3-HD-Puck',
     'cmn-CN-Wavenet-A',
     'cmn-CN-Wavenet-D',
     'cmn-CN-Wavenet-B',
     'cmn-CN-Wavenet-C',
   ]),
   ja: new Set([
+    'ja-JP-Chirp3-HD-Aoede',
+    'ja-JP-Chirp3-HD-Leda',
+    'ja-JP-Chirp3-HD-Kore',
+    'ja-JP-Chirp3-HD-Puck',
     'ja-JP-Neural2-B',
     'ja-JP-Wavenet-A',
     'ja-JP-Neural2-C',
     'ja-JP-Neural2-D',
   ]),
   en: new Set([
+    'en-US-Chirp3-HD-Aoede',
+    'en-US-Chirp3-HD-Leda',
+    'en-US-Chirp3-HD-Kore',
+    'en-US-Chirp3-HD-Puck',
     'en-US-Neural2-F',
     'en-US-Neural2-C',
     'en-US-Neural2-D',
@@ -27,6 +39,12 @@ const GOOGLE_VOICES: Record<TtsLang, Set<string>> = {
 };
 
 const GOOGLE_DEFAULT_VOICE: Record<TtsLang, string> = {
+  zh: 'cmn-CN-Chirp3-HD-Aoede',
+  ja: 'ja-JP-Chirp3-HD-Aoede',
+  en: 'en-US-Chirp3-HD-Aoede',
+};
+
+const GOOGLE_FALLBACK_VOICE: Record<TtsLang, string> = {
   zh: 'cmn-CN-Wavenet-A',
   ja: 'ja-JP-Neural2-B',
   en: 'en-US-Neural2-F',
@@ -169,6 +187,30 @@ export async function GET(): Promise<Response> {
   });
 }
 
+async function callGoogleTtsApi(
+  apiKey: string,
+  text: string,
+  languageCode: string,
+  voiceName: string,
+  speakingRate: number,
+): Promise<Response> {
+  return fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+    },
+    body: JSON.stringify({
+      input: { text },
+      voice: { languageCode, name: voiceName },
+      audioConfig: {
+        audioEncoding: 'MP3',
+        speakingRate,
+      },
+    }),
+  });
+}
+
 async function synthesizeGoogleCloud(
   text: string,
   requestedVoice: string,
@@ -185,21 +227,16 @@ async function synthesizeGoogleCloud(
       ? Math.max(0.75, Math.min(1.15, requestedRate))
       : defaultRate;
 
-  const upstream = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': apiKey,
-    },
-    body: JSON.stringify({
-      input: { text },
-      voice: { languageCode, name: voiceName },
-      audioConfig: {
-        audioEncoding: 'MP3',
-        speakingRate,
-      },
-    }),
-  });
+  let usedVoice = voiceName;
+  let upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
+
+  // 若 Chirp 3: HD 临时出错，自动无缝降级到经典 WaveNet / Neural2，绝不静音
+  if (!upstream.ok && usedVoice.includes('Chirp3-HD')) {
+    const errText = await upstream.text().catch(() => '');
+    console.warn(`[api/tts google] ${usedVoice} HTTP ${upstream.status}, falling back:`, errText.slice(0, 200));
+    usedVoice = GOOGLE_FALLBACK_VOICE[lang];
+    upstream = await callGoogleTtsApi(apiKey, text, languageCode, usedVoice, speakingRate);
+  }
 
   if (!upstream.ok) {
     const errText = await upstream.text().catch(() => '');

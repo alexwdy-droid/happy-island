@@ -29,21 +29,28 @@ export interface AiVoiceOption {
 
 const GOOGLE_VOICE_OPTIONS: Record<AiTtsLang, AiVoiceOption[]> = {
   zh: [
-    { id: 'cmn-CN-Wavenet-A', label: 'Google 温柔女老师 (A)' },
-    { id: 'cmn-CN-Wavenet-D', label: 'Google 清晰女声 (D)' },
-    { id: 'cmn-CN-Wavenet-B', label: 'Google 稳重男老师 (B)' },
-    { id: 'cmn-CN-Wavenet-C', label: 'Google 阳光男老师 (C)' },
+    { id: 'cmn-CN-Chirp3-HD-Aoede', label: '✨ 温柔女老师 (Aoede · 三语同声)' },
+    { id: 'cmn-CN-Chirp3-HD-Leda', label: '✨ 活泼小姐姐 (Leda · 三语同声)' },
+    { id: 'cmn-CN-Chirp3-HD-Kore', label: '✨ 清晰女老师 (Kore · 三语同声)' },
+    { id: 'cmn-CN-Chirp3-HD-Puck', label: '✨ 阳光男老师 (Puck · 三语同声)' },
+    { id: 'cmn-CN-Wavenet-A', label: '经典 WaveNet 女声 (A)' },
+    { id: 'cmn-CN-Wavenet-B', label: '经典 WaveNet 男声 (B)' },
   ],
   ja: [
-    { id: 'ja-JP-Neural2-B', label: 'Google 温柔女老师 (Neural2-B)' },
-    { id: 'ja-JP-Wavenet-A', label: 'Google 清晰女声 (Wavenet-A)' },
-    { id: 'ja-JP-Neural2-C', label: 'Google 阳光男老师 (Neural2-C)' },
-    { id: 'ja-JP-Neural2-D', label: 'Google 稳重男老师 (Neural2-D)' },
+    { id: 'ja-JP-Chirp3-HD-Aoede', label: '✨ 温柔女老师 (Aoede · 三语同声)' },
+    { id: 'ja-JP-Chirp3-HD-Leda', label: '✨ 活泼小姐姐 (Leda · 三语同声)' },
+    { id: 'ja-JP-Chirp3-HD-Kore', label: '✨ 清晰女老师 (Kore · 三语同声)' },
+    { id: 'ja-JP-Chirp3-HD-Puck', label: '✨ 阳光男老师 (Puck · 三语同声)' },
+    { id: 'ja-JP-Neural2-B', label: '经典 Neural2 日语女声 (B)' },
+    { id: 'ja-JP-Neural2-C', label: '经典 Neural2 日语男声 (C)' },
   ],
   en: [
-    { id: 'en-US-Neural2-F', label: 'Google 美式女老师 (Neural2-F)' },
-    { id: 'en-US-Neural2-C', label: 'Google 美式清晰女声 (Neural2-C)' },
-    { id: 'en-US-Neural2-D', label: 'Google 美式男老师 (Neural2-D)' },
+    { id: 'en-US-Chirp3-HD-Aoede', label: '✨ 温柔女老师 (Aoede · 三语同声)' },
+    { id: 'en-US-Chirp3-HD-Leda', label: '✨ 活泼小姐姐 (Leda · 三语同声)' },
+    { id: 'en-US-Chirp3-HD-Kore', label: '✨ 清晰女老师 (Kore · 三语同声)' },
+    { id: 'en-US-Chirp3-HD-Puck', label: '✨ 阳光男老师 (Puck · 三语同声)' },
+    { id: 'en-US-Neural2-F', label: '经典 Neural2 美式女声 (F)' },
+    { id: 'en-US-Neural2-D', label: '经典 Neural2 美式男声 (D)' },
   ],
 };
 
@@ -79,7 +86,7 @@ export interface TtsStatus {
 }
 
 const ENABLED_KEY = 'hi-ai-tts-on';
-const CACHE_NAME = 'island-ai-tts-v3';
+const CACHE_NAME = 'island-ai-tts-v4';
 
 let cachedStatus: TtsStatus | null = null;
 let statusPromise: Promise<TtsStatus> | null = null;
@@ -117,8 +124,14 @@ export function setAiTtsEnabled(on: boolean): void {
 }
 
 function voicePrefKey(provider: AiTtsProvider, lang: AiTtsLang): string {
-  return `hi-ai-voice-${provider || 'default'}-${lang}`;
+  return `hi-ai-voice-v2-${provider || 'default'}-${lang}`;
 }
+
+const GOOGLE_LOCALE_PREFIX: Record<AiTtsLang, string> = {
+  zh: 'cmn-CN',
+  ja: 'ja-JP',
+  en: 'en-US',
+};
 
 export function getAiVoice(provider: AiTtsProvider, lang: AiTtsLang): string {
   const opts = getAiVoiceOptions(provider, lang);
@@ -134,6 +147,17 @@ export function getAiVoice(provider: AiTtsProvider, lang: AiTtsLang): string {
 export function setAiVoice(provider: AiTtsProvider, lang: AiTtsLang, voice: string): void {
   try {
     window.localStorage.setItem(voicePrefKey(provider, lang), voice);
+    // 切换 Google Chirp 3: HD 角色时，自动同步中/日/英三语为同一位老师声线
+    const chirpMatch = /-Chirp3-HD-([A-Za-z]+)$/.exec(voice);
+    if (provider === 'google' && chirpMatch) {
+      const persona = chirpMatch[1];
+      (['zh', 'ja', 'en'] as AiTtsLang[]).forEach((l) => {
+        const synced = `${GOOGLE_LOCALE_PREFIX[l]}-Chirp3-HD-${persona}`;
+        if (GOOGLE_VOICE_OPTIONS[l].some((x) => x.id === synced)) {
+          window.localStorage.setItem(voicePrefKey('google', l), synced);
+        }
+      });
+    }
   } catch {
     // ignore
   }

@@ -102,7 +102,7 @@ export function ZhVoiceBar({ lang = 'zh' }: { lang?: 'zh' | 'ja' | 'en' }) {
   const usingAi = aiAvailable && aiOn;
   const providerTag =
     provider === 'google'
-      ? 'Google 神经网络语音'
+      ? 'Google Chirp 3 高清语音'
       : provider === 'azure'
         ? '微软 Azure 真人语音'
         : 'AI 老师真人朗读';
