@@ -27,6 +27,11 @@ export function HomeScreen({ onSelectModule }: HomeScreenProps) {
         ))}
       </div>
       <p className="home-tip">学完记得回来看看星星有没有变多 ⭐</p>
+      <div className="parent-entry-row">
+        <button type="button" className="parent-entry-btn" onClick={() => onSelectModule('parent')}>
+          📊 家长看板 · 查看学习记录与错题本
+        </button>
+      </div>
     </section>
   );
 }

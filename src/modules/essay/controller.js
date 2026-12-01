@@ -3,6 +3,7 @@ import { beep, confetti } from '../../core/sfx';
 import { showVoiceTip, speakZh, stopAllSpeech } from '../../core/speech';
 import { clearAppTimers, scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
+import { recordEvent, recordWrong, syncSnapshot } from '../../core/telemetry';
 
 export function mount(root) {
 /* ===================== 小学作文工坊：扩句魔法 · 好词百宝箱 · 作文搭积木 · 修辞病句 ===================== */
@@ -490,6 +491,13 @@ function onEsQuizChoose(btn){
   } else {
     btn.classList.add('wrong');
     EQ.wrong.push(q);
+    recordWrong({
+      module: 'essay',
+      category: q.tag || '修辞病句',
+      question: q.q,
+      correctAnswer: (q.opts && q.opts[q.ans]) || String(q.ans),
+      userAnswer: (q.opts && q.opts[pick]) || '',
+    });
     beep('no');
     if (all[q.ans]) all[q.ans].classList.add('right');
     if (fb) fb.textContent = '💡 解析：' + q.exp;
@@ -501,6 +509,15 @@ function finishEsQuiz(){
   const total = EQ.list.length, score = EQ.score, rate = total ? score / total : 0;
   const stars = rate >= 0.9 ? 5 : rate >= 0.7 ? 3 : rate >= 0.5 ? 2 : 1;
   addStars(stars);
+  recordEvent({
+    module: 'essay',
+    action: 'quiz-finish',
+    title: '作文工坊 · 修辞与病句小医生',
+    score,
+    total,
+    stars,
+    detail: EQ.wrong.length ? '错题 ' + EQ.wrong.length + ' 道' : '全部答对',
+  });
   if (!EQ.isRetry) esSetQuizBest(score);
   const msg = score === total ? '太厉害了，你就是作文小医生冠军！'
     : rate >= 0.7 ? '很棒！已经掌握了大部分修辞和改病句技巧'
@@ -667,6 +684,14 @@ function setEsMode(m){
       const works = esGetWorks();
       works.unshift({ title, text, parts: esDraft.parts.slice(), genre: esGenre, chars, date });
       esSaveWorks(works.slice(0, 30));
+      recordEvent({
+        module: 'essay',
+        action: 'essay-save',
+        title: '保存新作文《' + title + '》',
+        stars: 0,
+        detail: '共 ' + chars + ' 字',
+      });
+      syncSnapshot();
       beep('ok');
       confetti(22);
       renderEsBuild();

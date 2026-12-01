@@ -3,6 +3,7 @@ import { beep, confetti } from '../../core/sfx';
 import { speakZh, stopAllSpeech } from '../../core/speech';
 import { clearAppTimers, scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
+import { recordEvent, recordWrong } from '../../core/telemetry';
 
 export function mount(root) {
 /* ===================== 拼音 ===================== */
@@ -419,8 +420,17 @@ function renderPyTest(){
     if (!st.starsGiven){
       st.starsGiven = true;
       pySetBest(rate);
-      if (rate >= 8) addStars(2);
-      else if (rate >= 5) addStars(1);
+      const pyStars = rate >= 8 ? 2 : rate >= 5 ? 1 : 0;
+      if (pyStars > 0) addStars(pyStars);
+      recordEvent({
+        module: 'pinyin',
+        action: 'quiz-finish',
+        title: '拼音小测试',
+        score: rate,
+        total: st.list.length,
+        stars: pyStars,
+        detail: st.wrong.length ? '错题：' + st.wrong.map(w => w.zi + '(' + w.syl + ')').join('、') : '全部答对',
+      });
       if (rate >= 8) confetti(26);
       // 隐藏奖励：累计满分 50 次触发，确认领取后再清零重新累计
       if (rate === st.list.length && rate > 0){
@@ -585,6 +595,13 @@ function pyAnswer(ok, pick){
     confetti(10);
   } else {
     st.wrong.push({ zi: q.it.zi, syl: q.it.syl });
+    recordWrong({
+      module: 'pinyin',
+      category: q.t === 'two' ? '二拼法' : q.t === 'three' ? '三拼法' : q.t === 'zt' ? '整体认读' : '听音写音节',
+      question: '汉字「' + q.it.zi + '」的拼音',
+      correctAnswer: q.it.syl,
+      userAnswer: pick || '',
+    });
     beep('no');
     speakZh(q.it.zi, 0.85);
   }

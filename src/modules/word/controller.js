@@ -3,6 +3,7 @@ import { beep, confetti } from '../../core/sfx';
 import { speakSeq, speakZh } from '../../core/speech';
 import { scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
+import { recordEvent, recordWrong } from '../../core/telemetry';
 
 export function mount(root) {
 /* ===================== 英文单词（小学核心词 · 分级 / 拼写 / 短句） ===================== */
@@ -382,9 +383,28 @@ function wCheck(){
     beep('ok');
     confetti(20);
     addStars(1);
+    recordEvent({
+      module: 'word',
+      action: 'spell-ok',
+      title: '单词拼写正确：' + curWord().w,
+      score: 1,
+      total: 1,
+      stars: 1,
+      detail: curWord().z || '',
+    });
     sayWWord(wPos);
   } else {
     if (fb) fb.textContent = '🤔 拼写还有一点点不对，再听一次试试吧';
+    const cw = curWord();
+    if (cw) {
+      recordWrong({
+        module: 'word',
+        category: '英文单词拼写',
+        question: (cw.e || '') + ' ' + (cw.zh || cw.z || cw.w),
+        correctAnswer: cw.w,
+        userAnswer: typed,
+      });
+    }
     beep('no');
     document.querySelectorAll('#wSlots .w-slot').forEach(s => {
       s.classList.add('wrong');

@@ -3,6 +3,7 @@ import { beep, confetti } from '../../core/sfx';
 import { speakSeq, stopAllSpeech } from '../../core/speech';
 import { clearAppTimers, onClearTimers, scheduleTask } from '../../core/timers';
 import { resizeCanvasPair, shuffle } from '../../core/dom';
+import { recordEvent, recordWrong } from '../../core/telemetry';
 
 /* ===================== 数据 ===================== */
 const DATA = [
@@ -552,6 +553,13 @@ function onQuizChoose(btn){
   } else {
     btn.classList.add('wrong');
     T.wrong.push(q.letter);
+    recordWrong({
+      module: 'letters',
+      category: '字母小测验',
+      question: q.type === 'lower' ? '找出大写 ' + d.u + ' 的小写' : '听音/看词找字母（' + d.word + ' ' + d.zh + '）',
+      correctAnswer: d.u + ' ' + d.l + ' (' + d.word + ')',
+      userAnswer: DATA[picked] ? DATA[picked].u + ' ' + DATA[picked].l : '',
+    });
     const rightBtn = all.find(b => parseInt(b.dataset.i, 10) === q.letter);
     if (rightBtn) rightBtn.classList.add('right');
     fb.textContent = '正确答案是 ' + (q.type === 'lower' ? d.l : d.u) + '（' + d.word + '）';
@@ -570,6 +578,15 @@ function finishQuiz(){
   const score = T.score;
   const stars = score >= 9 ? 5 : score >= 7 ? 3 : score >= 5 ? 2 : 1;
   addStars(stars);
+  recordEvent({
+    module: 'letters',
+    action: 'quiz-finish',
+    title: '英文字母 · 10 题综合测验',
+    score,
+    total: QUIZ_LEN,
+    stars,
+    detail: T.wrong.length ? '错题字母：' + Array.from(new Set(T.wrong)).map(i => DATA[i].u).join(' ') : '全部答对',
+  });
   if (score > bestScore){
     bestScore = score;
     try { localStorage.setItem('abc-best', String(bestScore)); } catch (e) {}

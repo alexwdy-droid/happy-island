@@ -110,6 +110,7 @@ function buildCookieHeader(value: string, maxAge: number, isHttps: boolean): str
 
 function isBrowserHtmlRequest(request: Request, pathname: string): boolean {
   if (
+    pathname.startsWith('/api/') ||
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/data/') ||
     pathname.startsWith('/audio/') ||

@@ -3,6 +3,7 @@ import { beep, confetti } from '../../core/sfx';
 import { speakZh, speakZhSeq, stopAllSpeech } from '../../core/speech';
 import { clearAppTimers, clearTrackedInterval, onClearTimers, scheduleTask, trackInterval } from '../../core/timers';
 import { shuffle } from '../../core/dom';
+import { recordEvent, recordWrong } from '../../core/telemetry';
 
 export function mount(root) {
 /* ===================== 数学乐园：口诀表 · 加减 · 乘除 · 比大小 · 应用题 · 60秒极速 ===================== */
@@ -516,6 +517,13 @@ function onMathChoose(btn){
     btn.classList.add('wrong');
     MK.streak = 0;
     MK.wrong.push(q);
+    recordWrong({
+      module: 'math',
+      category: (MATH_META[mathMode] && MATH_META[mathMode].title) || mathMode,
+      question: q.type === 'compare' ? q.left.txt + ' ○ ' + q.right.txt : (q.type === 'story' ? (q.text || q.q) : q.q),
+      correctAnswer: String(q.ans),
+      userAnswer: String(val),
+    });
     beep('no');
     const right = Array.from(all).find(b => q.opts[+b.dataset.i] === q.ans);
     if (right) right.classList.add('right');
@@ -531,6 +539,15 @@ function finishMath(){
   const rate = total ? score / total : 0;
   const stars = rate >= 0.9 ? 5 : rate >= 0.7 ? 3 : rate >= 0.5 ? 2 : 1;
   addStars(stars);
+  recordEvent({
+    module: 'math',
+    action: 'quiz-finish',
+    title: '数学 · ' + ((MATH_META[mathMode] && MATH_META[mathMode].title) || mathMode) + '（' + (LV_NAME[mathLv] || '') + '）',
+    score,
+    total,
+    stars,
+    detail: MK.wrong.length ? '错题 ' + MK.wrong.length + ' 道' : '全部答对',
+  });
   if (!MK.isRetry) mathSetBest(score);
   const best = mathBest();
   const msg = score === total ? '全部答对，你就是数学小达人！'
@@ -701,6 +718,15 @@ function finishSpeed(){
   mathSetBest(SP.score);
   const stars = SP.score >= 25 ? 6 : SP.score >= 15 ? 4 : SP.score >= 8 ? 2 : (SP.score > 0 ? 1 : 0);
   if (stars > 0) addStars(stars);
+  recordEvent({
+    module: 'math',
+    action: 'speed-finish',
+    title: '数学 · 60 秒极速口算',
+    score: SP.score,
+    total: SP.score + SP.wrong,
+    stars,
+    detail: '答对 ' + SP.score + ' 题 · 跳过/错 ' + SP.wrong + ' 题 · 最高连击 ' + SP.maxStreak,
+  });
   const medal = SP.score >= 25 ? '🏆 金牌口算王' : SP.score >= 15 ? '🥈 银牌小快手' : SP.score >= 8 ? '🥉 铜牌进步星' : '💪 继续加油';
   mathStage.innerHTML =
     '<div class="math-intro-emoji">' + (SP.score >= 25 ? '🏆' : SP.score >= 15 ? '🥈' : SP.score >= 8 ? '🥉' : '💪') + '</div>' +

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getInt, setInt, STORAGE_KEYS } from './storage';
+import { syncSnapshot } from './telemetry';
 
 type StarListener = (stars: number) => void;
 
@@ -14,6 +15,7 @@ export function addStars(n: number): number {
   currentStars += n;
   setInt(STORAGE_KEYS.STARS, currentStars);
   listeners.forEach((fn) => fn(currentStars));
+  syncSnapshot();
   return currentStars;
 }
 

@@ -3,6 +3,7 @@ import { beep, confetti } from '../../core/sfx';
 import { speakJa, speakJaParts, stopAllSpeech } from '../../core/speech';
 import { clearAppTimers, scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
+import { recordEvent, recordWrong } from '../../core/telemetry';
 
 /* ===================== 日语：平假名 · 片假名 · 词语短句 ===================== */
 const HIRA_DATA = [
@@ -319,6 +320,13 @@ function onKaChoose(btn){
   } else {
     btn.classList.add('wrong');
     KQ.wrong.push(q.ans);
+    recordWrong({
+      module: 'kata',
+      category: '日语听音选假名',
+      question: '听音选假名（读音 ' + KA_POOL[q.ans].r + '）',
+      correctAnswer: KA_POOL[q.ans].k + ' (' + KA_POOL[q.ans].r + ')',
+      userAnswer: KA_POOL[j] ? KA_POOL[j].k + ' (' + KA_POOL[j].r + ')' : '',
+    });
     beep('no');
     const right = Array.from(all).find(b => q.opts[+b.dataset.i] === q.ans);
     if (right) right.classList.add('right');
@@ -357,6 +365,15 @@ function kaFinish(){
   const score = KQ.score;
   const stars = score >= 9 ? 5 : score >= 7 ? 3 : score >= 5 ? 2 : 1;
   addStars(stars);
+  recordEvent({
+    module: 'kata',
+    action: 'quiz-finish',
+    title: '日语 · 听音选假名测验',
+    score,
+    total: KA_LEN,
+    stars,
+    detail: KQ.wrong.length ? '错题：' + Array.from(new Set(KQ.wrong)).map(idx => KA_POOL[idx].k).join(' ') : '全部答对',
+  });
   kaSetBest(score);
   const msg = score === KA_LEN ? '全部答对，假名小达人就是你！'
     : score >= 7 ? '非常棒，回认一认页点几遍就满分啦'

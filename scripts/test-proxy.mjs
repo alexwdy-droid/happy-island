@@ -28,7 +28,9 @@ async function run() {
   assert.equal(rJson.status, 401);
   const rAudio = await proxy(new Request('https://island.example.com/audio/phonics/iy.m4a'));
   assert.equal(rAudio.status, 401);
-  console.log('[PASS] 3. 未登录直连 /data 与 /audio 资源被服务端直接拦截 (401)');
+  const rApi = await proxy(new Request('https://island.example.com/api/parent'));
+  assert.equal(rApi.status, 401);
+  console.log('[PASS] 3. 未登录直连 /data、/audio 与 /api 接口被服务端直接拦截 (401)');
 
   // 4. Wrong passcode -> 401 + error message + no cookie
   const badForm = new URLSearchParams({ code: 'wrong123', next: '/math' });

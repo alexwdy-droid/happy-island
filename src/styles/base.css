@@ -226,6 +226,14 @@
   color:#767c8f;transition:transform .12s,color .18s;
  }
  .lock-btn:active{transform:scale(.94)}
+ .parent-entry-row{display:flex;justify-content:center;margin-top:14px}
+ .parent-entry-btn{
+  border:1.5px dashed #d6dceb;background:rgba(255,255,255,.78);color:#656c82;
+  border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13px;font-weight:700;
+  cursor:pointer;transition:background .18s,border-color .18s,transform .12s;
+ }
+ .parent-entry-btn:hover{background:#fff;border-color:#ffb3ce;color:#3b3f55}
+ .parent-entry-btn:active{transform:scale(.97)}
  .island-loading{
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   min-height:280px;gap:12px;color:var(--muted);font-weight:700;font-size:15px;

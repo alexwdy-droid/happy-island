@@ -1,0 +1,561 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { speakJa, speakSeq, speakZh } from '../../core/speech';
+import './parent.css';
+
+interface LearningEvent {
+  id: number;
+  created_at: string;
+  module: string;
+  action: string;
+  title: string;
+  score: number | null;
+  total: number | null;
+  stars: number;
+  detail: string;
+}
+
+interface WrongItem {
+  id: number;
+  module: string;
+  category: string;
+  question: string;
+  correct_answer: string;
+  last_user_answer: string;
+  wrong_count: number;
+  mastered: boolean;
+  last_wrong_at: string;
+}
+
+interface EssayWork {
+  title?: string;
+  text?: string;
+  chars?: number;
+  date?: string;
+  genre?: string;
+}
+
+interface EssayFav {
+  w?: string;
+  d?: string;
+  ex?: string;
+}
+
+interface ModuleStat {
+  module: string;
+  count: number;
+  stars: number;
+}
+
+interface ParentData {
+  configured: boolean;
+  requiresPin?: boolean;
+  summary?: {
+    stars: number;
+    todayCount: number;
+    todayStars: number;
+    activeDays7d: number;
+    unmasteredWrong: number;
+    masteredWrong: number;
+    updatedAt: string | null;
+    bestScores: Record<string, number>;
+    moduleStats7d: ModuleStat[];
+  };
+  recentEvents?: LearningEvent[];
+  wrongItems?: WrongItem[];
+  essayWorks?: EssayWork[];
+  essayFavs?: EssayFav[];
+}
+
+const MODULE_LABELS: Record<string, string> = {
+  hanzi: '🈶 汉字',
+  pinyin: '📣 拼音',
+  essay: '✍️ 作文',
+  word: '📚 英文单词',
+  letters: '🔠 26字母',
+  phonics: '🔤 音标',
+  math: '🔢 数学',
+  kata: '🗾 日语',
+};
+
+const BEST_LABELS: Record<string, string> = {
+  'abc-best': '🔠 英文字母测验（满分10）',
+  'py-best': '📣 拼音小测试（满分10）',
+  'kata-best': '🗾 日语听音选假名（满分10）',
+  'es-quiz-best': '✍️ 作文修辞病句（满分10）',
+};
+
+function formatDualTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const fmt = (tz: string) =>
+    new Intl.DateTimeFormat('zh-CN', {
+      timeZone: tz,
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+  return `${fmt('Asia/Tokyo')} 日本 · ${fmt('Asia/Shanghai')} 北京`;
+}
+
+function formatBestKey(key: string): string {
+  if (BEST_LABELS[key]) return BEST_LABELS[key];
+  if (key.startsWith('math-best-')) {
+    return `🔢 数学纪录（${key.replace('math-best-', '')}）`;
+  }
+  return key;
+}
+
+function speakWrongItem(item: WrongItem): void {
+  if (item.module === 'word' || item.module === 'letters' || item.module === 'phonics') {
+    speakSeq([{ text: item.correct_answer, rate: 0.88 }]);
+  } else if (item.module === 'kata') {
+    speakJa(item.correct_answer.split(' ')[0], 0.8);
+  } else {
+    speakZh(`${item.question}，正确答案是 ${item.correct_answer}`, 0.9);
+  }
+}
+
+type TabKey = 'wrong' | 'timeline' | 'essays' | 'scores';
+
+const PIN_SESSION_KEY = 'hi-parent-pin';
+
+export default function ParentDashboard() {
+  const [pin, setPin] = useState<string>(() => sessionStorage.getItem(PIN_SESSION_KEY) || '');
+  const [pinInput, setPinInput] = useState('');
+  const [needPin, setNeedPin] = useState(false);
+  const [pinError, setPinError] = useState('');
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [data, setData] = useState<ParentData | null>(null);
+
+  const [tab, setTab] = useState<TabKey>('wrong');
+  const [modFilter, setModFilter] = useState<string>('all');
+  const [onlyUnmastered, setOnlyUnmastered] = useState(true);
+
+  const fetchData = useCallback(async (overridePin?: string) => {
+    setLoading(true);
+    setError('');
+    setPinError('');
+    const activePin = overridePin !== undefined ? overridePin : pin;
+    try {
+      const headers: Record<string, string> = {};
+      if (activePin) headers['x-parent-pin'] = activePin;
+      const res = await fetch('/api/parent', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers,
+      });
+      if (res.status === 401) {
+        const body = (await res.json().catch(() => ({}))) as { requiresPin?: boolean };
+        if (body.requiresPin) {
+          setNeedPin(true);
+          if (activePin) setPinError('家长密码不对，请重试');
+          setLoading(false);
+          return;
+        }
+      }
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = (await res.json()) as ParentData;
+      setNeedPin(false);
+      if (activePin) sessionStorage.setItem(PIN_SESSION_KEY, activePin);
+      setData(json);
+    } catch {
+      setError('暂时无法连接云端学习记录，请确认已部署到 Vercel 且网络连接正常。');
+    } finally {
+      setLoading(false);
+    }
+  }, [pin]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
+
+  const handleToggleMastered = async (item: WrongItem) => {
+    const nextVal = !item.mastered;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (pin) headers['x-parent-pin'] = pin;
+    const res = await fetch('/api/parent', {
+      method: 'PATCH',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify({ id: item.id, mastered: nextVal }),
+    });
+    if (res.ok) {
+      setData((prev) => {
+        if (!prev?.wrongItems || !prev.summary) return prev;
+        const updated = prev.wrongItems.map((w) => (w.id === item.id ? { ...w, mastered: nextVal } : w));
+        return {
+          ...prev,
+          wrongItems: updated,
+          summary: {
+            ...prev.summary,
+            unmasteredWrong: updated.filter((w) => !w.mastered).length,
+            masteredWrong: updated.filter((w) => w.mastered).length,
+          },
+        };
+      });
+    }
+  };
+
+  const handleDeleteWrong = async (id: number) => {
+    const headers: Record<string, string> = {};
+    if (pin) headers['x-parent-pin'] = pin;
+    const res = await fetch(`/api/parent?id=${id}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers,
+    });
+    if (res.ok) {
+      setData((prev) => {
+        if (!prev?.wrongItems || !prev.summary) return prev;
+        const updated = prev.wrongItems.filter((w) => w.id !== id);
+        return {
+          ...prev,
+          wrongItems: updated,
+          summary: {
+            ...prev.summary,
+            unmasteredWrong: updated.filter((w) => !w.mastered).length,
+            masteredWrong: updated.filter((w) => w.mastered).length,
+          },
+        };
+      });
+    }
+  };
+
+  const handleClearMastered = async () => {
+    if (!window.confirm('确定清空所有已掌握的错题记录吗？')) return;
+    const headers: Record<string, string> = {};
+    if (pin) headers['x-parent-pin'] = pin;
+    const res = await fetch('/api/parent?clearMastered=1', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers,
+    });
+    if (res.ok) void fetchData();
+  };
+
+  const filteredWrongs = useMemo(() => {
+    const list = data?.wrongItems || [];
+    return list.filter((w) => {
+      if (onlyUnmastered && w.mastered) return false;
+      if (modFilter !== 'all' && w.module !== modFilter) return false;
+      return true;
+    });
+  }, [data?.wrongItems, modFilter, onlyUnmastered]);
+
+  const maxModuleCount = useMemo(() => {
+    const stats = data?.summary?.moduleStats7d || [];
+    return Math.max(1, ...stats.map((s) => s.count));
+  }, [data?.summary?.moduleStats7d]);
+
+  return (
+    <section className="screen active" id="screen-parent">
+      <div className="panel-card pd-wrap">
+        <div className="pd-head">
+          <div>
+            <h2>📊 家长看板 & 错题本</h2>
+            <p className="pd-sub">日本 ↔ 国内实时同步 · 随时查看等等的练习记录、错题和作文</p>
+          </div>
+          {!needPin && (
+            <button type="button" className="btn ghost" onClick={() => void fetchData()} disabled={loading}>
+              {loading ? '同步中...' : '🔄 刷新最新记录'}
+            </button>
+          )}
+        </div>
+
+        {needPin ? (
+          <form
+            className="pd-pin-box"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setPin(pinInput.trim());
+              void fetchData(pinInput.trim());
+            }}
+          >
+            <div style={{ fontSize: 42 }}>👨‍👩‍👧</div>
+            <div style={{ fontWeight: 800, fontSize: 17 }}>请输入家长查看密码</div>
+            <input
+              type="password"
+              className="pd-pin-input"
+              placeholder="家长密码 (PARENT_PIN)"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              autoFocus
+            />
+            {pinError && <div style={{ color: '#c92a54', fontSize: 13, fontWeight: 700 }}>{pinError}</div>}
+            <button type="submit" className="btn primary">
+              解锁家长看板
+            </button>
+          </form>
+        ) : error ? (
+          <div className="pd-empty">{error}</div>
+        ) : loading && !data ? (
+          <div className="pd-empty">正在拉取云端学习记录...</div>
+        ) : data && !data.configured ? (
+          <div className="pd-setup">
+            <b>🛠️ 还差最后一步：给 Vercel 接上免费云数据库（1 分钟）</b>
+            <ol>
+              <li>
+                打开你的 Vercel 项目 → 顶部进入 <b>Storage</b> → 点击 <b>Create Database</b>。
+              </li>
+              <li>
+                选择 <b>Neon</b>（Serverless Postgres，选 <b>Free</b> 免费套餐）并关联到 <b>happy-island</b> 项目。
+              </li>
+              <li>
+                Vercel 会自动注入 <code>DATABASE_URL</code>，去 <b>Deployments</b> 点一次 <b>Redeploy</b>，建表和远程同步就会自动生效！
+              </li>
+            </ol>
+          </div>
+        ) : data?.summary ? (
+          <>
+            <div className="pd-kpis">
+              <div className="pd-kpi">
+                <div className="pd-kpi-val gold">⭐ {data.summary.stars}</div>
+                <div className="pd-kpi-lab">累计星星</div>
+              </div>
+              <div className="pd-kpi">
+                <div className="pd-kpi-val ok">{data.summary.todayCount}</div>
+                <div className="pd-kpi-lab">今日练习次数（+{data.summary.todayStars}⭐）</div>
+              </div>
+              <div className="pd-kpi">
+                <div className="pd-kpi-val warn">{data.summary.unmasteredWrong}</div>
+                <div className="pd-kpi-lab">待巩固错题</div>
+              </div>
+              <div className="pd-kpi">
+                <div className="pd-kpi-val">{data.summary.activeDays7d} 天</div>
+                <div className="pd-kpi-lab">近 7 天活跃天数</div>
+              </div>
+            </div>
+
+            <div className="pd-tabs" role="tablist">
+              <button type="button" className={`pd-tab${tab === 'wrong' ? ' on' : ''}`} onClick={() => setTab('wrong')}>
+                ❌ 错题本 ({data.summary.unmasteredWrong})
+              </button>
+              <button
+                type="button"
+                className={`pd-tab${tab === 'timeline' ? ' on' : ''}`}
+                onClick={() => setTab('timeline')}
+              >
+                📅 学习记录 ({data.recentEvents?.length || 0})
+              </button>
+              <button
+                type="button"
+                className={`pd-tab${tab === 'essays' ? ' on' : ''}`}
+                onClick={() => setTab('essays')}
+              >
+                ✍️ 作文集 ({data.essayWorks?.length || 0})
+              </button>
+              <button
+                type="button"
+                className={`pd-tab${tab === 'scores' ? ' on' : ''}`}
+                onClick={() => setTab('scores')}
+              >
+                🏆 成绩单
+              </button>
+            </div>
+
+            {tab === 'wrong' && (
+              <div>
+                <div className="pd-filters">
+                  <div className="pd-chips">
+                    {['all', 'math', 'pinyin', 'letters', 'word', 'essay', 'kata'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`pd-chip${modFilter === m ? ' on' : ''}`}
+                        onClick={() => setModFilter(m)}
+                      >
+                        {m === 'all' ? '全部学科' : MODULE_LABELS[m]}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pd-chips">
+                    <button
+                      type="button"
+                      className={`pd-chip${onlyUnmastered ? ' on' : ''}`}
+                      onClick={() => setOnlyUnmastered((v) => !v)}
+                    >
+                      {onlyUnmastered ? '仅看未掌握' : '包含已掌握'}
+                    </button>
+                    {data.summary.masteredWrong > 0 && (
+                      <button type="button" className="pd-chip" onClick={() => void handleClearMastered()}>
+                        🧹 清理已掌握 ({data.summary.masteredWrong})
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {filteredWrongs.length === 0 ? (
+                  <div className="pd-empty">
+                    {onlyUnmastered ? '🎉 太棒了！当前筛选下没有未掌握的错题啦！' : '还没有错题记录，孩子做测验答错时会自动收录到这里。'}
+                  </div>
+                ) : (
+                  <div className="pd-list">
+                    {filteredWrongs.map((w) => (
+                      <div key={w.id} className={`pd-item${w.mastered ? ' mastered' : ''}`}>
+                        <div className="pd-item-top">
+                          <div className="pd-badges">
+                            <span className="pd-badge">
+                              {MODULE_LABELS[w.module] || w.module}
+                              {w.category ? ` · ${w.category}` : ''}
+                            </span>
+                            <span className="pd-badge cnt">错 {w.wrong_count} 次</span>
+                            {w.mastered && <span className="pd-badge done">✅ 已掌握</span>}
+                          </div>
+                          <span className="pd-time">{formatDualTime(w.last_wrong_at)}</span>
+                        </div>
+                        <div className="pd-q">{w.question}</div>
+                        <div className="pd-ans-row">
+                          <span className="pd-ans-ok">正确答案：{w.correct_answer}</span>
+                          {w.last_user_answer && <span className="pd-ans-bad">上次错选：{w.last_user_answer}</span>}
+                        </div>
+                        <div className="pd-item-actions">
+                          <button type="button" className="pd-mini-btn" onClick={() => speakWrongItem(w)}>
+                            🔊 朗读复习
+                          </button>
+                          <button
+                            type="button"
+                            className="pd-mini-btn ok"
+                            onClick={() => void handleToggleMastered(w)}
+                          >
+                            {w.mastered ? '↩️ 标为需复习' : '✅ 标为已掌握'}
+                          </button>
+                          <button
+                            type="button"
+                            className="pd-mini-btn danger"
+                            onClick={() => void handleDeleteWrong(w.id)}
+                          >
+                            删除
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'timeline' && (
+              <div className="pd-list">
+                {!data.recentEvents?.length ? (
+                  <div className="pd-empty">还没有学习动态，孩子打开学习岛做完练习后会实时显示在这里！</div>
+                ) : (
+                  data.recentEvents.map((ev) => (
+                    <div key={ev.id} className="pd-item">
+                      <div className="pd-item-top">
+                        <div className="pd-badges">
+                          <span className="pd-badge">{MODULE_LABELS[ev.module] || ev.module}</span>
+                          {ev.score !== null && ev.total !== null && (
+                            <span className="pd-badge done">
+                              得分 {ev.score} / {ev.total}
+                            </span>
+                          )}
+                          {ev.stars > 0 && <span className="pd-badge">+{ev.stars} ⭐</span>}
+                        </div>
+                        <span className="pd-time">{formatDualTime(ev.created_at)}</span>
+                      </div>
+                      <div className="pd-q">{ev.title}</div>
+                      {ev.detail && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{ev.detail}</div>}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {tab === 'essays' && (
+              <div className="pd-list">
+                {!data.essayWorks?.length ? (
+                  <div className="pd-empty">孩子在「小学作文工坊」保存作文后，你可以在这里全文阅读并朗读！</div>
+                ) : (
+                  data.essayWorks.map((work, idx) => (
+                    <div key={`${work.title || 'essay'}-${idx}`} className="pd-essay-card">
+                      <div className="pd-item-top">
+                        <h3 className="pd-essay-title">《{work.title || '未命名作文'}》</h3>
+                        <span className="pd-time">
+                          {work.date || ''} · {work.chars || 0} 字
+                        </span>
+                      </div>
+                      <div className="pd-essay-body">{work.text}</div>
+                      <div className="pd-item-actions" style={{ marginTop: 10 }}>
+                        <button
+                          type="button"
+                          className="pd-mini-btn"
+                          onClick={() => speakZh(`${work.title || ''}。${work.text || ''}`, 0.9)}
+                        >
+                          🔊 朗读全文
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {Boolean(data.essayFavs?.length) && (
+                  <div className="pd-item">
+                    <div className="pd-q">💎 孩子收藏的好词好句（{data.essayFavs?.length} 个）</div>
+                    <div className="pd-chips">
+                      {data.essayFavs?.map((f, idx) => (
+                        <button
+                          key={`${f.w || ''}-${idx}`}
+                          type="button"
+                          className="pd-chip"
+                          onClick={() => f.w && speakZh(f.w, 0.9)}
+                        >
+                          🔊 {f.w}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'scores' && (
+              <div className="pd-list">
+                <div className="pd-item">
+                  <div className="pd-q">📈 近 7 天各科活跃分布</div>
+                  {!data.summary.moduleStats7d.length ? (
+                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>近 7 天暂无记录</div>
+                  ) : (
+                    data.summary.moduleStats7d.map((s) => (
+                      <div key={s.module} className="pd-bar-row">
+                        <span className="pd-bar-label">{MODULE_LABELS[s.module] || s.module}</span>
+                        <div className="pd-bar-track">
+                          <div
+                            className="pd-bar-fill"
+                            style={{ width: `${Math.max(8, Math.round((s.count / maxModuleCount) * 100))}%` }}
+                          />
+                        </div>
+                        <span style={{ width: 64, textAlign: 'right', fontSize: 12.5, color: 'var(--muted)' }}>
+                          {s.count} 次
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="pd-item">
+                  <div className="pd-q">🏅 个人最高纪录</div>
+                  {Object.keys(data.summary.bestScores).length === 0 ? (
+                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>完成一轮测验后会自动同步最高分</div>
+                  ) : (
+                    Object.entries(data.summary.bestScores).map(([k, v]) => (
+                      <div key={k} className="pd-item-top" style={{ padding: '4px 0' }}>
+                        <span style={{ fontWeight: 700, fontSize: 14 }}>{formatBestKey(k)}</span>
+                        <span className="pd-badge done">{v} 分 / 题</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}
