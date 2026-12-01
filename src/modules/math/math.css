@@ -1,0 +1,89 @@
+@layer modules {
+ /* ===== 数学乐园 ===== */
+ #mathModes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:100%;border-radius:18px;padding:5px;margin:0 0 14px}
+ #mathModes button{font-family:inherit;font-size:12.5px;padding:9px 4px;border-radius:13px;white-space:nowrap}
+ .math-subbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+ .math-subbar .hz-chip{border-color:#D5EBDD;background:#F6FCF8;color:#2e7a53}
+ .math-subbar .hz-chip.on{background:#DDF5E6;border-color:#85D6A8;color:#14683f;box-shadow:0 2px 0 #BCE8CE}
+ .math-levels{margin:0 0 14px;width:fit-content;max-width:100%;flex-wrap:wrap}
+ .math-levels button{font-family:inherit}
+ .math-stage{text-align:center}
+ .math-intro-emoji{font-size:clamp(46px,11vw,62px);line-height:1.2}
+ .math-intro-title{font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:clamp(20px,5vw,25px);font-weight:800;margin-top:4px}
+ .math-intro-desc{font-size:13.5px;color:#6a7085;line-height:1.7;margin-top:8px}
+ .math-best{font-size:12.5px;color:#9aa0b4;margin-top:12px}
+ .math-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+ .math-meta b{color:#ff8a00;font-family:'Baloo 2',sans-serif;font-size:18px}
+ .math-streak{display:inline-flex;align-items:center;gap:3px;background:#FFF2DB;color:#D46A00;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px}
+ .math-q{font-family:'Baloo 2','Comic Sans MS',sans-serif;font-size:clamp(36px,10.5vw,58px);font-weight:800;line-height:1.15;margin:14px 0 4px}
+ .math-sub{font-size:12.5px;color:var(--muted)}
+ .math-stage .options{margin-top:14px}
+ .math-stage .quiz-speaker{margin:12px auto 0}
+ .math-fb{min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:14.5px;font-weight:600;color:#4a4f63;text-align:center;padding-top:12px;line-height:1.55}
+ .kt-now{display:flex;flex-direction:column;gap:10px;background:linear-gradient(145deg,#EAF9EF,#FFFFFF 72%);border:1.5px solid #D6EEDF;border-radius:18px;padding:13px 14px;margin-bottom:12px}
+ .kt-top{display:flex;align-items:center;gap:12px}
+ .kt-speaker{width:58px;height:58px;font-size:24px;animation:none}
+ .kt-side{flex:1;min-width:0}
+ .kt-rhyme{font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:clamp(20px,5.4vw,26px);font-weight:800;color:#1d7d58}
+ .kt-zh{font-size:13px;color:#5d8a72;margin-top:2px;font-weight:600}
+ .kt-tools{display:flex;gap:8px;flex-wrap:wrap}
+ .kt-tool{border:1px solid #C8E7D4;background:#fff;color:#1d7d58;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:transform .12s,background .18s}
+ .kt-tool:active{transform:scale(.96)}
+ .kt-tool.on{background:#1FA874;color:#fff;border-color:#1FA874}
+ .kt-visual{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border-radius:14px;padding:10px 12px;border:1px solid #E2F2E8}
+ .kt-dots{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+ .kt-dot-row{display:flex;gap:4px}
+ .kt-dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#6ADBA8,#2EB87D);display:inline-block}
+ .kt-family{display:flex;flex-wrap:wrap;gap:5px;flex:1;justify-content:flex-end;min-width:150px}
+ .kt-fam-chip{font-family:'Baloo 2',sans-serif;font-size:12.5px;font-weight:800;background:#F2FBF6;color:#246f4c;border:1px solid #D5EDDF;border-radius:999px;padding:3px 9px}
+ .kt-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:6px}
+ .kt-cell{border:none;border-radius:12px;background:#F3FBF5;box-shadow:0 3px 0 #D6EBDD;padding:6px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;transition:background .15s,transform .12s}
+ .kt-cell:active{transform:translateY(2px);box-shadow:0 1px 0 #D6EBDD}
+ .kt-cell .kt-a{font-size:clamp(10px,2.6vw,13px);font-weight:800;color:#2f8a57;line-height:1.1}
+ .kt-cell .kt-p{font-family:'Baloo 2','Comic Sans MS',sans-serif;font-size:clamp(13px,3.6vw,18px);font-weight:800;color:#2b3a4b;line-height:1.1}
+ .kt-cell.active{background:#C9F2D8;box-shadow:0 3px 0 #97d8b0}
+ .kt-cell.masked .kt-p{color:#9ab8a8}
+ .kt-cell.revealed{background:#FFF4D6;box-shadow:0 3px 0 #ECD08B}
+ .kt-cell.revealed .kt-p{color:#B86300}
+ /* 比大小 */
+ .math-cmp-row{display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0 8px;flex-wrap:wrap}
+ .cmp-box{min-width:clamp(108px,32vw,160px);padding:14px 12px;border-radius:18px;background:#F4FBF7;border:2px solid #D5EDDF;font-family:'Baloo 2',sans-serif;font-size:clamp(24px,6.8vw,36px);font-weight:800;color:#243547}
+ .cmp-mid{width:54px;height:54px;border-radius:50%;background:#FFF4D8;border:2.5px dashed #F2B84B;display:grid;place-items:center;font-family:'Baloo 2',sans-serif;font-size:28px;font-weight:800;color:#C97A00}
+ .cmp-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+ .cmp-btn{height:clamp(74px,16vw,96px);border:none;border-radius:20px;background:#f8faff;box-shadow:0 6px 0 #e3e8f2;font-family:'Baloo 2',sans-serif;font-size:clamp(34px,9vw,46px);font-weight:800;color:#2b3a4b;cursor:pointer;transition:transform .12s,background .2s}
+ .cmp-btn:active{transform:translateY(3px);box-shadow:0 3px 0 #e3e8f2}
+ .cmp-btn.right{background:#d9f7c9;color:#2b7f31;box-shadow:0 6px 0 #9fd48a}
+ .cmp-btn.wrong{background:#ffe3e3;color:#c62f2f;box-shadow:0 6px 0 #f0b4b4;animation:shake .42s}
+ /* 趣味应用题 */
+ .math-story{background:linear-gradient(150deg,#FFF9EE,#FFFFFF 75%);border:1.5px solid #F4DFB8;border-radius:18px;padding:14px 15px;margin:12px 0;text-align:left}
+ .ms-scene{font-size:clamp(26px,7vw,34px);text-align:center;letter-spacing:3px;line-height:1.35;margin-bottom:8px;word-break:break-word}
+ .ms-text{font-size:clamp(15px,4vw,17px);font-weight:700;color:#3d3730;line-height:1.65}
+ .ms-eq{margin-top:8px;font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:14.5px;font-weight:800;color:#1d7d58;background:#E8F8EE;padding:6px 11px;border-radius:10px;display:inline-block}
+ /* 60秒极速挑战 */
+ .sp-hud{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#F4FBF7;border:1.5px solid #D6EDDF;border-radius:16px;padding:10px 14px;margin-bottom:12px}
+ .sp-timer{font-family:'Baloo 2',sans-serif;font-size:clamp(22px,6vw,28px);font-weight:800;color:#1d7d58;min-width:74px;text-align:left}
+ .sp-timer.low{color:#e04848;animation:breathe .7s ease-in-out infinite}
+ .sp-stat{font-size:13px;font-weight:700;color:#5a6e63}
+ .sp-stat b{font-family:'Baloo 2',sans-serif;font-size:20px;color:#ff8a00}
+ .sp-q{font-family:'Baloo 2',sans-serif;font-size:clamp(34px,10vw,52px);font-weight:800;color:#253345;margin:6px 0 10px;line-height:1.15}
+ .sp-ans{width:min(220px,70%);height:54px;margin:0 auto 12px;border-radius:16px;border:2.5px solid #8CD9B2;background:#fff;display:flex;align-items:center;justify-content:center;font-family:'Baloo 2',sans-serif;font-size:32px;font-weight:800;color:#1d7d58;letter-spacing:2px;transition:border-color .15s,background .15s}
+ .sp-ans.ok{background:#d9f7c9;border-color:#35c68a;color:#2b7f31}
+ .sp-ans.no{background:#ffe3e3;border-color:#ef6a6a;color:#c62f2f;animation:shake .35s}
+ .sp-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:0 auto}
+ .sp-key{height:54px;border:none;border-radius:15px;background:#F4F7FC;box-shadow:0 4px 0 #DCE3F0;font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:24px;font-weight:800;color:#2b3a4b;cursor:pointer;transition:transform .08s,box-shadow .08s}
+ .sp-key:active{transform:translateY(3px);box-shadow:0 1px 0 #DCE3F0}
+ .sp-key.fn{background:#FFF3E2;box-shadow:0 4px 0 #EBD3B0;color:#A65D14;font-size:17px}
+ .sp-key.go{background:linear-gradient(135deg,#7ee3b0,#35c68a);box-shadow:0 4px 0 #1fa874;color:#fff;font-size:18px}
+ .sp-skip{margin-top:10px;background:none;border:none;color:#8a94a6;font-size:12.5px;font-weight:700;cursor:pointer;padding:6px 12px;font-family:inherit}
+ .wrong-list .wrong-chip{display:inline-block}
+ @media (max-width:560px){
+   .kt-grid{gap:4px}
+   .kt-cell{border-radius:9px;padding:5px 1px}
+   .kt-now{padding:11px}
+   .kt-speaker{width:50px;height:50px;font-size:21px}
+   .kt-family{justify-content:flex-start}
+   .sp-key{height:50px;font-size:22px}
+ }
+
+
+}

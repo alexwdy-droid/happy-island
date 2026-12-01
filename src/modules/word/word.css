@@ -1,0 +1,68 @@
+@layer modules {
+ /* 单词 */
+ .word-detail{
+  display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#EEF5FF,#FFFFFF 70%);
+  border-radius:20px;padding:16px;margin-bottom:14px;
+ }
+ .wd-emoji{font-size:clamp(38px,9vw,46px);line-height:1}
+ .wd-main{flex:1;min-width:0}
+ .wd-word{font-family:'Baloo 2','Comic Sans MS',sans-serif;font-size:clamp(22px,5.4vw,28px);font-weight:800}
+ .wd-zh{font-size:12.5px;color:var(--muted);margin-top:2px}
+ .wd-split{margin-top:8px;font-size:12.5px;letter-spacing:2px;color:#4DA8F5;font-weight:700;word-break:break-all}
+ .wd-btn{padding:10px 14px;font-size:13.5px;white-space:nowrap}
+ .word-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+ .word-tile{
+  border:none;border-radius:14px;background:#f8faff;box-shadow:0 4px 0 #e7ebf3;padding:9px 6px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;transition:.15s;min-width:0;
+ }
+ .word-tile.active{background:#E4F1FF;box-shadow:0 4px 0 #b7d8fb}
+ .word-tile:active{transform:translateY(2px)}
+ .wt-emoji{font-size:20px;line-height:1}
+ .wt-word{font-size:11.5px;color:#4a4f63;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+ /* ===== 单词：分级 / 拼写 / 短句 ===== */
+ .w-levels{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .w-levels::-webkit-scrollbar{display:none}
+ .w-level{
+  flex:none;border:1.5px solid #cfe3ff;background:#fff;color:#3b6fb0;border-radius:999px;
+  padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;touch-action:manipulation;
+ }
+ .w-level.on{background:linear-gradient(135deg,#7ec8ff,#4d96ff);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(77,150,255,.35)}
+ .word-detail{flex-wrap:wrap}
+ .word-detail .w-actions{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px}
+ .w-actions .btn{padding:10px 14px;font-size:13.5px}
+ .w-spell{margin-top:14px;background:linear-gradient(160deg,#F3FAFF,#fff);border:1.5px solid #dceeff;border-radius:18px;padding:14px}
+ .w-spell-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:12.5px;color:#6f8fae}
+ .w-spell-title{font-weight:800;color:#2b5b8c;font-size:14.5px}
+ .w-slots{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+ .w-slot{
+  width:42px;height:46px;border-radius:12px;border:2px dashed #9ec7ef;background:#fff;
+  display:flex;align-items:center;justify-content:center;font-family:'Baloo 2',sans-serif;
+  font-size:24px;font-weight:800;color:#2b3a4b;cursor:pointer;touch-action:manipulation;
+ }
+ .w-slot.filled{border-style:solid;border-color:#4d96ff;background:#eef6ff}
+ .w-slot.right{border-color:#35c68a;background:#e3f8ee;color:#147a4b}
+ .w-slot.wrong{border-color:#ef6a6a;background:#ffeaea;animation:shake .35s}
+ .w-letters{display:flex;flex-wrap:wrap;gap:8px}
+ .w-ltr{
+  width:44px;height:44px;border:none;border-radius:12px;background:#fff;box-shadow:0 4px 0 #d8e2f2;
+  font-family:'Baloo 2',sans-serif;font-size:22px;font-weight:800;color:#3b557a;cursor:pointer;touch-action:manipulation;
+ }
+ .w-ltr:active{transform:translateY(3px);box-shadow:0 1px 0 #d8e2f2}
+ .w-ltr.used{visibility:hidden}
+ .w-spell-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+ .w-spell-foot .btn{padding:9px 13px;font-size:13px}
+ .w-spell-fb{min-height:22px;margin-top:8px;font-size:13.5px;font-weight:700;color:#4a4f63}
+ .trace-msg{min-height:20px;margin:8px 0 0;text-align:center;font-size:13.5px;font-weight:700;color:#e06a3a}
+ .w-sentence{margin-top:14px;background:linear-gradient(150deg,#FFF7E8,#fff);border:1.5px solid #ffe3b3;border-radius:18px;padding:14px 16px}
+ .w-sent-en{font-family:'Baloo 2','Noto Sans SC',sans-serif;font-size:clamp(17px,4.6vw,21px);font-weight:800;color:#6b4a12;line-height:1.55}
+ .w-sent-zh{margin-top:6px;font-size:13.5px;color:#96713a;line-height:1.6}
+ .w-sent-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+ .w-sent-btns .btn{padding:9px 14px;font-size:13px}
+ @media (max-width:560px){
+  .w-slot{width:36px;height:42px;font-size:21px}
+  .w-ltr{width:40px;height:40px;font-size:19px}
+ }
+
+
+}
