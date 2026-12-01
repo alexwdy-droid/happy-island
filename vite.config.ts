@@ -41,14 +41,16 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        // 大体积静态数据与音频不放进首屏预缓存，而是按需首次加载后永久缓存（CacheFirst）
-        globIgnores: ['data/**', 'audio/**'],
+        // 大体积静态数据、音频与绘本配图不放进首屏预缓存，而是按需首次加载后永久缓存（CacheFirst）
+        globIgnores: ['data/**', 'audio/**', 'images/**'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/data\//, /^\/audio\//, /^\/__auth\//, /^\/api\//],
+        navigateFallbackDenylist: [/^\/data\//, /^\/audio\//, /^\/images\//, /^\/__auth\//, /^\/api\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) =>
-              url.pathname.startsWith('/data/') || url.pathname.startsWith('/audio/'),
+              url.pathname.startsWith('/data/') ||
+              url.pathname.startsWith('/audio/') ||
+              url.pathname.startsWith('/images/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'island-media-data-v1',

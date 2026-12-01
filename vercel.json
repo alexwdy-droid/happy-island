@@ -9,7 +9,7 @@
   ],
   "headers": [
     {
-      "source": "/(data|audio)/(.*)",
+      "source": "/(data|audio|images)/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]

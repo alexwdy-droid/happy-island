@@ -5,6 +5,7 @@ import { speakRichJaParts as speakJaParts } from '../../core/aiTts';
 import { clearAppTimers, scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
 import { recordEvent, recordWrong } from '../../core/telemetry';
+import { createTrainsController } from './trainsView';
 
 /* ===================== 日语：平假名 · 片假名 · 词语短句 ===================== */
 const HIRA_DATA = [
@@ -102,6 +103,8 @@ export function mount(root) {
 const kaLearnEl = document.getElementById('kataLearn');
 const kaListenEl = document.getElementById('kataListen');
 const kaWordsEl = document.getElementById('kataWords');
+const kaTrainsEl = document.getElementById('kataTrains');
+const trainsCtrl = kaTrainsEl ? createTrainsController(kaTrainsEl) : null;
 const kaDetail = document.getElementById('kaDetail');
 const kaGrid = document.getElementById('kaGrid');
 const kaStage = document.getElementById('kaStage');
@@ -410,8 +413,10 @@ function setKaMode(m){
   kaLearnEl.hidden = m !== 'learn';
   kaListenEl.hidden = m !== 'listen';
   kaWordsEl.hidden = m !== 'words';
+  if (kaTrainsEl) kaTrainsEl.hidden = m !== 'trains';
   if (m === 'learn'){ renderKaGrid(); updateKaDetail(); }
   else if (m === 'listen') kaIntro();
+  else if (m === 'trains') trainsCtrl?.render();
   else renderKaWords();
 }
 
@@ -420,6 +425,7 @@ function setKaMode(m){
     const t = e.target.closest('[data-act]');
     if (!t || !root.contains(t)) return;
     const act = t.dataset.act;
+    if (trainsCtrl && trainsCtrl.handleAction(act, t)) return;
     switch (act) {
     case 'kata-mode': {
       setKaMode(t.dataset.mode);
