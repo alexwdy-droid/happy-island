@@ -1,6 +1,13 @@
 import { metric } from '@vercel/functions';
 import { checkParentPin, ensureSchema, getSql, isDbConfigured, jsonResponse } from './_lib/db.js';
 
+type RangeKey = '7' | '30' | '90' | 'all';
+
+function parseRange(raw: string | null): RangeKey {
+  if (raw === '7' || raw === '30' || raw === '90' || raw === 'all') return raw;
+  return '30';
+}
+
 export async function GET(request: Request): Promise<Response> {
   const startMs = Date.now();
   const pin = checkParentPin(request);
@@ -12,35 +19,75 @@ export async function GET(request: Request): Promise<Response> {
     return jsonResponse({ ok: true, configured: false, requiresPin: false });
   }
 
+  const url = new URL(request.url);
+  const range = parseRange(url.searchParams.get('range'));
+  const daysNum = range === 'all' ? null : Number(range);
+
   try {
     await ensureSchema();
     const sql = getSql();
 
-    const [snapshotRows, recentEvents, wrongItems, statsRows, activeDaysRows, todayRows] = await Promise.all([
+    const statsQuery =
+      daysNum === null
+        ? sql`
+            SELECT module, COUNT(*)::int AS count, COALESCE(SUM(stars), 0)::int AS stars
+            FROM learning_events
+            GROUP BY module
+            ORDER BY count DESC
+          `
+        : sql`
+            SELECT module, COUNT(*)::int AS count, COALESCE(SUM(stars), 0)::int AS stars
+            FROM learning_events
+            WHERE created_at >= NOW() - (${daysNum} * INTERVAL '1 day')
+            GROUP BY module
+            ORDER BY count DESC
+          `;
+
+    const rangeActiveDaysQuery =
+      daysNum === null
+        ? sql`
+            SELECT COUNT(DISTINCT DATE(created_at AT TIME ZONE 'Asia/Shanghai'))::int AS active_days,
+                   COUNT(*)::int AS total_events
+            FROM learning_events
+          `
+        : sql`
+            SELECT COUNT(DISTINCT DATE(created_at AT TIME ZONE 'Asia/Shanghai'))::int AS active_days,
+                   COUNT(*)::int AS total_events
+            FROM learning_events
+            WHERE created_at >= NOW() - (${daysNum} * INTERVAL '1 day')
+          `;
+
+    const eventsQuery =
+      daysNum === null
+        ? sql`
+            SELECT id, created_at, module, action, title, score, total, stars, detail
+            FROM learning_events
+            ORDER BY created_at DESC
+            LIMIT 200
+          `
+        : sql`
+            SELECT id, created_at, module, action, title, score, total, stars, detail
+            FROM learning_events
+            WHERE created_at >= NOW() - (${daysNum} * INTERVAL '1 day')
+            ORDER BY created_at DESC
+            LIMIT 200
+          `;
+
+    const [snapshotRows, recentEvents, wrongItems, statsRows, rangeRows, allTimeRows, todayRows] = await Promise.all([
       sql`SELECT stars, best_scores, essay_works, essay_favs, updated_at FROM progress_snapshots WHERE profile_id = 'dengdeng' LIMIT 1`,
-      sql`
-        SELECT id, created_at, module, action, title, score, total, stars, detail
-        FROM learning_events
-        ORDER BY created_at DESC
-        LIMIT 60
-      `,
+      eventsQuery,
       sql`
         SELECT id, module, category, question, correct_answer, last_user_answer, wrong_count, mastered, last_wrong_at
         FROM wrong_items
         ORDER BY mastered ASC, wrong_count DESC, last_wrong_at DESC
-        LIMIT 200
+        LIMIT 300
       `,
+      statsQuery,
+      rangeActiveDaysQuery,
       sql`
-        SELECT module, COUNT(*)::int AS count, COALESCE(SUM(stars), 0)::int AS stars
+        SELECT COUNT(DISTINCT DATE(created_at AT TIME ZONE 'Asia/Shanghai'))::int AS total_active_days,
+               COUNT(*)::int AS total_events_all
         FROM learning_events
-        WHERE created_at >= NOW() - INTERVAL '7 days'
-        GROUP BY module
-        ORDER BY count DESC
-      `,
-      sql`
-        SELECT COUNT(DISTINCT DATE(created_at AT TIME ZONE 'Asia/Shanghai'))::int AS active_days
-        FROM learning_events
-        WHERE created_at >= NOW() - INTERVAL '7 days'
       `,
       sql`
         SELECT COUNT(*)::int AS today_count, COALESCE(SUM(stars), 0)::int AS today_stars
@@ -60,23 +107,27 @@ export async function GET(request: Request): Promise<Response> {
     const unmasteredCount = wrongItems.filter((w) => !w.mastered).length;
     const masteredCount = wrongItems.filter((w) => w.mastered).length;
 
-    metric('parent_dashboard.view', 1, { status: 'ok' });
+    metric('parent_dashboard.view', 1, { status: 'ok', range });
     metric('parent_dashboard.duration_ms', Date.now() - startMs);
 
     return jsonResponse({
       ok: true,
       configured: true,
       requiresPin: pin.required,
+      range,
       summary: {
         stars: Number(snap.stars || 0),
         todayCount: Number(todayRows[0]?.today_count || 0),
         todayStars: Number(todayRows[0]?.today_stars || 0),
-        activeDays7d: Number(activeDaysRows[0]?.active_days || 0),
+        rangeActiveDays: Number(rangeRows[0]?.active_days || 0),
+        rangeEvents: Number(rangeRows[0]?.total_events || 0),
+        totalActiveDays: Number(allTimeRows[0]?.total_active_days || 0),
+        totalEventsAll: Number(allTimeRows[0]?.total_events_all || 0),
         unmasteredWrong: unmasteredCount,
         masteredWrong: masteredCount,
         updatedAt: snap.updated_at,
         bestScores: snap.best_scores || {},
-        moduleStats7d: statsRows,
+        moduleStats: statsRows,
       },
       recentEvents,
       wrongItems,

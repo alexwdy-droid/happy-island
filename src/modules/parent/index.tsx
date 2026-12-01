@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { speakJa, speakSeq, speakZh } from '../../core/speech';
 import './parent.css';
 
+type RangeKey = '7' | '30' | '90' | 'all';
+
 interface LearningEvent {
   id: number;
   created_at: string;
@@ -49,22 +51,33 @@ interface ModuleStat {
 interface ParentData {
   configured: boolean;
   requiresPin?: boolean;
+  range?: RangeKey;
   summary?: {
     stars: number;
     todayCount: number;
     todayStars: number;
-    activeDays7d: number;
+    rangeActiveDays: number;
+    rangeEvents: number;
+    totalActiveDays: number;
+    totalEventsAll: number;
     unmasteredWrong: number;
     masteredWrong: number;
     updatedAt: string | null;
     bestScores: Record<string, number>;
-    moduleStats7d: ModuleStat[];
+    moduleStats: ModuleStat[];
   };
   recentEvents?: LearningEvent[];
   wrongItems?: WrongItem[];
   essayWorks?: EssayWork[];
   essayFavs?: EssayFav[];
 }
+
+const RANGE_OPTIONS: Array<{ key: RangeKey; label: string }> = [
+  { key: '7', label: '近 7 天' },
+  { key: '30', label: '近 30 天' },
+  { key: '90', label: '近 90 天' },
+  { key: 'all', label: '全部历史' },
+];
 
 const MODULE_LABELS: Record<string, string> = {
   hanzi: '🈶 汉字',
@@ -127,53 +140,64 @@ export default function ParentDashboard() {
   const [needPin, setNeedPin] = useState(false);
   const [pinError, setPinError] = useState('');
 
+  const [range, setRange] = useState<RangeKey>('30');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [data, setData] = useState<ParentData | null>(null);
 
   const [tab, setTab] = useState<TabKey>('wrong');
   const [modFilter, setModFilter] = useState<string>('all');
+  const [timelineMod, setTimelineMod] = useState<string>('all');
   const [onlyUnmastered, setOnlyUnmastered] = useState(true);
 
-  const fetchData = useCallback(async (overridePin?: string) => {
-    setLoading(true);
-    setError('');
-    setPinError('');
-    const activePin = overridePin !== undefined ? overridePin : pin;
-    try {
-      const headers: Record<string, string> = {};
-      if (activePin) headers['x-parent-pin'] = activePin;
-      const res = await fetch('/api/parent', {
-        cache: 'no-store',
-        credentials: 'same-origin',
-        headers,
-      });
-      if (res.status === 401) {
-        const body = (await res.json().catch(() => ({}))) as { requiresPin?: boolean };
-        if (body.requiresPin) {
-          setNeedPin(true);
-          if (activePin) setPinError('家长密码不对，请重试');
-          setLoading(false);
-          return;
+  const fetchData = useCallback(
+    async (overridePin?: string, overrideRange?: RangeKey) => {
+      setLoading(true);
+      setError('');
+      setPinError('');
+      const activePin = overridePin !== undefined ? overridePin : pin;
+      const activeRange = overrideRange !== undefined ? overrideRange : range;
+      try {
+        const headers: Record<string, string> = {};
+        if (activePin) headers['x-parent-pin'] = activePin;
+        const res = await fetch(`/api/parent?range=${activeRange}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers,
+        });
+        if (res.status === 401) {
+          const body = (await res.json().catch(() => ({}))) as { requiresPin?: boolean };
+          if (body.requiresPin) {
+            setNeedPin(true);
+            if (activePin) setPinError('家长密码不对，请重试');
+            setLoading(false);
+            return;
+          }
         }
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = (await res.json()) as ParentData;
+        setNeedPin(false);
+        if (activePin) sessionStorage.setItem(PIN_SESSION_KEY, activePin);
+        setData(json);
+      } catch {
+        setError('暂时无法连接云端学习记录，请确认已部署到 Vercel 且网络连接正常。');
+      } finally {
+        setLoading(false);
       }
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const json = (await res.json()) as ParentData;
-      setNeedPin(false);
-      if (activePin) sessionStorage.setItem(PIN_SESSION_KEY, activePin);
-      setData(json);
-    } catch {
-      setError('暂时无法连接云端学习记录，请确认已部署到 Vercel 且网络连接正常。');
-    } finally {
-      setLoading(false);
-    }
-  }, [pin]);
+    },
+    [pin, range],
+  );
 
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
+
+  const handleRangeChange = (nextRange: RangeKey) => {
+    setRange(nextRange);
+    void fetchData(undefined, nextRange);
+  };
 
   const handleToggleMastered = async (item: WrongItem) => {
     const nextVal = !item.mastered;
@@ -248,10 +272,18 @@ export default function ParentDashboard() {
     });
   }, [data?.wrongItems, modFilter, onlyUnmastered]);
 
+  const filteredEvents = useMemo(() => {
+    const list = data?.recentEvents || [];
+    if (timelineMod === 'all') return list;
+    return list.filter((ev) => ev.module === timelineMod);
+  }, [data?.recentEvents, timelineMod]);
+
   const maxModuleCount = useMemo(() => {
-    const stats = data?.summary?.moduleStats7d || [];
+    const stats = data?.summary?.moduleStats || [];
     return Math.max(1, ...stats.map((s) => s.count));
-  }, [data?.summary?.moduleStats7d]);
+  }, [data?.summary?.moduleStats]);
+
+  const activeRangeLabel = RANGE_OPTIONS.find((r) => r.key === range)?.label || '近 30 天';
 
   return (
     <section className="screen active" id="screen-parent">
@@ -259,7 +291,7 @@ export default function ParentDashboard() {
         <div className="pd-head">
           <div>
             <h2>📊 家长看板 & 错题本</h2>
-            <p className="pd-sub">日本 ↔ 国内实时同步 · 随时查看等等的练习记录、错题和作文</p>
+            <p className="pd-sub">所有记录永久云端保存 · 随时切换 7 天 / 30 天 / 90 天 / 全部历史</p>
           </div>
           {!needPin && (
             <button type="button" className="btn ghost" onClick={() => void fetchData()} disabled={loading}>
@@ -267,6 +299,21 @@ export default function ParentDashboard() {
             </button>
           )}
         </div>
+
+        {!needPin && data?.configured && (
+          <div className="pd-chips" role="group" aria-label="统计周期">
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                className={`pd-chip${range === opt.key ? ' on' : ''}`}
+                onClick={() => handleRangeChange(opt.key)}
+              >
+                📅 {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {needPin ? (
           <form
@@ -320,15 +367,17 @@ export default function ParentDashboard() {
               </div>
               <div className="pd-kpi">
                 <div className="pd-kpi-val ok">{data.summary.todayCount}</div>
-                <div className="pd-kpi-lab">今日练习次数（+{data.summary.todayStars}⭐）</div>
+                <div className="pd-kpi-lab">今日练习（+{data.summary.todayStars}⭐）</div>
               </div>
               <div className="pd-kpi">
                 <div className="pd-kpi-val warn">{data.summary.unmasteredWrong}</div>
                 <div className="pd-kpi-lab">待巩固错题</div>
               </div>
               <div className="pd-kpi">
-                <div className="pd-kpi-val">{data.summary.activeDays7d} 天</div>
-                <div className="pd-kpi-lab">近 7 天活跃天数</div>
+                <div className="pd-kpi-val">{data.summary.rangeActiveDays} 天</div>
+                <div className="pd-kpi-lab">
+                  {activeRangeLabel}活跃（累计 {data.summary.totalActiveDays} 天）
+                </div>
               </div>
             </div>
 
@@ -441,29 +490,45 @@ export default function ParentDashboard() {
             )}
 
             {tab === 'timeline' && (
-              <div className="pd-list">
-                {!data.recentEvents?.length ? (
-                  <div className="pd-empty">还没有学习动态，孩子打开学习岛做完练习后会实时显示在这里！</div>
-                ) : (
-                  data.recentEvents.map((ev) => (
-                    <div key={ev.id} className="pd-item">
-                      <div className="pd-item-top">
-                        <div className="pd-badges">
-                          <span className="pd-badge">{MODULE_LABELS[ev.module] || ev.module}</span>
-                          {ev.score !== null && ev.total !== null && (
-                            <span className="pd-badge done">
-                              得分 {ev.score} / {ev.total}
-                            </span>
-                          )}
-                          {ev.stars > 0 && <span className="pd-badge">+{ev.stars} ⭐</span>}
+              <div>
+                <div className="pd-filters">
+                  <div className="pd-chips">
+                    {['all', 'hanzi', 'pinyin', 'essay', 'word', 'letters', 'phonics', 'math', 'kata'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`pd-chip${timelineMod === m ? ' on' : ''}`}
+                        onClick={() => setTimelineMod(m)}
+                      >
+                        {m === 'all' ? '全部学科' : MODULE_LABELS[m]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="pd-list">
+                  {filteredEvents.length === 0 ? (
+                    <div className="pd-empty">{activeRangeLabel}内暂无该学科记录。</div>
+                  ) : (
+                    filteredEvents.map((ev) => (
+                      <div key={ev.id} className="pd-item">
+                        <div className="pd-item-top">
+                          <div className="pd-badges">
+                            <span className="pd-badge">{MODULE_LABELS[ev.module] || ev.module}</span>
+                            {ev.score !== null && ev.total !== null && (
+                              <span className="pd-badge done">
+                                得分 {ev.score} / {ev.total}
+                              </span>
+                            )}
+                            {ev.stars > 0 && <span className="pd-badge">+{ev.stars} ⭐</span>}
+                          </div>
+                          <span className="pd-time">{formatDualTime(ev.created_at)}</span>
                         </div>
-                        <span className="pd-time">{formatDualTime(ev.created_at)}</span>
+                        <div className="pd-q">{ev.title}</div>
+                        {ev.detail && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{ev.detail}</div>}
                       </div>
-                      <div className="pd-q">{ev.title}</div>
-                      {ev.detail && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{ev.detail}</div>}
-                    </div>
-                  ))
-                )}
+                    ))
+                  )}
+                </div>
               </div>
             )}
 
@@ -517,11 +582,13 @@ export default function ParentDashboard() {
             {tab === 'scores' && (
               <div className="pd-list">
                 <div className="pd-item">
-                  <div className="pd-q">📈 近 7 天各科活跃分布</div>
-                  {!data.summary.moduleStats7d.length ? (
-                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>近 7 天暂无记录</div>
+                  <div className="pd-q">
+                    📈 {activeRangeLabel}各科活跃分布（共 {data.summary.rangeEvents} 次，历史总计 {data.summary.totalEventsAll} 次）
+                  </div>
+                  {!data.summary.moduleStats.length ? (
+                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>{activeRangeLabel}暂无记录</div>
                   ) : (
-                    data.summary.moduleStats7d.map((s) => (
+                    data.summary.moduleStats.map((s) => (
                       <div key={s.module} className="pd-bar-row">
                         <span className="pd-bar-label">{MODULE_LABELS[s.module] || s.module}</span>
                         <div className="pd-bar-track">
