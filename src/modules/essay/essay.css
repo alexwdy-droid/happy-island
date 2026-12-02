@@ -1,5 +1,14 @@
 @layer modules {
  /* ===== 小学作文工坊 ===== */
+ .es-grade-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 0 10px}
+ .es-grade-btn{border:1.5px solid #E3D6FA;background:#FAF8FF;color:#5B35B5;border-radius:12px;padding:8px 4px;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s}
+ .es-grade-btn:active{transform:scale(.96)}
+ .es-grade-btn.on{background:linear-gradient(135deg,#9B7BEA,#7247D6);border-color:transparent;color:#fff;box-shadow:0 4px 10px rgba(114,71,214,.26)}
+ .es-grade-meta{background:linear-gradient(135deg,#F7F2FF,#FFF9F0);border:1.5px solid #E6DBFA;border-radius:14px;padding:9px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:4px}
+ .es-gm-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ .es-gm-tag{font-size:12px;font-weight:900;color:#5B35B5;background:#ECE2FF;padding:2px 9px;border-radius:999px}
+ .es-gm-words{font-size:12px;font-weight:800;color:#9A5B13;background:#FFF0D4;padding:2px 9px;border-radius:999px}
+ .es-gm-tip{font-size:12.5px;line-height:1.55;color:#4f4668;font-weight:600}
  #esModes{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;width:100%;border-radius:18px;padding:5px;margin:0 0 14px}
  #esModes button{font-family:inherit;font-size:13px;padding:9px 4px;border-radius:13px;white-space:nowrap}
  #esModes button.on{background:#EFE6FF;color:#5B35B5}

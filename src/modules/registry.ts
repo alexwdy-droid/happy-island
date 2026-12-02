@@ -36,7 +36,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'essay',
     title: '小学作文工坊',
-    subtitle: '扩句 · 好词 · 搭积木 · 写电车',
+    subtitle: '2-6年级分层 · 扩句 · 好词 · 搭积木 · 写电车',
     icon: '✍️',
     colors: ['#F1E8FF', '#D4B8FF'],
     component: lazy(() => import('./essay')),
