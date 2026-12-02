@@ -79,5 +79,30 @@
  .es-q-opt.right{background:#E3F8EE;border-color:#53C892;color:#146E46}
  .es-q-opt.wrong{background:#FFEAEA;border-color:#EF8383;color:#B83232;animation:shake .38s}
 
+ /* ===== 课本词库 & 作文搭积木用词小助手 ===== */
+ .es-tb-toolbar{background:#FAF8FF;border:1.5px solid #E5DCFA;border-radius:16px;padding:11px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+ .es-tb-pills{display:flex;flex-wrap:wrap;gap:6px}
+ .es-tb-pill{border:1.5px solid #E2D6FA;background:#fff;color:#5B35B5;border-radius:999px;padding:5px 11px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+ .es-tb-pill.on{background:#7C4FE0;border-color:#7C4FE0;color:#fff}
+ .es-tb-search{padding:8px 12px}
+ .es-tb-summary{font-size:12.5px;color:#6f6885;font-weight:700;margin:2px 2px 8px}
+ .es-tb-summary b{color:#5B35B5}
+ .es-tb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+ .es-tb-card{background:#fff;border:1.5px solid #E8E0FA;border-radius:13px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+ .es-tb-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+ .es-tb-word{font-size:15.5px;font-weight:800;color:#452691;line-height:1.25}
+ .es-tb-py{font-size:11px;font-weight:700;color:#8e84ab}
+
+ .es-tb-helper{background:linear-gradient(145deg,#F4F9FF,#F8F4FF);border:1.5px solid #D6E4FA;border-radius:16px;padding:11px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+ .es-tb-helper-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+ .es-tb-helper-head b{font-size:13.5px;color:#274B87}
+ .es-tb-helper-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+ .es-tb-target{font-size:11.5px;font-weight:800;color:#1D5FA7;background:#E3F1FF;padding:3px 8px;border-radius:999px}
+ .es-tb-ins-row,.es-tb-fav-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+ .es-tb-fav-row{padding-top:6px;border-top:1px dashed #D8E2F4}
+ .es-tb-fav-lab{font-size:11.5px;font-weight:800;color:#9A5B13}
+ .es-tb-ins-chip{border:1px solid #C2D8F9;background:#fff;color:#214E8E;border-radius:999px;padding:5px 10px;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:transform .12s,background .14s}
+ .es-tb-ins-chip:active{transform:scale(.95)}
+ .es-tb-ins-chip.fav{border-color:#F3CF86;background:#FFFBF0;color:#9A5B13}
 
 }

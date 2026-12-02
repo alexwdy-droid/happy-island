@@ -4,6 +4,7 @@ import { showVoiceTip, stopAllSpeech } from '../../core/speech';
 import { speakRichZh as speakZh } from '../../core/aiTts';
 import { clearAppTimers, scheduleTask } from '../../core/timers';
 import { escAttr, scrollCardIntoView, shuffle } from '../../core/dom';
+import { getCachedGradeHanzi, loadGradeHanzi } from '../../core/hanziData';
 import { recordEvent, recordWrong, syncSnapshot } from '../../core/telemetry';
 import { ESSAY_GRADE_DATA, ESSAY_GRADES } from './essayGradeData';
 
@@ -41,6 +42,53 @@ export function mount(root) {
   let esExpSteps = [true, true, true, true];
   let esBankCat = 'upgrade';
   let esGenre = Object.keys(ESSAY_GRADE_DATA[esGrade].genres)[0];
+
+  /* 课本词库状态（按年级按需加载人教版 hanzi-g2..g6.json） */
+  let esTbTerm = '上';
+  let esTbT1Only = true;
+  let esTbQuery = '';
+  let esTbLimit = 36;
+  let esTbLoading = false;
+  let esTbBatchSeed = 0;
+  let esActivePart = 0;
+  let alive = true;
+
+  function extractTextbookWords(grade, term, t1Only) {
+    const raw = getCachedGradeHanzi(grade);
+    if (!raw || !raw.length) return null;
+    const seen = new Set();
+    const out = [];
+    for (const h of raw) {
+      if (h.term !== term) continue;
+      if (t1Only && h.t !== '1') continue;
+      const words = Array.isArray(h.words) ? h.words : [];
+      for (const w of words) {
+        const clean = String(w || '').trim();
+        if (clean.length < 2 || clean.length > 4 || seen.has(clean)) continue;
+        seen.add(clean);
+        out.push({ w: clean, c: h.c, py: h.py, term: h.term, t: h.t });
+      }
+    }
+    return out;
+  }
+
+  function ensureGradeHanziLoaded(grade) {
+    if (getCachedGradeHanzi(grade)) return;
+    esTbLoading = true;
+    loadGradeHanzi(grade)
+      .then(() => {
+        esTbLoading = false;
+        if (!alive || grade !== esGrade) return;
+        if (esMode === 'bank' && esBankCat === 'textbook') renderEsBank();
+        else if (esMode === 'build') renderBuildHelperDom();
+      })
+      .catch(() => {
+        esTbLoading = false;
+        if (!alive) return;
+        if (esMode === 'bank' && esBankCat === 'textbook') renderEsBank();
+        else if (esMode === 'build') renderBuildHelperDom();
+      });
+  }
 
   function getPack() {
     return ESSAY_GRADE_DATA[esGrade] || ESSAY_GRADE_DATA[2];
@@ -224,19 +272,141 @@ export function mount(root) {
     renderEsBank();
   }
 
+  function buildTextbookListHtml() {
+    const pack = getPack();
+    const favSet = new Set(esGetFavs().map((x) => x.w));
+    const all = extractTextbookWords(esGrade, esTbTerm, esTbT1Only);
+    if (all === null) {
+      return (
+        '<div class="es-stage" style="text-align:center"><div style="font-size:28px">📚</div><div class="es-wdesc" style="margin-top:6px">' +
+        (esTbLoading
+          ? '正在加载' + escHtml(pack.label) + '人教版课本词库…'
+          : '课本词库加载中，请稍候…') +
+        '</div></div>'
+      );
+    }
+    const q = esTbQuery.trim();
+    const matched = q ? all.filter((it) => it.w.includes(q) || it.c.includes(q)) : all;
+    const slice = matched.slice(0, esTbLimit);
+    const kindLabel = esTbT1Only ? '一类会写词' : '全部课本词';
+
+    if (!slice.length) {
+      return (
+        '<div class="es-stage" style="text-align:center"><div class="es-wdesc">没有找到包含「' +
+        escHtml(q) +
+        '」的' +
+        escHtml(pack.label + esTbTerm + '册' + kindLabel) +
+        '，可以切换上下册或关闭“仅一类词”再找找哦！</div></div>'
+      );
+    }
+
+    return (
+      '<div class="es-tb-summary">' +
+      escHtml(pack.label + esTbTerm + '册 · ' + kindLabel) +
+      '：' +
+      (q ? '找到 <b>' + matched.length + '</b> 个相关词' : '共 <b>' + matched.length + '</b> 个词') +
+      '（显示前 ' +
+      slice.length +
+      ' 个）</div>' +
+      '<div class="es-tb-grid">' +
+      slice
+        .map((it) => {
+          const isFav = favSet.has(it.w);
+          const desc =
+            pack.label +
+            it.term +
+            '册课本词（' +
+            (it.t === '1' ? '一类字' : '二类字') +
+            '「' +
+            it.c +
+            '」' +
+            it.py +
+            '）';
+          const ex = '试着在「作文搭积木」里用上「' + it.w + '」造一句生动的话吧！';
+          return (
+            '<div class="es-tb-card">' +
+            '<div class="es-tb-main">' +
+            '<span class="es-tb-word">' +
+            escHtml(it.w) +
+            '</span>' +
+            '<span class="es-tb-py">' +
+            escHtml(it.c + ' ' + it.py) +
+            '</span>' +
+            '</div>' +
+            '<div class="es-wbtns">' +
+            '<button class="es-mini" data-act="es-say-text" data-txt="' +
+            escAttr(it.w) +
+            '" title="朗读">🔊</button>' +
+            '<button class="es-mini' +
+            (isFav ? ' fav' : '') +
+            '" data-act="es-fav" data-w="' +
+            escAttr(it.w) +
+            '" data-d="' +
+            escAttr(desc) +
+            '" data-ex="' +
+            escAttr(ex) +
+            '" title="收藏到灵感本">' +
+            (isFav ? '★' : '☆') +
+            '</button>' +
+            '</div>' +
+            '</div>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      (matched.length > slice.length
+        ? '<div class="es-actions" style="justify-content:center"><button class="btn ghost" data-act="es-tb-more">👇 再多看 36 个课本词（剩余 ' +
+          (matched.length - slice.length) +
+          ' 个）</button></div>'
+        : '')
+    );
+  }
+
   function renderEsBank() {
     const pack = getPack();
     const favs = esGetFavs();
     const favSet = new Set(favs.map((x) => x.w));
     const cats = [
       { id: 'upgrade', label: esGrade === 2 ? '🔄 叠词与生动词' : '🔄 普通词升级' },
+      { id: 'textbook', label: '📚 课本词库' },
       { id: 'nature', label: esGrade >= 6 ? '🌿 环境烘托' : '🌿 写景四季' },
       { id: 'person', label: esGrade === 5 ? '🔎 说明与表达' : esGrade === 6 ? '🧭 写作技法' : '😊 写人写物' },
       { id: 'openclose', label: '✨ 开头与结尾' },
       { id: 'fav', label: '⭐ 灵感本(' + favs.length + ')' },
     ];
     let content = '';
-    if (esBankCat === 'fav') {
+    if (esBankCat === 'textbook') {
+      ensureGradeHanziLoaded(esGrade);
+      content =
+        '<div class="es-tb-toolbar">' +
+        '<div class="es-tb-pills">' +
+        '<button type="button" class="es-tb-pill' +
+        (esTbTerm === '上' ? ' on' : '') +
+        '" data-act="es-tb-term" data-term="上">' +
+        escHtml(pack.label) +
+        '上册</button>' +
+        '<button type="button" class="es-tb-pill' +
+        (esTbTerm === '下' ? ' on' : '') +
+        '" data-act="es-tb-term" data-term="下">' +
+        escHtml(pack.label) +
+        '下册</button>' +
+        '<button type="button" class="es-tb-pill' +
+        (esTbT1Only ? ' on' : '') +
+        '" data-act="es-tb-t1" data-t1="1">一类会写词</button>' +
+        '<button type="button" class="es-tb-pill' +
+        (!esTbT1Only ? ' on' : '') +
+        '" data-act="es-tb-t1" data-t1="0">全部课本词</button>' +
+        '</div>' +
+        '<input type="search" class="es-input es-tb-search" id="esTbSearch" placeholder="🔍 搜索' +
+        escAttr(pack.label) +
+        '课本词语（如：花、雨、春、电）" value="' +
+        escAttr(esTbQuery) +
+        '">' +
+        '</div>' +
+        '<div id="esTbList">' +
+        buildTextbookListHtml() +
+        '</div>';
+    } else if (esBankCat === 'fav') {
       if (!favs.length) {
         content =
           '<div class="es-stage" style="text-align:center"><div style="font-size:36px">📓</div><div style="font-weight:800;margin-top:6px;color:#522FA8">灵感本还是空的</div><div class="es-wdesc" style="margin-top:4px">在前面几个分类里，看到喜欢的词语点「☆ 收藏」，写作文时就能随时翻看啦！</div></div>';
@@ -388,9 +558,82 @@ export function mount(root) {
     return genres[esGenre];
   }
 
+  function buildTextbookHelperHtml() {
+    const pack = getPack();
+    const all = extractTextbookWords(esGrade, esTbTerm, true);
+    const favs = esGetFavs().slice(0, 6);
+    const batchSize = 12;
+    let chipsHtml = '';
+    if (all === null) {
+      chipsHtml = '<span class="es-wdesc">正在加载' + escHtml(pack.label) + '课本会写词语…</span>';
+    } else if (!all.length) {
+      chipsHtml = '<span class="es-wdesc">当前学期暂无课本词语</span>';
+    } else {
+      const start = (esTbBatchSeed * batchSize) % all.length;
+      const batch = [];
+      for (let i = 0; i < Math.min(batchSize, all.length); i++) {
+        batch.push(all[(start + i) % all.length]);
+      }
+      chipsHtml = batch
+        .map(
+          (it) =>
+            '<button type="button" class="es-tb-ins-chip" data-act="es-tb-insert" data-w="' +
+            escAttr(it.w) +
+            '">➕ ' +
+            escHtml(it.w) +
+            '</button>',
+        )
+        .join('');
+    }
+    const favHtml = favs.length
+      ? '<div class="es-tb-fav-row"><span class="es-tb-fav-lab">⭐ 灵感本：</span>' +
+        favs
+          .map(
+            (f) =>
+              '<button type="button" class="es-tb-ins-chip fav" data-act="es-tb-insert" data-w="' +
+              escAttr(f.w) +
+              '">➕ ' +
+              escHtml(f.w) +
+              '</button>',
+          )
+          .join('') +
+        '</div>'
+      : '';
+
+    return (
+      '<div class="es-tb-helper-head">' +
+      '<b>📚 ' +
+      escHtml(pack.label + esTbTerm + '册') +
+      '课本词语小助手</b>' +
+      '<div class="es-tb-helper-tools">' +
+      '<span class="es-tb-target" id="esTbTarget">点词插入第 ' +
+      (esActivePart + 1) +
+      ' 段</span>' +
+      '<button type="button" class="es-mini' +
+      (esTbTerm === '上' ? ' fav' : '') +
+      '" data-act="es-tb-term-build" data-term="上">上册</button>' +
+      '<button type="button" class="es-mini' +
+      (esTbTerm === '下' ? ' fav' : '') +
+      '" data-act="es-tb-term-build" data-term="下">下册</button>' +
+      '<button type="button" class="es-mini" data-act="es-tb-shuffle">🎲 换一批</button>' +
+      '</div>' +
+      '</div>' +
+      '<div class="es-tb-ins-row">' +
+      chipsHtml +
+      '</div>' +
+      favHtml
+    );
+  }
+
+  function renderBuildHelperDom() {
+    const box = document.getElementById('esBuildTbHelper');
+    if (box) box.innerHTML = buildTextbookHelperHtml();
+  }
+
   function renderEsBuild() {
     const pack = getPack();
     const g = getActiveGenre();
+    ensureGradeHanziLoaded(esGrade);
     const works = esGetWorks();
     const totalChars = esDraft.parts.reduce((acc, s) => acc + esCountChars(s), 0);
     const isNoteOrLetter = g.id === 'note' || g.id === 'letter';
@@ -503,6 +746,9 @@ export function mount(root) {
       '" value="' +
       escAttr(esDraft.title) +
       '">' +
+      '</div>' +
+      '<div class="es-tb-helper" id="esBuildTbHelper">' +
+      buildTextbookHelperHtml() +
       '</div>' +
       g.steps
         .map(
@@ -786,6 +1032,11 @@ export function mount(root) {
     esExpSteps = [true, true, true, true];
     esGenre = Object.keys(ESSAY_GRADE_DATA[g].genres)[0];
     esDraft.composed = false;
+    esTbQuery = '';
+    esTbLimit = 36;
+    esTbBatchSeed = 0;
+    esActivePart = 0;
+    ensureGradeHanziLoaded(g);
     renderGradeHeader();
     setEsMode(esMode);
   }
@@ -811,12 +1062,29 @@ export function mount(root) {
 
   const onInput = (e) => {
     if (!e.target || !e.target.id) return;
+    if (e.target.id === 'esTbSearch') {
+      esTbQuery = e.target.value;
+      esTbLimit = 60;
+      const listEl = document.getElementById('esTbList');
+      if (listEl) listEl.innerHTML = buildTextbookListHtml();
+      return;
+    }
     if (e.target.id === 'esTitle' || /^esPart[0-3]$/.test(e.target.id)) {
       esSyncDraftFromDom();
       const pack = getPack();
       const total = esDraft.parts.reduce((acc, s) => acc + esCountChars(s), 0);
       const el = document.getElementById('esCharTotal');
       if (el) el.textContent = '已写 ' + total + ' 字 · 目标 ' + pack.targetWords;
+    }
+  };
+
+  const onFocusIn = (e) => {
+    if (!e.target || !e.target.id) return;
+    const m = /^esPart([0-3])$/.exec(e.target.id);
+    if (m) {
+      esActivePart = parseInt(m[1], 10) || 0;
+      const lbl = document.getElementById('esTbTarget');
+      if (lbl) lbl.textContent = '点词插入第 ' + (esActivePart + 1) + ' 段';
     }
   };
 
@@ -872,7 +1140,55 @@ export function mount(root) {
       }
       case 'es-bank-cat': {
         esBankCat = t.dataset.cat;
+        esTbLimit = 36;
         renderEsBank();
+        break;
+      }
+      case 'es-tb-term': {
+        esTbTerm = t.dataset.term === '下' ? '下' : '上';
+        esTbLimit = 36;
+        renderEsBank();
+        break;
+      }
+      case 'es-tb-t1': {
+        esTbT1Only = t.dataset.t1 === '1';
+        esTbLimit = 36;
+        renderEsBank();
+        break;
+      }
+      case 'es-tb-more': {
+        esTbLimit += 36;
+        const listEl = document.getElementById('esTbList');
+        if (listEl) listEl.innerHTML = buildTextbookListHtml();
+        break;
+      }
+      case 'es-tb-term-build': {
+        esTbTerm = t.dataset.term === '下' ? '下' : '上';
+        esTbBatchSeed = 0;
+        renderBuildHelperDom();
+        break;
+      }
+      case 'es-tb-shuffle': {
+        esTbBatchSeed += 1;
+        renderBuildHelperDom();
+        break;
+      }
+      case 'es-tb-insert': {
+        esSyncDraftFromDom();
+        const word = t.dataset.w || '';
+        if (word) {
+          const pIdx = Math.min(3, Math.max(0, esActivePart));
+          esDraft.parts[pIdx] = (esDraft.parts[pIdx] ? esDraft.parts[pIdx] : '') + word;
+          const ta = document.getElementById('esPart' + pIdx);
+          if (ta) {
+            ta.value = esDraft.parts[pIdx];
+            ta.focus();
+          }
+          const pack = getPack();
+          const total = esDraft.parts.reduce((acc, s) => acc + esCountChars(s), 0);
+          const el = document.getElementById('esCharTotal');
+          if (el) el.textContent = '已写 ' + total + ' 字 · 目标 ' + pack.targetWords;
+        }
         break;
       }
       case 'es-say-text': {
@@ -1064,13 +1380,17 @@ export function mount(root) {
   };
 
   root.addEventListener('input', onInput);
+  root.addEventListener('focusin', onFocusIn);
   root.addEventListener('click', onClick);
 
+  ensureGradeHanziLoaded(esGrade);
   renderGradeHeader();
   setEsMode(esMode);
 
   return () => {
+    alive = false;
     root.removeEventListener('input', onInput);
+    root.removeEventListener('focusin', onFocusIn);
     root.removeEventListener('click', onClick);
   };
 }
