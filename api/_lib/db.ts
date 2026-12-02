@@ -4,6 +4,13 @@ import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 let cachedSql: NeonQueryFunction<false, false> | null = null;
 let schemaReadyPromise: Promise<void> | null = null;
 
+/** 不纳入家长看板的模块（爸爸的日语馆、妹妹启蒙屋与巧虎动画影院） */
+export const EXCLUDED_PARENT_MODULES: string[] = ['jp', 'baby', 'shimajiro'];
+
+export function isExcludedParentModule(mod: string): boolean {
+  return EXCLUDED_PARENT_MODULES.includes(mod);
+}
+
 export function getDatabaseUrl(): string | null {
   const url = (process.env.DATABASE_URL || process.env.POSTGRES_URL || '').trim();
   return url || null;

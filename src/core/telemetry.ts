@@ -35,6 +35,13 @@ interface PendingQueue {
 const QUEUE_KEY = 'hi-sync-queue';
 const MAX_QUEUE = 60;
 
+/** 非儿子小学学习模块（爸爸的日语馆、妹妹启蒙屋与巧虎影院），不纳入家长看板统计 */
+export const EXCLUDED_PARENT_MODULES = new Set(['jp', 'baby', 'shimajiro']);
+
+export function isSonTrackedModule(module: string): boolean {
+  return Boolean(module) && !EXCLUDED_PARENT_MODULES.has(module);
+}
+
 let flushTimer: number | null = null;
 let flushing = false;
 let initialized = false;
@@ -46,8 +53,12 @@ function isLocalDev(): boolean {
 function loadQueue(): PendingQueue {
   const q = getJson<Partial<PendingQueue>>(QUEUE_KEY, {});
   return {
-    events: Array.isArray(q.events) ? q.events : [],
-    wrongs: Array.isArray(q.wrongs) ? q.wrongs : [],
+    events: Array.isArray(q.events)
+      ? q.events.filter((ev) => ev && isSonTrackedModule(ev.module))
+      : [],
+    wrongs: Array.isArray(q.wrongs)
+      ? q.wrongs.filter((w) => w && isSonTrackedModule(w.module))
+      : [],
     dirtySnapshot: Boolean(q.dirtySnapshot),
   };
 }
@@ -150,6 +161,7 @@ export async function flushTelemetry(useKeepalive = false): Promise<void> {
 }
 
 export function recordEvent(ev: LearningEventPayload): void {
+  if (!isSonTrackedModule(ev.module)) return;
   const q = loadQueue();
   q.events.push({
     ...ev,
@@ -161,6 +173,7 @@ export function recordEvent(ev: LearningEventPayload): void {
 }
 
 export function recordWrong(item: WrongItemPayload): void {
+  if (!isSonTrackedModule(item.module)) return;
   const q = loadQueue();
   q.wrongs.push(item);
   saveQueue(q);

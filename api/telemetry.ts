@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { metric } from '@vercel/functions';
-import { ensureSchema, getSql, isDbConfigured, jsonResponse } from './_lib/db.js';
+import { ensureSchema, getSql, isDbConfigured, isExcludedParentModule, jsonResponse } from './_lib/db.js';
 
 interface IncomingEvent {
   module?: string;
@@ -66,11 +66,14 @@ export async function POST(request: Request): Promise<Response> {
     const events = Array.isArray(body.events) ? body.events.slice(0, 30) : [];
     const wrongs = Array.isArray(body.wrongs) ? body.wrongs.slice(0, 30) : [];
 
+    let savedEvents = 0;
+    let savedWrongs = 0;
+
     for (const ev of events) {
       const mod = clampStr(ev.module, 32);
       const action = clampStr(ev.action, 40);
       const title = clampStr(ev.title, 140);
-      if (!mod || !action || !title) continue;
+      if (!mod || !action || !title || isExcludedParentModule(mod)) continue;
       const score = typeof ev.score === 'number' && Number.isFinite(ev.score) ? Math.round(ev.score) : null;
       const total = typeof ev.total === 'number' && Number.isFinite(ev.total) ? Math.round(ev.total) : null;
       const stars = typeof ev.stars === 'number' && Number.isFinite(ev.stars) ? Math.max(0, Math.round(ev.stars)) : 0;
@@ -81,13 +84,14 @@ export async function POST(request: Request): Promise<Response> {
         INSERT INTO learning_events (created_at, module, action, title, score, total, stars, detail)
         VALUES (${ts}::timestamptz, ${mod}, ${action}, ${title}, ${score}, ${total}, ${stars}, ${detail})
       `;
+      savedEvents += 1;
     }
 
     for (const w of wrongs) {
       const mod = clampStr(w.module, 32);
       const question = clampStr(w.question, 220);
       const correctAnswer = clampStr(w.correctAnswer, 140);
-      if (!mod || !question || !correctAnswer) continue;
+      if (!mod || !question || !correctAnswer || isExcludedParentModule(mod)) continue;
       const category = clampStr(w.category, 60);
       const userAnswer = clampStr(w.userAnswer, 140);
       const key = makeWrongKey(mod, question, correctAnswer);
@@ -106,6 +110,7 @@ export async function POST(request: Request): Promise<Response> {
           mastered = FALSE,
           last_wrong_at = NOW()
       `;
+      savedWrongs += 1;
     }
 
     if (body.snapshot && typeof body.snapshot === 'object') {
@@ -142,7 +147,7 @@ export async function POST(request: Request): Promise<Response> {
 
     metric('telemetry.ingest', 1, { status: 'ok' });
     metric('telemetry.duration_ms', Date.now() - startMs);
-    return jsonResponse({ ok: true, configured: true, savedEvents: events.length, savedWrongs: wrongs.length });
+    return jsonResponse({ ok: true, configured: true, savedEvents, savedWrongs });
   } catch (err) {
     console.error('[api/telemetry] failed:', err);
     metric('telemetry.ingest', 1, { status: 'error' });

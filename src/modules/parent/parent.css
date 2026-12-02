@@ -288,4 +288,464 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+
+  /* ==================== 学习日历（周视图 + 月历 + 天数统计） ==================== */
+  .pd-cal-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pd-cal-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pd-cal-stat {
+    background: #fafbfe;
+    border: 1.5px solid #e7ecf7;
+    border-radius: 15px;
+    padding: 10px 10px;
+    text-align: center;
+  }
+
+  .pd-cal-stat-lab {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .pd-cal-stat-val {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--ink);
+  }
+
+  .pd-cal-stat-val .ok {
+    color: #15803d;
+  }
+
+  .pd-cal-stat-val .blue {
+    color: #0369a1;
+  }
+
+  .pd-cal-stat-val .gold {
+    color: #d97706;
+  }
+
+  .pd-cal-stat-val .sep {
+    color: #cbd5e1;
+  }
+
+  .pd-cal-stat-val .sub {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .pd-cal-card,
+  .pd-cal-detail {
+    background: #fafbfe;
+    border: 1.5px solid #edf0f7;
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pd-cal-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pd-cal-title {
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pd-cal-range {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    background: #eef2fa;
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+
+  .pd-cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .pd-cal-nav-btn {
+    border: 1.5px solid #dce3f0;
+    background: #fff;
+    color: #334155;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .pd-cal-nav-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .pd-cal-nav-btn.today {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+
+  /* 每周 7 天打卡条 */
+  .pd-week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .pd-week-cell {
+    border: 1.5px solid #e4e8f2;
+    background: #fff;
+    border-radius: 14px;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.12s, border-color 0.14s, box-shadow 0.14s;
+  }
+
+  .pd-week-cell:active {
+    transform: scale(0.97);
+  }
+
+  .pd-week-cell.st-login {
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  .pd-week-cell.st-study {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+  }
+
+  .pd-week-cell.st-study-hi {
+    background: #d1fae5;
+    border-color: #10b981;
+  }
+
+  .pd-week-cell.is-future {
+    opacity: 0.52;
+  }
+
+  .pd-week-cell.is-today {
+    box-shadow: inset 0 0 0 1.5px #3b82f6;
+  }
+
+  .pd-week-cell.is-sel {
+    border-color: #ff6b9d;
+    box-shadow: 0 0 0 2.5px rgba(255, 107, 157, 0.28);
+  }
+
+  .pd-wk-dow {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+
+  .pd-wk-date {
+    font-size: 12px;
+    font-weight: 900;
+    color: var(--ink);
+  }
+
+  .pd-wk-badge {
+    font-size: 11px;
+    font-weight: 800;
+    color: #475569;
+    white-space: nowrap;
+  }
+
+  .pd-week-cell.st-study .pd-wk-badge,
+  .pd-week-cell.st-study-hi .pd-wk-badge {
+    color: #047857;
+  }
+
+  .pd-week-cell.st-login .pd-wk-badge {
+    color: #0369a1;
+  }
+
+  .pd-wk-star {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #b45309;
+  }
+
+  /* 月历图例与网格 */
+  .pd-cal-legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .pd-cal-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .pd-leg-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 4px;
+    display: inline-block;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+  }
+
+  .pd-leg-dot.st-login {
+    background: #dbeafe;
+    border-color: #60a5fa;
+  }
+
+  .pd-leg-dot.st-study {
+    background: #bbf7d0;
+    border-color: #34d399;
+  }
+
+  .pd-leg-dot.st-study-hi {
+    background: #10b981;
+    border-color: #059669;
+  }
+
+  .pd-month-head,
+  .pd-month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .pd-mh-cell {
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--muted);
+    padding: 3px 0;
+  }
+
+  .pd-m-blank {
+    min-height: 46px;
+  }
+
+  .pd-m-cell {
+    min-height: 48px;
+    border-radius: 12px;
+    border: 1.5px solid #e6ebf4;
+    background: #fff;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.1s, border-color 0.14s, box-shadow 0.14s;
+  }
+
+  .pd-m-cell:active {
+    transform: scale(0.95);
+  }
+
+  .pd-m-cell.st-login {
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+
+  .pd-m-cell.st-study {
+    background: #dcfce7;
+    border-color: #4ade80;
+  }
+
+  .pd-m-cell.st-study-hi {
+    background: #10b981;
+    border-color: #059669;
+    color: #fff;
+  }
+
+  .pd-m-cell.is-future {
+    opacity: 0.48;
+  }
+
+  .pd-m-cell.is-today {
+    box-shadow: inset 0 0 0 1.5px #2563eb;
+  }
+
+  .pd-m-cell.is-sel {
+    border-color: #ff6b9d;
+    box-shadow: 0 0 0 2.5px rgba(255, 107, 157, 0.3);
+  }
+
+  .pd-m-num {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .pd-m-cell.st-study-hi .pd-m-num {
+    color: #fff;
+  }
+
+  .pd-m-today-tag {
+    font-style: normal;
+    font-size: 9.5px;
+    font-weight: 900;
+    background: #2563eb;
+    color: #fff;
+    border-radius: 4px;
+    padding: 0 3px;
+    line-height: 1.35;
+  }
+
+  .pd-m-mark {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #047857;
+    min-height: 14px;
+  }
+
+  .pd-m-cell.st-login .pd-m-mark {
+    color: #0369a1;
+  }
+
+  .pd-m-cell.st-study-hi .pd-m-mark {
+    color: #ecfdf5;
+  }
+
+  /* 选中日期详情 */
+  .pd-day-pill {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .pd-day-pill.st-login {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+
+  .pd-day-pill.st-study,
+  .pd-day-pill.st-study-hi {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  .pd-cal-detail-empty,
+  .pd-cal-detail-hint {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .pd-cal-detail-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    font-weight: 800;
+    color: #334155;
+  }
+
+  .pd-cal-ev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .pd-cal-ev-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    padding: 7px 10px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid #e7ecf6;
+    font-size: 13px;
+  }
+
+  .pd-cal-ev-time {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pd-cal-ev-title {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .pd-cal-ev-star {
+    font-size: 12px;
+    font-weight: 800;
+    color: #b45309;
+    margin-left: auto;
+  }
+
+  @media (max-width: 640px) {
+    .pd-cal-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pd-week-grid {
+      gap: 4px;
+    }
+    .pd-week-cell {
+      padding: 7px 2px;
+    }
+    .pd-wk-badge {
+      font-size: 10px;
+    }
+    .pd-month-head,
+    .pd-month-grid {
+      gap: 4px;
+    }
+    .pd-m-cell {
+      min-height: 44px;
+      border-radius: 10px;
+    }
+  }
 }

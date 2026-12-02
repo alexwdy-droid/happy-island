@@ -3,7 +3,7 @@ import { Header } from './components/Header';
 import { HomeScreen } from './components/HomeScreen';
 import { LoadingIsland } from './components/LoadingIsland';
 import { stopAllSpeech } from './core/speech';
-import { recordEvent } from './core/telemetry';
+import { isSonTrackedModule, recordEvent } from './core/telemetry';
 import { clearAppTimers } from './core/timers';
 import { ISLAND_BY_ID } from './modules/registry';
 
@@ -21,6 +21,7 @@ export function App() {
   const lastVisitRef = useRef<Record<string, number>>({});
 
   const trackModuleVisit = useCallback((id: string) => {
+    if (!isSonTrackedModule(id)) return;
     const mod = ISLAND_BY_ID[id];
     if (!mod) return;
     const now = Date.now();

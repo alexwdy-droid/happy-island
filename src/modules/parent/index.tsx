@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { speakRichZh } from '../../core/aiTts';
 import { speakJa, speakSeq, speakZh } from '../../core/speech';
+import { StudyCalendar, type DailyCalendarItem } from './StudyCalendar';
 import './parent.css';
 
 type RangeKey = '7' | '30' | '90' | 'all';
@@ -53,9 +54,11 @@ interface ParentData {
   configured: boolean;
   requiresPin?: boolean;
   range?: RangeKey;
+  serverToday?: string;
   summary?: {
     stars: number;
     todayCount: number;
+    todayStudyCount?: number;
     todayStars: number;
     rangeActiveDays: number;
     rangeEvents: number;
@@ -67,6 +70,7 @@ interface ParentData {
     bestScores: Record<string, number>;
     moduleStats: ModuleStat[];
   };
+  dailyCalendar?: DailyCalendarItem[];
   recentEvents?: LearningEvent[];
   wrongItems?: WrongItem[];
   essayWorks?: EssayWork[];
@@ -90,10 +94,24 @@ const MODULE_LABELS: Record<string, string> = {
   phonics: '🔤 音标',
   math: '🔢 数学',
   exam: '📝 考试天地',
-  kata: '🗾 日语',
-  baby: '🍼 宝宝启蒙屋',
-  jp: '🗼 爸爸日语馆',
+  kata: '🗾 日语入门',
 };
+
+const SON_WRONG_FILTERS = ['all', 'exam', 'math', 'hanzi', 'pinyin', 'poetry', 'word', 'letters', 'essay', 'kata'] as const;
+const SON_TIMELINE_FILTERS = ['all', 'exam', 'hanzi', 'pinyin', 'poetry', 'essay', 'word', 'letters', 'phonics', 'math', 'kata'] as const;
+
+function getClientBeijingToday(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value || '2026';
+  const m = parts.find((p) => p.type === 'month')?.value || '01';
+  const d = parts.find((p) => p.type === 'day')?.value || '01';
+  return `${y}-${m}-${d}`;
+}
 
 const BEST_LABELS: Record<string, string> = {
   'abc-best': '🔠 英文字母测验（满分10）',
@@ -135,7 +153,7 @@ function speakWrongItem(item: WrongItem): void {
   }
 }
 
-type TabKey = 'wrong' | 'timeline' | 'essays' | 'scores';
+type TabKey = 'calendar' | 'wrong' | 'timeline' | 'essays' | 'scores';
 
 const PIN_SESSION_KEY = 'hi-parent-pin';
 
@@ -150,7 +168,7 @@ export default function ParentDashboard() {
   const [error, setError] = useState('');
   const [data, setData] = useState<ParentData | null>(null);
 
-  const [tab, setTab] = useState<TabKey>('wrong');
+  const [tab, setTab] = useState<TabKey>('calendar');
   const [modFilter, setModFilter] = useState<string>('all');
   const [timelineMod, setTimelineMod] = useState<string>('all');
   const [onlyUnmastered, setOnlyUnmastered] = useState(true);
@@ -295,8 +313,8 @@ export default function ParentDashboard() {
       <div className="panel-card pd-wrap">
         <div className="pd-head">
           <div>
-            <h2>📊 家长看板 & 错题本</h2>
-            <p className="pd-sub">所有记录永久云端保存 · 随时切换 7 天 / 30 天 / 90 天 / 全部历史</p>
+            <h2>📊 家长看板 & 学习日历</h2>
+            <p className="pd-sub">仅统计儿子的小学学习模块（已自动排除爸爸日语馆与妹妹启蒙屋）</p>
           </div>
           {!needPin && (
             <button type="button" className="btn ghost" onClick={() => void fetchData()} disabled={loading}>
@@ -371,8 +389,8 @@ export default function ParentDashboard() {
                 <div className="pd-kpi-lab">累计星星</div>
               </div>
               <div className="pd-kpi">
-                <div className="pd-kpi-val ok">{data.summary.todayCount}</div>
-                <div className="pd-kpi-lab">今日练习（+{data.summary.todayStars}⭐）</div>
+                <div className="pd-kpi-val ok">{data.summary.todayStudyCount ?? data.summary.todayCount}</div>
+                <div className="pd-kpi-lab">今日学习（+{data.summary.todayStars}⭐）</div>
               </div>
               <div className="pd-kpi">
                 <div className="pd-kpi-val warn">{data.summary.unmasteredWrong}</div>
@@ -387,6 +405,13 @@ export default function ParentDashboard() {
             </div>
 
             <div className="pd-tabs" role="tablist">
+              <button
+                type="button"
+                className={`pd-tab${tab === 'calendar' ? ' on' : ''}`}
+                onClick={() => setTab('calendar')}
+              >
+                📅 学习日历
+              </button>
               <button type="button" className={`pd-tab${tab === 'wrong' ? ' on' : ''}`} onClick={() => setTab('wrong')}>
                 ❌ 错题本 ({data.summary.unmasteredWrong})
               </button>
@@ -395,7 +420,7 @@ export default function ParentDashboard() {
                 className={`pd-tab${tab === 'timeline' ? ' on' : ''}`}
                 onClick={() => setTab('timeline')}
               >
-                📅 学习记录 ({data.recentEvents?.length || 0})
+                📋 学习记录 ({data.recentEvents?.length || 0})
               </button>
               <button
                 type="button"
@@ -413,11 +438,20 @@ export default function ParentDashboard() {
               </button>
             </div>
 
+            {tab === 'calendar' && (
+              <StudyCalendar
+                todayKey={data.serverToday || getClientBeijingToday()}
+                dailyCalendar={data.dailyCalendar || []}
+                recentEvents={data.recentEvents || []}
+                moduleLabels={MODULE_LABELS}
+              />
+            )}
+
             {tab === 'wrong' && (
               <div>
                 <div className="pd-filters">
                   <div className="pd-chips">
-                    {['all', 'math', 'pinyin', 'letters', 'word', 'essay', 'kata'].map((m) => (
+                    {SON_WRONG_FILTERS.map((m) => (
                       <button
                         key={m}
                         type="button"
@@ -498,7 +532,7 @@ export default function ParentDashboard() {
               <div>
                 <div className="pd-filters">
                   <div className="pd-chips">
-                    {['all', 'hanzi', 'pinyin', 'essay', 'word', 'letters', 'phonics', 'math', 'kata'].map((m) => (
+                    {SON_TIMELINE_FILTERS.map((m) => (
                       <button
                         key={m}
                         type="button"
