@@ -11,7 +11,9 @@ import {
   type ChunkRole,
   type CourseStage,
   type JpLesson,
+  type LessonCheck,
 } from './jpCourseData';
+import { JP_COURSE_JLPT_BANK } from './jpCourseJlptBank';
 import {
   GRAMMAR_POINTS,
   KANJI_READINGS,
@@ -737,6 +739,7 @@ export default function JpProIsland() {
 
   /* ---------- Tab 0: 36 课三阶段主线逻辑 ---------- */
   const curLesson: JpLesson = JP_ALL_LESSONS[courseIdx] || JP_ALL_LESSONS[0];
+  const curJlptPack = JP_COURSE_JLPT_BANK[curLesson.id];
   const curStageMeta =
     COURSE_STAGES.find((s) => s.id === courseStage) || COURSE_STAGES[0];
   const curLessonSrsLevel: JpLevel =
@@ -748,16 +751,24 @@ export default function JpProIsland() {
       ),
     [courseStage],
   );
+  const curLessonChecks: Array<LessonCheck & { jlptKind?: string }> = useMemo(() => {
+    const base: Array<LessonCheck & { jlptKind?: string }> = [...curLesson.checks];
+    if (curJlptPack?.examCheck) {
+      base.push({ ...curJlptPack.examCheck, jlptKind: curJlptPack.examCheck.kind });
+    }
+    return base;
+  }, [curLesson.checks, curJlptPack]);
+  const passNeedCount = curLessonChecks.length >= 4 ? 3 : 2;
   const lessonCheckOptions = useMemo(
-    () => curLesson.checks.map((ck) => shuffle([...ck.options])),
-    [curLesson.id, curLesson.checks],
+    () => curLessonChecks.map((ck) => shuffle([...ck.options])),
+    [curLesson.id, curLessonChecks],
   );
   const courseAnsweredCount = Object.keys(courseAnswers).length;
-  const courseCorrectCount = curLesson.checks.reduce(
+  const courseCorrectCount = curLessonChecks.reduce(
     (acc, ck, i) => (courseAnswers[i] === ck.ans ? acc + 1 : acc),
     0,
   );
-  const allChecksAnswered = courseAnsweredCount >= curLesson.checks.length;
+  const allChecksAnswered = courseAnsweredCount >= curLessonChecks.length;
   const isLessonDone = completedSet.has(curLesson.id);
 
   const selectLesson = (nextIdx: number) => {
@@ -798,18 +809,34 @@ export default function JpProIsland() {
 
   const handleChooseCourseCheck = (qIdx: number, opt: string) => {
     if (courseAnswers[qIdx] !== undefined) return;
-    const ck = curLesson.checks[qIdx];
+    const ck = curLessonChecks[qIdx];
+    if (!ck) return;
     const ok = opt === ck.ans;
     beep(ok ? 'ok' : 'no');
     const nextAnswers = { ...courseAnswers, [qIdx]: opt };
     setCourseAnswers(nextAnswers);
 
-    if (Object.keys(nextAnswers).length >= curLesson.checks.length) {
-      const totalOk = curLesson.checks.reduce(
+    // JLPT 仿真压轴题答错自动收入 🧠 复习本
+    if (!ok && ck.jlptKind) {
+      const filled = ck.prompt.replace('（　　）', ck.ans);
+      setSrsCards((prev) =>
+        upsertSrsCard(prev, {
+          id: `course-jlpt-q-${curLesson.id}`,
+          level: curLessonSrsLevel,
+          kind: 'grammar',
+          jpRuby: filled,
+          zh: `${ck.zhHint || `第 ${curLesson.num} 课 JLPT 错题`}（答案：${ck.ans}）`,
+          note: ck.explain,
+        }),
+      );
+    }
+
+    if (Object.keys(nextAnswers).length >= curLessonChecks.length) {
+      const totalOk = curLessonChecks.reduce(
         (acc, item, idx) => (nextAnswers[idx] === item.ans ? acc + 1 : acc),
         0,
       );
-      if (totalOk >= 2) {
+      if (totalOk >= passNeedCount) {
         markLessonDone(curLesson.id);
       }
     }
@@ -1109,7 +1136,7 @@ export default function JpProIsland() {
                   [1, '1️⃣ 语法积木'],
                   [2, '2️⃣ 本课 6 词'],
                   [3, '3️⃣ 拆解对话'],
-                  [4, '4️⃣ 3 题验收'],
+                  [4, '4️⃣ 4 题验收'],
                 ] as [CourseStep, string][]
               ).map(([s, label]) => (
                 <button
@@ -1149,12 +1176,76 @@ export default function JpProIsland() {
                       onClick={() => sayJa(ex.jpRuby)}
                     >
                       <div className="jp-mini-ex-jp">
-                        🔊 <RubyText text={ex.jpRuby} showFurigana />
+                        🔊 <RubyText text={ex.jpRuby} showFurigana={courseShowKana} />
                       </div>
                       <div className="jp-mini-ex-zh">{ex.zh}</div>
                     </button>
                   ))}
                 </div>
+
+                {curJlptPack && (
+                  <div className="jp-jlpt-ex-box">
+                    <div className="jp-jlpt-ex-head">
+                      <span className="jp-jlpt-ex-title">
+                        📝 {curJlptPack.jlptTag} 考场原貌例句（紧扣真题高频考点）
+                      </span>
+                      <button
+                        type="button"
+                        className={`jp-scaf-btn${courseShowKana ? ' on' : ''}`}
+                        onClick={() => setCourseShowKana((v) => !v)}
+                      >
+                        {courseShowKana ? '🅰️ 注音：开' : '漢 考场无注音'}
+                      </button>
+                    </div>
+                    <div className="jp-jlpt-ex-list">
+                      {curJlptPack.examples.map((ex, i) => {
+                        const jCardId = `course-jlpt-${curLesson.id}-${i}`;
+                        const saved = srsIdSet.has(jCardId);
+                        return (
+                          <div key={i} className="jp-jlpt-ex-card">
+                            <div className="jp-jlpt-ex-top">
+                              <span className="jp-jlpt-tag">{curJlptPack.jlptTag} 例句 {i + 1}</span>
+                              <div className="jp-line-tools">
+                                <button
+                                  type="button"
+                                  className="jp-tool-btn"
+                                  onClick={() => sayJa(ex.jpRuby)}
+                                >
+                                  🔊 朗读
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`jp-tool-btn save${saved ? ' saved' : ''}`}
+                                  onClick={() =>
+                                    toggleSaveSrs({
+                                      id: jCardId,
+                                      level: curLessonSrsLevel,
+                                      kind: 'grammar',
+                                      jpRuby: ex.jpRuby,
+                                      zh: ex.zh,
+                                      note: `${curJlptPack.jlptTag} 考点：${ex.point}`,
+                                    })
+                                  }
+                                >
+                                  {saved ? '✅ 已入复习' : '⭐ 收入复习'}
+                                </button>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="jp-jlpt-ex-jp"
+                              onClick={() => sayJa(ex.jpRuby)}
+                            >
+                              <RubyText text={ex.jpRuby} showFurigana={courseShowKana} />
+                            </button>
+                            <div className="jp-mini-ex-zh">{ex.zh}</div>
+                            <div className="jp-jlpt-point">🎯 考点：{ex.point}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="jp-step-footer">
                   <button
@@ -1336,28 +1427,36 @@ export default function JpProIsland() {
                     className="btn primary"
                     onClick={() => setCourseStep(4)}
                   >
-                    读顺了！去做 3 题通关验收 ▶
+                    读顺了！去做 {curLessonChecks.length} 题通关验收 ▶
                   </button>
                 </div>
               </div>
             )}
 
-            {/* -------- Step 4: 3 题微测试 & 通关解锁 -------- */}
+            {/* -------- Step 4: 3 基础题 + 1 道 JLPT 仿真压轴题 -------- */}
             {courseStep === 4 && (
               <div className="jp-step-body">
                 <div className="jp-step-tip">
-                  ✅ 回答完下面 3 道超短检验题（答对 2 题以上）即通关第 {curLesson.num} 课！
+                  ✅ 回答完下面 {curLessonChecks.length} 题（含 1 道 <b>{curJlptPack?.jlptTag || 'JLPT'} 仿真压轴题</b>，答对 {passNeedCount} 题及以上）即通关第 {curLesson.num} 课！
                 </div>
 
                 <div className="jp-checks-list">
-                  {curLesson.checks.map((ck, qIdx) => {
+                  {curLessonChecks.map((ck, qIdx) => {
                     const picked = courseAnswers[qIdx];
                     const opts = lessonCheckOptions[qIdx] || ck.options;
+                    const isJlptQ = Boolean(ck.jlptKind);
                     return (
-                      <div key={qIdx} className="jp-check-card">
+                      <div
+                        key={qIdx}
+                        className={`jp-check-card${isJlptQ ? ' is-jlpt' : ''}`}
+                      >
                         <div className="jp-check-q">
-                          <span className="jp-check-num">Q{qIdx + 1}</span>
-                          <span>{ck.prompt}</span>
+                          <span className={`jp-check-num${isJlptQ ? ' jlpt' : ''}`}>
+                            {isJlptQ ? `🏆 ${ck.jlptKind}` : `Q${qIdx + 1}`}
+                          </span>
+                          <span>
+                            <RubyText text={ck.prompt} showFurigana={courseShowKana} />
+                          </span>
                         </div>
                         {ck.zhHint && <div className="jp-check-zh-hint">💡 {ck.zhHint}</div>}
                         {ck.audioJa && (
@@ -1390,7 +1489,11 @@ export default function JpProIsland() {
                         </div>
                         {picked !== undefined && (
                           <div className={`jp-check-fb${picked === ck.ans ? ' ok' : ' bad'}`}>
-                            <b>{picked === ck.ans ? '✅ 答对了！' : `❌ 正确答案：${ck.ans}`}</b>
+                            <b>
+                              {picked === ck.ans
+                                ? '✅ 答对了！'
+                                : `❌ 正确答案：${ck.ans}${isJlptQ ? '（已自动收入 🧠 复习本）' : ''}`}
+                            </b>
                             <span>{ck.explain}</span>
                           </div>
                         )}
@@ -1402,12 +1505,12 @@ export default function JpProIsland() {
                 {allChecksAnswered && (
                   <div className="jp-lesson-done-box">
                     <div className="jp-done-emoji">
-                      {courseCorrectCount >= 2 ? '🎉' : '💪'}
+                      {courseCorrectCount >= passNeedCount ? '🎉' : '💪'}
                     </div>
                     <h4>
-                      {courseCorrectCount >= 2
-                        ? `恭喜通关第 ${curLesson.num} 课！（答对 ${courseCorrectCount} / ${curLesson.checks.length} 题）`
-                        : `本次答对 ${courseCorrectCount} / ${curLesson.checks.length} 题，再冲一次拿下通关！`}
+                      {courseCorrectCount >= passNeedCount
+                        ? `恭喜通关第 ${curLesson.num} 课！（答对 ${courseCorrectCount} / ${curLessonChecks.length} 题）`
+                        : `本次答对 ${courseCorrectCount} / ${curLessonChecks.length} 题，答对 ${passNeedCount} 题以上即可通关！`}
                     </h4>
                     <p>{curLesson.nextTip}</p>
 
@@ -1422,13 +1525,13 @@ export default function JpProIsland() {
                           : '⭐ 将本课 3 句一键收入 🧠 复习'}
                       </button>
 
-                      {courseCorrectCount < 2 && (
+                      {courseCorrectCount < passNeedCount && (
                         <button
                           type="button"
                           className="btn ghost sm"
                           onClick={() => setCourseAnswers({})}
                         >
-                          🔄 重做这 3 题
+                          🔄 重做这 {curLessonChecks.length} 题
                         </button>
                       )}
 

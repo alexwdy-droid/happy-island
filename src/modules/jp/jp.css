@@ -1312,6 +1312,87 @@
     margin-top: 2px;
   }
 
+  /* JLPT 考场原貌例句卡片 */
+  .jp-jlpt-ex-box {
+    background: linear-gradient(155deg, #fffaf2, #ffffff 70%);
+    border: 1.5px solid #edd9b4;
+    border-radius: 16px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .jp-jlpt-ex-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-jlpt-ex-title {
+    font-size: 13px;
+    font-weight: 900;
+    color: #7d4a08;
+  }
+  .jp-jlpt-ex-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .jp-jlpt-ex-card {
+    background: #fff;
+    border: 1px solid #f0e1c4;
+    border-radius: 13px;
+    padding: 10px 11px;
+  }
+  .jp-jlpt-ex-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+  }
+  .jp-jlpt-tag {
+    font-size: 11px;
+    font-weight: 900;
+    color: #9e3d19;
+    background: #ffece4;
+    border: 1px solid #f5cab8;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .jp-jlpt-ex-jp {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: clamp(16px, 4.3vw, 18.5px);
+    font-weight: 800;
+    color: #182b4a;
+    line-height: 1.95;
+    cursor: pointer;
+  }
+  .jp-jlpt-point {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #6f4c16;
+    background: #fff8e8;
+    border-radius: 8px;
+    padding: 5px 8px;
+    line-height: 1.5;
+  }
+  .jp-check-card.is-jlpt {
+    border-color: #e8c78a;
+    background: linear-gradient(160deg, #fffcf6, #ffffff 65%);
+  }
+  .jp-check-num.jlpt {
+    background: linear-gradient(135deg, #c9581a, #a63d0c);
+  }
+
   /* Step 2: 6 个本课专属词 */
   .jp-course-words {
     display: grid;
