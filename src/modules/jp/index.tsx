@@ -31,18 +31,28 @@ import {
   type SrsQuality,
 } from './jpSrs';
 import {
-  JP_VOCAB_LIST,
-  VOCAB_CATEGORIES,
-  type JpVocabItem,
+  JLPT_TIERS,
+  jlptToJpLevel,
+  loadAllVocabTiers,
+  loadVocabTier,
+  loadVocabProgress,
+  recordWordStudy,
+  saveVocabProgress,
+  UNIT_SIZE,
+  VOCAB_CAT_META,
+  type JlptTier,
+  type JpVocabEntry,
   type VocabCategory,
-} from './jpVocabData';
+  type VocabProgressState,
+} from './jpVocabStore';
 import './jp.css';
 
 type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs';
 type CourseStep = 1 | 2 | 3 | 4;
 type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
-type VocabMode = 'card' | 'quiz' | 'list';
+type VocabMode = 'study' | 'unit' | 'quiz' | 'search';
+type VocabCatFilter = 'all' | 'featured' | VocabCategory;
 type ExamSub = 'kanji' | 'grammar' | 'listen';
 
 const JP_COURSE_DONE_KEY = 'hi_jp_course_done_v1';
@@ -218,14 +228,22 @@ export default function JpProIsland() {
   const [playingLine, setPlayingLine] = useState<number>(-1);
   const [revealedBlindIdx, setRevealedBlindIdx] = useState<number>(-1);
 
-  // Tab 2: 核心词汇
-  const [vocabCat, setVocabCat] = useState<'all' | VocabCategory>('all');
-  const [vocabMode, setVocabMode] = useState<VocabMode>('card');
-  const [vocabIdx, setVocabIdx] = useState<number>(0);
+  // Tab 2: 6,361 词真·分级词库 + 每日背词引擎
+  const [vocabProgress, setVocabProgress] = useState<VocabProgressState>(() => loadVocabProgress());
+  const [vocabTierList, setVocabTierList] = useState<JpVocabEntry[]>([]);
+  const [vocabLoading, setVocabLoading] = useState<boolean>(false);
+  const [vocabError, setVocabError] = useState<string>('');
+  const [vocabCat, setVocabCat] = useState<VocabCatFilter>('all');
+  const [vocabMode, setVocabMode] = useState<VocabMode>('study');
+  const [vocabCardOffset, setVocabCardOffset] = useState<number>(0);
   const [vocabFlipped, setVocabFlipped] = useState<boolean>(false);
   const [vocabShowFrontKana, setVocabShowFrontKana] = useState<boolean>(true);
   const [vocabBlindQuiz, setVocabBlindQuiz] = useState<boolean>(false);
+  const [vocabQuizIdx, setVocabQuizIdx] = useState<number>(0);
   const [vocabPicked, setVocabPicked] = useState<string | null>(null);
+  const [vocabQuery, setVocabQuery] = useState<string>('');
+  const [allVocabPool, setAllVocabPool] = useState<JpVocabEntry[] | null>(null);
+  const [searchLoading, setSearchLoading] = useState<boolean>(false);
 
   // Tab 3: 开口回译
   const [speakIdx, setSpeakIdx] = useState<number>(0);
@@ -332,54 +350,199 @@ export default function JpProIsland() {
     }
   };
 
-  /* ---------- Tab 2: 核心词汇数据 ---------- */
-  const filteredVocab = useMemo(
-    () =>
-      JP_VOCAB_LIST.filter(
-        (v) => matchLevel(v.level) && (vocabCat === 'all' || v.cat === vocabCat),
-      ),
-    [matchLevel, vocabCat],
+  /* ---------- Tab 2: 6,361 词分级词库加载与背词引擎 ---------- */
+  const activeTier = vocabProgress.activeTier;
+  const activeUnit = vocabProgress.activeUnitByTier[activeTier] || 0;
+
+  useEffect(() => {
+    if (tab !== 'vocab') return;
+    let cancelled = false;
+    setVocabLoading(true);
+    setVocabError('');
+    loadVocabTier(activeTier)
+      .then((list) => {
+        if (!cancelled) setVocabTierList(list);
+      })
+      .catch(() => {
+        if (!cancelled) setVocabError('词库加载失败，请检查网络后重试');
+      })
+      .finally(() => {
+        if (!cancelled) setVocabLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, activeTier]);
+
+  useEffect(() => {
+    if (tab !== 'vocab' || vocabMode !== 'search' || allVocabPool !== null) return;
+    let cancelled = false;
+    setSearchLoading(true);
+    loadAllVocabTiers()
+      .then((all) => {
+        if (!cancelled) setAllVocabPool(all);
+      })
+      .catch(() => {
+        // fallback to current tier
+      })
+      .finally(() => {
+        if (!cancelled) setSearchLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, vocabMode, allVocabPool]);
+
+  const vocabFilteredByCat = useMemo(() => {
+    if (vocabCat === 'all') return vocabTierList;
+    if (vocabCat === 'featured') return vocabTierList.filter((v) => v.featured);
+    return vocabTierList.filter((v) => v.cat === vocabCat);
+  }, [vocabTierList, vocabCat]);
+
+  const totalUnits = Math.max(1, Math.ceil(vocabFilteredByCat.length / UNIT_SIZE));
+  const safeUnit = Math.min(activeUnit, totalUnits - 1);
+  const currentUnitWords = useMemo(
+    () => vocabFilteredByCat.slice(safeUnit * UNIT_SIZE, (safeUnit + 1) * UNIT_SIZE),
+    [vocabFilteredByCat, safeUnit],
   );
-  const curVocab: JpVocabItem =
-    filteredVocab[vocabIdx % Math.max(1, filteredVocab.length)] || JP_VOCAB_LIST[0];
+
+  // 智能背词队列：优先排本单元尚未掌握的新词，永不刷新回到第 1 词
+  const studyQueue = useMemo(() => {
+    const unitUnlearned = currentUnitWords.filter((w) => !vocabProgress.learned[w.id]);
+    if (unitUnlearned.length > 0) return unitUnlearned;
+    const tierUnlearned = vocabFilteredByCat.filter((w) => !vocabProgress.learned[w.id]);
+    if (tierUnlearned.length > 0) return tierUnlearned;
+    return currentUnitWords.length > 0 ? currentUnitWords : vocabFilteredByCat;
+  }, [currentUnitWords, vocabFilteredByCat, vocabProgress.learned]);
+
+  const curVocab: JpVocabEntry | null =
+    studyQueue.length > 0 ? studyQueue[vocabCardOffset % studyQueue.length] : null;
+
+  const curQuizWord: JpVocabEntry | null =
+    currentUnitWords.length > 0
+      ? currentUnitWords[vocabQuizIdx % currentUnitWords.length]
+      : curVocab;
 
   const vocabQuizOptions = useMemo(() => {
-    const pool = JP_VOCAB_LIST.filter((v) => v.id !== curVocab.id && v.zh !== curVocab.zh);
-    const sameCat = pool.filter((v) => v.cat === curVocab.cat);
+    if (!curQuizWord) return [];
+    const pool = vocabTierList.filter((v) => v.id !== curQuizWord.id && v.zh !== curQuizWord.zh);
+    const sameCat = pool.filter((v) => v.cat === curQuizWord.cat);
     const distractors = shuffle(sameCat.length >= 3 ? sameCat : pool)
       .slice(0, 3)
       .map((v) => v.zh);
-    return shuffle([curVocab.zh, ...distractors]);
-  }, [curVocab.id, curVocab.cat, curVocab.zh]);
+    return shuffle([curQuizWord.zh, ...distractors]);
+  }, [curQuizWord, vocabTierList]);
 
-  const vocabToSrsInput = (v: JpVocabItem) => ({
+  const tierStats = useMemo(() => {
+    let learned = 0;
+    let mastered = 0;
+    for (const w of vocabTierList) {
+      const rec = vocabProgress.learned[w.id];
+      if (rec) {
+        learned++;
+        if (rec.status === 'mastered') mastered++;
+      }
+    }
+    return { total: vocabTierList.length, learned, mastered };
+  }, [vocabTierList, vocabProgress.learned]);
+
+  const searchResults = useMemo(() => {
+    const q = vocabQuery.trim().toLowerCase();
+    if (!q) return [];
+    const src = allVocabPool || vocabTierList;
+    const out: JpVocabEntry[] = [];
+    for (const v of src) {
+      if (
+        v.word.toLowerCase().includes(q) ||
+        v.reading.toLowerCase().includes(q) ||
+        v.zh.toLowerCase().includes(q)
+      ) {
+        out.push(v);
+        if (out.length >= 40) break;
+      }
+    }
+    return out;
+  }, [vocabQuery, allVocabPool, vocabTierList]);
+
+  const updateTier = (nextTier: JlptTier) => {
+    stopAllSpeech();
+    setVocabFlipped(false);
+    setVocabPicked(null);
+    setVocabCardOffset(0);
+    setVocabQuizIdx(0);
+    setVocabCat('all');
+    setVocabProgress((prev) => {
+      const next = { ...prev, activeTier: nextTier };
+      saveVocabProgress(next);
+      return next;
+    });
+  };
+
+  const updateUnit = (nextUnit: number) => {
+    stopAllSpeech();
+    setVocabFlipped(false);
+    setVocabPicked(null);
+    setVocabCardOffset(0);
+    setVocabQuizIdx(0);
+    setVocabProgress((prev) => {
+      const next: VocabProgressState = {
+        ...prev,
+        activeUnitByTier: { ...prev.activeUnitByTier, [activeTier]: Math.max(0, nextUnit) },
+      };
+      saveVocabProgress(next);
+      return next;
+    });
+  };
+
+  const updateDailyGoal = (goal: number) => {
+    setVocabProgress((prev) => {
+      const next = { ...prev, dailyGoal: goal };
+      saveVocabProgress(next);
+      return next;
+    });
+    beep('ok');
+  };
+
+  const vocabToSrsInput = (v: JpVocabEntry) => ({
     id: v.id,
-    level: v.level,
+    level: jlptToJpLevel(v.jlpt),
     kind: 'kanji' as const,
-    jpRuby: v.word === v.reading ? v.word : `{${v.word}|${v.reading}}`,
-    zh: `${v.zh}（${v.pos}）`,
-    note: `${v.tip}｜例：${stripRuby(v.exampleRuby)}（${v.exampleZh}）`,
+    jpRuby: v.ruby || (v.word === v.reading ? v.word : `{${v.word}|${v.reading}}`),
+    zh: `${v.zh}（${v.jlpt} · ${v.pos}${v.accent ? ` ${v.accent}` : ''}）`,
+    note: v.tip
+      ? v.exampleRuby
+        ? `${v.tip}｜例：${stripRuby(v.exampleRuby)}（${v.exampleZh || ''}）`
+        : v.tip
+      : `${v.jlpt} 高频词 · 读音：${v.reading}`,
     altRegister: v.exampleRuby,
   });
 
   const handleRateVocab = (q: SrsQuality) => {
+    if (!curVocab) return;
     setSrsCards((prev) => {
       const withCard = upsertSrsCard(prev, vocabToSrsInput(curVocab));
       return reviewSrsCard(withCard, curVocab.id, q);
     });
+    setVocabProgress((prev) => recordWordStudy(prev, curVocab, q));
     if (q === 'good') beep('ok');
     setVocabFlipped(false);
-    setVocabIdx((i) => (i + 1) % filteredVocab.length);
+    // 如果所有词都已经学过，向后翻；若还有未学词，新词会自动顶到队列首位
+    if (vocabProgress.learned[curVocab.id]) {
+      setVocabCardOffset((i) => i + 1);
+    } else {
+      setVocabCardOffset(0);
+    }
   };
 
   const handleChooseVocabQuiz = (optZh: string) => {
-    if (vocabPicked !== null) return;
+    if (!curQuizWord || vocabPicked !== null) return;
     setVocabPicked(optZh);
-    const ok = optZh === curVocab.zh;
+    const ok = optZh === curQuizWord.zh;
     beep(ok ? 'ok' : 'no');
-    sayJa(curVocab.word);
+    sayJa(curQuizWord.word.replace(/^[～~]+/, ''));
+    setVocabProgress((prev) => recordWordStudy(prev, curQuizWord, ok ? 'good' : 'again'));
     if (!ok) {
-      setSrsCards((prev) => upsertSrsCard(prev, vocabToSrsInput(curVocab)));
+      setSrsCards((prev) => upsertSrsCard(prev, vocabToSrsInput(curQuizWord)));
     }
   };
 
@@ -545,9 +708,6 @@ export default function JpProIsland() {
     stopAllSpeech();
     setPlayingLine(-1);
     setLevel(next);
-    setVocabIdx(0);
-    setVocabFlipped(false);
-    setVocabPicked(null);
     setSpeakIdx(0);
     setSpeakFlipped(false);
     setKanjiIdx(0);
@@ -656,6 +816,48 @@ export default function JpProIsland() {
     [srsCards],
   );
 
+  const todayNewCount = vocabProgress.todayNewIds.length;
+  const totalVocabLearned = useMemo(
+    () => Object.keys(vocabProgress.learned).length,
+    [vocabProgress.learned],
+  );
+  const nextTodoLessonIdx = useMemo(() => {
+    const idx = JP_LESSONS.findIndex((l) => !completedSet.has(l.id));
+    return idx >= 0 ? idx : -1;
+  }, [completedSet]);
+
+  const dailyCoachAction = useMemo(() => {
+    if (dueCards.length > 0) {
+      return {
+        label: `🧠 第 1 步：清空今日 ${dueCards.length} 张到期复习 ▶`,
+        run: () => switchTab('srs'),
+      };
+    }
+    if (todayNewCount < vocabProgress.dailyGoal) {
+      return {
+        label: `📚 背今日新词（${todayNewCount}/${vocabProgress.dailyGoal} · ${activeTier}）▶`,
+        run: () => {
+          setVocabMode('study');
+          switchTab('vocab');
+        },
+      };
+    }
+    if (nextTodoLessonIdx >= 0) {
+      const ls = JP_LESSONS[nextTodoLessonIdx];
+      return {
+        label: `🧭 继续主线第 ${ls.num} 课：${ls.emoji} ▶`,
+        run: () => {
+          selectLesson(nextTodoLessonIdx);
+          switchTab('course');
+        },
+      };
+    }
+    return {
+      label: '🏙️ 今日达标！去日本真实场景开口实战 ▶',
+      run: () => switchTab('scenes'),
+    };
+  }, [dueCards.length, todayNewCount, vocabProgress.dailyGoal, activeTier, nextTodoLessonIdx]);
+
   return (
     <div className="jp-root">
       {/* 顶部东京日语专属语音条 */}
@@ -682,8 +884,33 @@ export default function JpProIsland() {
         </button>
       </div>
 
-      {/* 三级成长阶梯 + 今日待复习看板（主线课内隐藏以保持零负担单线聚焦） */}
-      {tab !== 'course' && (
+      {/* 📍 今日学习闭环引导条（解决“打开不知道先学啥”） */}
+      <div className="jp-daily-coach">
+        <div className="jp-coach-stats">
+          <span className="jp-coach-chip">
+            🔥 {vocabProgress.streakDays > 0 ? `连续 ${vocabProgress.streakDays} 天` : '今日起步'}
+          </span>
+          <span className="jp-coach-chip">
+            📚 今日新词 <b>{todayNewCount}</b>/{vocabProgress.dailyGoal}
+          </span>
+          <span className="jp-coach-chip">
+            🧭 主线 <b>{completedLessons.length}</b>/{JP_LESSONS.length}
+          </span>
+          <span className="jp-coach-chip">
+            🧠 待复习 <b>{dueCards.length}</b>
+          </span>
+        </div>
+        <button
+          type="button"
+          className="jp-coach-cta"
+          onClick={dailyCoachAction.run}
+        >
+          {dailyCoachAction.label}
+        </button>
+      </div>
+
+      {/* 三级成长阶梯 + 今日待复习看板（主线课与四级词库内隐藏，保持清爽） */}
+      {tab !== 'course' && tab !== 'vocab' && (
         <div className="jp-level-bar">
           <div className="jp-level-pills" role="group" aria-label="日语学习阶段">
             {(['L1', 'L2', 'L3'] as JpLevel[]).map((lv) => (
@@ -1420,91 +1647,168 @@ export default function JpProIsland() {
         </div>
       )}
 
-      {/* ===================== TAB 2: 核心词汇（180 痛点词 + 闪卡/盲测/速览） ===================== */}
-      {tab === 'vocab' && curVocab && (
+      {/* ===================== TAB 2: JLPT N5-N2 全量分级词库（6,361 词 + 每日背词闭环） ===================== */}
+      {tab === 'vocab' && (
         <div className="panel-card jp-panel">
           <div className="jp-head">
-            <h2>📚 高频核心词汇（直击中国人 5 大弱点词类）</h2>
-            <p>不背“図書館”这类一看就懂的词，专攻核心动词、纯假名副词、同形异义防坑词与在日高频片假名。</p>
+            <h2>📚 JLPT N5 → N2 分级核心词库（共 6,361 词）</h2>
+            <p>
+              内置完整 <b>N5(530) / N4(1,467) / N3(1,981) / N2(2,383)</b> 带音调分级词库，按中国人最容易卡壳的动词/副词/外来语优先排序，自动断点记忆并同步到艾宾浩斯复习。
+            </p>
           </div>
 
-          <div className="jp-scene-chips">
-            <button
-              type="button"
-              className={`jp-scene-chip${vocabCat === 'all' ? ' on' : ''}`}
-              onClick={() => {
-                setVocabCat('all');
-                setVocabIdx(0);
-                setVocabFlipped(false);
-                setVocabPicked(null);
-              }}
-            >
-              ✨ 全部（{JP_VOCAB_LIST.filter((v) => matchLevel(v.level)).length}）
-            </button>
-            {VOCAB_CATEGORIES.map((c) => {
-              const cnt = JP_VOCAB_LIST.filter((v) => matchLevel(v.level) && v.cat === c.id).length;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`jp-scene-chip${vocabCat === c.id ? ' on' : ''}`}
-                  onClick={() => {
-                    setVocabCat(c.id);
-                    setVocabIdx(0);
-                    setVocabFlipped(false);
-                    setVocabPicked(null);
-                  }}
-                >
-                  <span>{c.emoji}</span>
-                  <span>
-                    {c.label}（{cnt}）
-                  </span>
-                </button>
-              );
-            })}
+          {/* 四级 JLPT 真实等级切换 */}
+          <div className="jp-tier-grid" role="tablist" aria-label="JLPT 词汇等级">
+            {JLPT_TIERS.map((t) => (
+              <button
+                key={t.tier}
+                type="button"
+                role="tab"
+                aria-selected={activeTier === t.tier}
+                className={`jp-tier-btn${activeTier === t.tier ? ' on' : ''}`}
+                onClick={() => updateTier(t.tier)}
+              >
+                <span className="jp-tier-main">
+                  {t.emoji} {t.label}
+                </span>
+                <span className="jp-tier-cnt">{t.approxCount} 词</span>
+              </button>
+            ))}
           </div>
 
+          {/* 今日背词目标 + 本级进度条 */}
+          <div className="jp-vocab-dash">
+            <div className="jp-vd-row">
+              <span className="jp-vd-title">
+                📅 今日新词：<b>{todayNewCount}</b> / {vocabProgress.dailyGoal}
+                {todayNewCount >= vocabProgress.dailyGoal && ' 🎉 已达标'}
+              </span>
+              <div className="jp-vd-goals" role="group" aria-label="每日新词目标">
+                {[10, 15, 20, 30].map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    className={`jp-goal-pill${vocabProgress.dailyGoal === g ? ' on' : ''}`}
+                    onClick={() => updateDailyGoal(g)}
+                  >
+                    {g}词/天
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="jp-vd-bar">
+              <div
+                className="jp-vd-fill"
+                style={{
+                  width: `${Math.min(100, Math.round((todayNewCount / Math.max(1, vocabProgress.dailyGoal)) * 100))}%`,
+                }}
+              />
+            </div>
+            <div className="jp-vd-sub">
+              <span>
+                {activeTier} 进度：已学 <b>{tierStats.learned}</b> / {tierStats.total}（已掌握{' '}
+                <b>{tierStats.mastered}</b>）
+              </span>
+              <span>全库累计已学：{totalVocabLearned} 词</span>
+            </div>
+          </div>
+
+          {/* 4 种背词模式 */}
           <div className="jp-exam-tabs">
-            <button
-              type="button"
-              className={`jp-scaf-btn${vocabMode === 'card' ? ' on' : ''}`}
-              onClick={() => {
-                stopAllSpeech();
-                setVocabMode('card');
-                setVocabFlipped(false);
-              }}
-            >
-              🃏 语境闪卡
-            </button>
-            <button
-              type="button"
-              className={`jp-scaf-btn${vocabMode === 'quiz' ? ' on' : ''}`}
-              onClick={() => {
-                stopAllSpeech();
-                setVocabMode('quiz');
-                setVocabPicked(null);
-              }}
-            >
-              ⚡ 闪电自测
-            </button>
-            <button
-              type="button"
-              className={`jp-scaf-btn${vocabMode === 'list' ? ' on' : ''}`}
-              onClick={() => {
-                stopAllSpeech();
-                setVocabMode('list');
-              }}
-            >
-              📋 词表速览
-            </button>
+            {(
+              [
+                ['study', '⚡ 每日新词'],
+                ['unit', '🧩 单元词表'],
+                ['quiz', '🎯 单元速测'],
+                ['search', '🔎 全库查词'],
+              ] as [VocabMode, string][]
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                className={`jp-scaf-btn${vocabMode === m ? ' on' : ''}`}
+                onClick={() => {
+                  stopAllSpeech();
+                  setVocabMode(m);
+                  setVocabFlipped(false);
+                  setVocabPicked(null);
+                }}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          {/* 2A: 语境闪卡 */}
-          {vocabMode === 'card' && (
+          {/* 词类筛选 + 单元直达（查词模式外显示） */}
+          {vocabMode !== 'search' && (
+            <>
+              <div className="jp-scene-chips">
+                {VOCAB_CAT_META.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`jp-scene-chip${vocabCat === c.id ? ' on' : ''}`}
+                    onClick={() => {
+                      setVocabCat(c.id);
+                      updateUnit(0);
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="jp-unit-bar">
+                <button
+                  type="button"
+                  className="jp-tool-btn"
+                  disabled={safeUnit <= 0}
+                  onClick={() => updateUnit(safeUnit - 1)}
+                >
+                  ◀ 上一单元
+                </button>
+                <select
+                  className="jp-unit-select"
+                  aria-label="选择学习单元"
+                  value={safeUnit}
+                  onChange={(e) => updateUnit(Number(e.target.value))}
+                >
+                  {Array.from({ length: totalUnits }, (_, idx) => {
+                    const start = idx * UNIT_SIZE + 1;
+                    const end = Math.min(vocabFilteredByCat.length, (idx + 1) * UNIT_SIZE);
+                    const slice = vocabFilteredByCat.slice(idx * UNIT_SIZE, (idx + 1) * UNIT_SIZE);
+                    const doneCnt = slice.filter((w) => vocabProgress.learned[w.id]).length;
+                    return (
+                      <option key={idx} value={idx}>
+                        Unit {idx + 1}（第 {start}–{end} 词 · 已学 {doneCnt}/{slice.length}）
+                      </option>
+                    );
+                  })}
+                </select>
+                <button
+                  type="button"
+                  className="jp-tool-btn"
+                  disabled={safeUnit >= totalUnits - 1}
+                  onClick={() => updateUnit(safeUnit + 1)}
+                >
+                  下一单元 ▶
+                </button>
+              </div>
+            </>
+          )}
+
+          {vocabLoading && (
+            <div className="jp-vocab-loading">⏳ 正在加载 {activeTier} 分级词库…</div>
+          )}
+          {vocabError && <div className="jp-vocab-loading">⚠️ {vocabError}</div>}
+
+          {/* 2A: 每日新词背诵（断点接续 + SM-2 同步） */}
+          {!vocabLoading && !vocabError && vocabMode === 'study' && curVocab && (
             <>
               <div className="jp-speak-meta">
                 <span className="jp-badge-soft">
-                  {JP_LEVEL_META[curVocab.level].short} · {curVocab.pos}
+                  {curVocab.jlpt} · Unit {safeUnit + 1} · {curVocab.pos}
+                  {curVocab.accent ? ` ${curVocab.accent}` : ''}
                 </span>
                 <button
                   type="button"
@@ -1514,7 +1818,7 @@ export default function JpProIsland() {
                   {vocabShowFrontKana ? '🅰️ 正面显示读音' : '漢 正面隐藏读音'}
                 </button>
                 <span className="jp-count-txt">
-                  {(vocabIdx % filteredVocab.length) + 1} / {filteredVocab.length}
+                  本批待背 {studyQueue.length} 词
                 </span>
               </div>
 
@@ -1523,9 +1827,12 @@ export default function JpProIsland() {
                   <button
                     type="button"
                     className="jp-vocab-word-btn"
-                    onClick={() => sayJa(curVocab.word)}
+                    onClick={() => sayJa(curVocab.word.replace(/^[～~]+/, ''))}
                   >
-                    <span className="jp-vocab-word">{curVocab.word}</span>
+                    <span className="jp-vocab-word">
+                      {curVocab.word}
+                      {curVocab.accent && <span className="jp-accent-tag">{curVocab.accent}</span>}
+                    </span>
                     {vocabShowFrontKana && curVocab.word !== curVocab.reading && (
                       <span className="jp-vocab-kana">{curVocab.reading}</span>
                     )}
@@ -1535,16 +1842,19 @@ export default function JpProIsland() {
 
                 {!vocabFlipped ? (
                   <div className="jp-fc-cover">
-                    <p>先回想读音、中文意思和怎么造句，再翻卡核对！</p>
+                    <p>先回想读音、中文意思和词性，再翻面核对！</p>
                     <button
                       type="button"
                       className="btn primary"
                       onClick={() => {
                         setVocabFlipped(true);
-                        sayJa(`${curVocab.word}。${stripRuby(curVocab.exampleRuby)}`);
+                        const speakTarget = curVocab.exampleRuby
+                          ? `${curVocab.word.replace(/^[～~]+/, '')}。${stripRuby(curVocab.exampleRuby)}`
+                          : curVocab.word.replace(/^[～~]+/, '');
+                        sayJa(speakTarget);
                       }}
                     >
-                      👀 翻面看意思 & 听例句
+                      👀 翻面看释义{curVocab.exampleRuby ? ' & 听例句' : ''}
                     </button>
                   </div>
                 ) : (
@@ -1555,17 +1865,21 @@ export default function JpProIsland() {
                         <span className="jp-vocab-kana-inline">（{curVocab.reading}）</span>
                       )}
                     </div>
-                    <div className="jp-line-tip">💡 {curVocab.tip}</div>
-                    <button
-                      type="button"
-                      className="jp-explain-ex"
-                      onClick={() => sayJa(curVocab.exampleRuby)}
-                    >
-                      🔊 <RubyText text={curVocab.exampleRuby} showFurigana />
-                      <span>{curVocab.exampleZh}</span>
-                    </button>
+                    {curVocab.tip && <div className="jp-line-tip">💡 {curVocab.tip}</div>}
+                    {curVocab.exampleRuby && (
+                      <button
+                        type="button"
+                        className="jp-explain-ex"
+                        onClick={() => sayJa(curVocab.exampleRuby!)}
+                      >
+                        🔊 <RubyText text={curVocab.exampleRuby} showFurigana />
+                        {curVocab.exampleZh && <span>{curVocab.exampleZh}</span>}
+                      </button>
+                    )}
 
-                    <div className="jp-rate-prompt">掌握这个词了吗？（直接同步到 🧠 科学间隔复习）</div>
+                    <div className="jp-rate-prompt">
+                      点选掌握度（自动记入今日打卡 + 🧠 艾宾浩斯复习队列）
+                    </div>
                     <div className="jp-rate-row">
                       <button
                         type="button"
@@ -1603,7 +1917,7 @@ export default function JpProIsland() {
                   onClick={() => {
                     stopAllSpeech();
                     setVocabFlipped(false);
-                    setVocabIdx((i) => (i - 1 + filteredVocab.length) % filteredVocab.length);
+                    setVocabCardOffset((i) => (i - 1 + studyQueue.length) % studyQueue.length);
                   }}
                 >
                   ◀ 上一词
@@ -1614,7 +1928,7 @@ export default function JpProIsland() {
                   onClick={() => {
                     stopAllSpeech();
                     setVocabFlipped(false);
-                    setVocabIdx((i) => (i + 1) % filteredVocab.length);
+                    setVocabCardOffset((i) => (i + 1) % studyQueue.length);
                   }}
                 >
                   跳过下一词 ▶
@@ -1623,13 +1937,81 @@ export default function JpProIsland() {
             </>
           )}
 
-          {/* 2B: 闪电四选一自测（支持看词/盲听） */}
-          {vocabMode === 'quiz' && (
+          {/* 2B: 单元词表速览（每页 20 词，带掌握状态） */}
+          {!vocabLoading && !vocabError && vocabMode === 'unit' && (
+            <div className="jp-vocab-list">
+              <div className="jp-unit-summary">
+                <span>
+                  本单元共 <b>{currentUnitWords.length}</b> 词，点击任意词听东京读音
+                </span>
+                <button
+                  type="button"
+                  className="btn primary sm"
+                  onClick={() => {
+                    setVocabCardOffset(0);
+                    setVocabFlipped(false);
+                    setVocabMode('study');
+                  }}
+                >
+                  ⚡ 背本单元闪卡
+                </button>
+              </div>
+              {currentUnitWords.map((v) => {
+                const saved = srsIdSet.has(v.id);
+                const statusRec = vocabProgress.learned[v.id];
+                return (
+                  <div key={v.id} className="jp-vocab-row">
+                    <div className="jp-vocab-row-head">
+                      <button
+                        type="button"
+                        className="jp-vocab-row-word"
+                        onClick={() => sayJa(v.word.replace(/^[～~]+/, ''))}
+                      >
+                        🔊 <strong>{v.word}</strong>
+                        {v.accent && <span className="jp-vr-acc">{v.accent}</span>}
+                        {v.word !== v.reading && <span className="jp-vr-kana">（{v.reading}）</span>}
+                        <span className={`jp-badge ${jlptToJpLevel(v.jlpt)}`}>{v.pos}</span>
+                      </button>
+                      <div className="jp-line-tools">
+                        {statusRec && (
+                          <span className={`jp-status-dot ${statusRec.status}`}>
+                            {statusRec.status === 'mastered' ? '✅ 已掌' : '📝 在学'}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          className={`jp-tool-btn save${saved ? ' saved' : ''}`}
+                          onClick={() => toggleSaveSrs(vocabToSrsInput(v))}
+                        >
+                          {saved ? '✅ 已入复习' : '⭐ 复习'}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="jp-vr-zh">{v.zh}</div>
+                    {v.tip && <div className="jp-vr-tip">💡 {v.tip}</div>}
+                    {v.exampleRuby && (
+                      <button
+                        type="button"
+                        className="jp-vr-ex"
+                        onClick={() => sayJa(v.exampleRuby!)}
+                      >
+                        🔊 <RubyText text={v.exampleRuby} showFurigana /> · {v.exampleZh}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 2C: 单元四选一速测（支持纯听音盲测） */}
+          {!vocabLoading && !vocabError && vocabMode === 'quiz' && curQuizWord && (
             <div className="jp-quiz-box">
               <div className="dt-meta-bar">
                 <span className="q-badge">
-                  {JP_LEVEL_META[curVocab.level].short} · 词汇测验 {(vocabIdx % filteredVocab.length) + 1} /{' '}
-                  {filteredVocab.length}
+                  {curQuizWord.jlpt} · Unit {safeUnit + 1} · 第{' '}
+                  {(vocabQuizIdx % Math.max(1, currentUnitWords.length)) + 1} /{' '}
+                  {currentUnitWords.length} 题
                 </span>
                 <button
                   type="button"
@@ -1637,7 +2019,7 @@ export default function JpProIsland() {
                   onClick={() => {
                     const nextBlind = !vocabBlindQuiz;
                     setVocabBlindQuiz(nextBlind);
-                    if (nextBlind) sayJa(curVocab.word);
+                    if (nextBlind) sayJa(curQuizWord.word.replace(/^[～~]+/, ''));
                   }}
                 >
                   {vocabBlindQuiz ? '👁️ 切回看词模式' : '🎧 切到纯盲听模式'}
@@ -1649,7 +2031,7 @@ export default function JpProIsland() {
                   <button
                     type="button"
                     className="btn primary jp-listen-play"
-                    onClick={() => sayJa(curVocab.word)}
+                    onClick={() => sayJa(curQuizWord.word.replace(/^[～~]+/, ''))}
                   >
                     🎧 点击盲听单词发音
                   </button>
@@ -1658,13 +2040,16 @@ export default function JpProIsland() {
                     <button
                       type="button"
                       className="jp-vocab-word-btn"
-                      onClick={() => sayJa(curVocab.word)}
+                      onClick={() => sayJa(curQuizWord.word.replace(/^[～~]+/, ''))}
                     >
-                      <span className="jp-kanji-word">{curVocab.word}</span>
+                      <span className="jp-kanji-word">{curQuizWord.word}</span>
                       <span className="jp-vocab-audio-hint">🔊 点击重听</span>
                     </button>
-                    {vocabPicked !== null && curVocab.word !== curVocab.reading && (
-                      <div className="jp-kanji-zh">{curVocab.reading} · {curVocab.pos}</div>
+                    {vocabPicked !== null && (
+                      <div className="jp-kanji-zh">
+                        {curQuizWord.reading}
+                        {curQuizWord.accent ? ` ${curQuizWord.accent}` : ''} · {curQuizWord.pos}
+                      </div>
                     )}
                   </>
                 )}
@@ -1672,7 +2057,7 @@ export default function JpProIsland() {
 
               <div className="jp-opt-col">
                 {vocabQuizOptions.map((optZh, i) => {
-                  const isRight = optZh === curVocab.zh;
+                  const isRight = optZh === curQuizWord.zh;
                   const cls =
                     vocabPicked === null
                       ? ''
@@ -1683,7 +2068,7 @@ export default function JpProIsland() {
                           : '';
                   return (
                     <button
-                      key={optZh}
+                      key={`${curQuizWord.id}-${i}`}
                       type="button"
                       className={`jp-opt-btn wide${cls}`}
                       onClick={() => handleChooseVocabQuiz(optZh)}
@@ -1698,28 +2083,32 @@ export default function JpProIsland() {
               {vocabPicked !== null && (
                 <div className="jp-explain-card">
                   <div className="jp-explain-head">
-                    {vocabPicked === curVocab.zh
-                      ? `✅ 答对了！${curVocab.word}（${curVocab.reading}）`
-                      : `❌ 正确答案：${curVocab.zh}（已自动收入 🧠 复习本）`}
+                    {vocabPicked === curQuizWord.zh
+                      ? `✅ 答对了！${curQuizWord.word}（${curQuizWord.reading}）`
+                      : `❌ 正确答案：${curQuizWord.zh}（已自动收入 🧠 复习本）`}
                   </div>
-                  <div className="jp-explain-tip">💡 {curVocab.tip}</div>
-                  <button
-                    type="button"
-                    className="jp-explain-ex"
-                    onClick={() => sayJa(curVocab.exampleRuby)}
-                  >
-                    🔊 <RubyText text={curVocab.exampleRuby} showFurigana />
-                    <span>{curVocab.exampleZh}</span>
-                  </button>
+                  {curQuizWord.tip && <div className="jp-explain-tip">💡 {curQuizWord.tip}</div>}
+                  {curQuizWord.exampleRuby && (
+                    <button
+                      type="button"
+                      className="jp-explain-ex"
+                      onClick={() => sayJa(curQuizWord.exampleRuby!)}
+                    >
+                      🔊 <RubyText text={curQuizWord.exampleRuby} showFurigana />
+                      {curQuizWord.exampleZh && <span>{curQuizWord.exampleZh}</span>}
+                    </button>
+                  )}
                   <div className="btn-row">
                     <button
                       type="button"
                       className="btn primary"
                       onClick={() => {
                         setVocabPicked(null);
-                        const nextIdx = (vocabIdx + 1) % filteredVocab.length;
-                        setVocabIdx(nextIdx);
-                        if (vocabBlindQuiz) sayJa(filteredVocab[nextIdx].word);
+                        const nextIdx = (vocabQuizIdx + 1) % Math.max(1, currentUnitWords.length);
+                        setVocabQuizIdx(nextIdx);
+                        if (vocabBlindQuiz && currentUnitWords[nextIdx]) {
+                          sayJa(currentUnitWords[nextIdx].word.replace(/^[～~]+/, ''));
+                        }
                       }}
                     >
                       下一题 ▶
@@ -1730,43 +2119,59 @@ export default function JpProIsland() {
             </div>
           )}
 
-          {/* 2C: 分类词表速览 */}
-          {vocabMode === 'list' && (
-            <div className="jp-vocab-list">
-              {filteredVocab.map((v) => {
-                const saved = srsIdSet.has(v.id);
-                return (
-                  <div key={v.id} className="jp-vocab-row">
-                    <div className="jp-vocab-row-head">
-                      <button
-                        type="button"
-                        className="jp-vocab-row-word"
-                        onClick={() => sayJa(v.word)}
-                      >
-                        🔊 <strong>{v.word}</strong>
-                        {v.word !== v.reading && <span className="jp-vr-kana">（{v.reading}）</span>}
-                        <span className={`jp-badge ${v.level}`}>{v.pos}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`jp-tool-btn save${saved ? ' saved' : ''}`}
-                        onClick={() => toggleSaveSrs(vocabToSrsInput(v))}
-                      >
-                        {saved ? '✅ 已入句矿' : '⭐ 收入复习'}
-                      </button>
-                    </div>
-                    <div className="jp-vr-zh">{v.zh}</div>
-                    <div className="jp-vr-tip">💡 {v.tip}</div>
-                    <button
-                      type="button"
-                      className="jp-vr-ex"
-                      onClick={() => sayJa(v.exampleRuby)}
-                    >
-                      🔊 <RubyText text={v.exampleRuby} showFurigana /> · {v.exampleZh}
-                    </button>
-                  </div>
-                );
-              })}
+          {/* 2D: 跨 N5-N2 全库 6,361 词秒查 */}
+          {vocabMode === 'search' && (
+            <div className="jp-search-box">
+              <input
+                type="search"
+                className="jp-input"
+                placeholder="输入日语汉字、假名或中文查词（例如：届ける / たまに / 习惯）"
+                value={vocabQuery}
+                onChange={(e) => setVocabQuery(e.target.value)}
+              />
+              {searchLoading && <div className="jp-vocab-loading">⏳ 正在载入 N5–N2 全量 6,361 词索引…</div>}
+              {!searchLoading && vocabQuery.trim() && searchResults.length === 0 && (
+                <div className="jp-vocab-loading">未找到包含「{vocabQuery}」的词条，试试换个关键词。</div>
+              )}
+              {!vocabQuery.trim() && (
+                <div className="jp-step-tip">
+                  💡 在日本街头、超市或公司看到生词？直接输入汉字/假名/中文，秒查全部 <b>6,361 个 N5–N2 核心词</b>，并可一键收进 🧠 复习！
+                </div>
+              )}
+              {searchResults.length > 0 && (
+                <div className="jp-vocab-list">
+                  {searchResults.map((v) => {
+                    const saved = srsIdSet.has(v.id);
+                    return (
+                      <div key={v.id} className="jp-vocab-row">
+                        <div className="jp-vocab-row-head">
+                          <button
+                            type="button"
+                            className="jp-vocab-row-word"
+                            onClick={() => sayJa(v.word.replace(/^[～~]+/, ''))}
+                          >
+                            🔊 <strong>{v.word}</strong>
+                            {v.accent && <span className="jp-vr-acc">{v.accent}</span>}
+                            {v.word !== v.reading && <span className="jp-vr-kana">（{v.reading}）</span>}
+                            <span className={`jp-badge ${jlptToJpLevel(v.jlpt)}`}>
+                              {v.jlpt} · {v.pos}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className={`jp-tool-btn save${saved ? ' saved' : ''}`}
+                            onClick={() => toggleSaveSrs(vocabToSrsInput(v))}
+                          >
+                            {saved ? '✅ 已入复习' : '⭐ 复习'}
+                          </button>
+                        </div>
+                        <div className="jp-vr-zh">{v.zh}</div>
+                        {v.tip && <div className="jp-vr-tip">💡 {v.tip}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

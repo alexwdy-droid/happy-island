@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "unitSize": 20,
+  "total": 6361,
+  "tiers": {
+    "N5": {
+      "count": 530,
+      "units": 27,
+      "featured": 25,
+      "sizeKB": 86
+    },
+    "N4": {
+      "count": 1467,
+      "units": 74,
+      "featured": 35,
+      "sizeKB": 235
+    },
+    "N3": {
+      "count": 1981,
+      "units": 100,
+      "featured": 60,
+      "sizeKB": 338
+    },
+    "N2": {
+      "count": 2383,
+      "units": 120,
+      "featured": 60,
+      "sizeKB": 417
+    }
+  }
+}
