@@ -1090,6 +1090,44 @@
     white-space: nowrap;
   }
 
+  .jp-stage-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 11px;
+  }
+  .jp-stage-tab {
+    border: 1.5px solid #d7e2f2;
+    background: #f8fafe;
+    color: #2a436b;
+    border-radius: 14px;
+    padding: 9px 8px;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+    transition: all 0.14s;
+  }
+  .jp-stage-tab.on {
+    background: linear-gradient(135deg, #274472, #1b3154);
+    border-color: #1b3154;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(27, 49, 84, 0.22);
+  }
+  .jp-st-title {
+    font-size: 12.5px;
+    font-weight: 900;
+    line-height: 1.3;
+  }
+  .jp-st-meta {
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.78;
+  }
+
   .jp-course-strip {
     display: flex;
     gap: 6px;
@@ -1848,6 +1886,9 @@
     }
     .jp-tier-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .jp-stage-grid {
+      grid-template-columns: 1fr;
     }
     .jp-unit-bar {
       flex-wrap: wrap;

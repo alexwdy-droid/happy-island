@@ -5,8 +5,11 @@ import { beep } from '../../core/sfx';
 import { speakJa, speakJaParts, stopAllSpeech } from '../../core/speech';
 import {
   CHUNK_ROLE_LABEL,
-  JP_LESSONS,
+  COURSE_STAGES,
+  getLessonStage,
+  JP_ALL_LESSONS,
   type ChunkRole,
+  type CourseStage,
   type JpLesson,
 } from './jpCourseData';
 import {
@@ -208,13 +211,18 @@ export default function JpProIsland() {
   const dueCards = useMemo(() => getDueCards(srsCards), [srsCards]);
   const srsIdSet = useMemo(() => new Set(srsCards.map((c) => c.id)), [srsCards]);
 
-  // Tab 0: 零基础 12 课主线课
+  // Tab 0: 36 课三阶段主线（N5-N4 → N3 → N2）
   const [completedLessons, setCompletedLessons] = useState<string[]>(() => loadCompletedLessons());
   const completedSet = useMemo(() => new Set(completedLessons), [completedLessons]);
   const [courseIdx, setCourseIdx] = useState<number>(() => {
     const done = new Set(loadCompletedLessons());
-    const nextTodo = JP_LESSONS.findIndex((l) => !done.has(l.id));
+    const nextTodo = JP_ALL_LESSONS.findIndex((l) => !done.has(l.id));
     return nextTodo >= 0 ? nextTodo : 0;
+  });
+  const [courseStage, setCourseStage] = useState<CourseStage>(() => {
+    const done = new Set(loadCompletedLessons());
+    const nextTodo = JP_ALL_LESSONS.find((l) => !done.has(l.id));
+    return nextTodo ? getLessonStage(nextTodo) : 'N5N4';
   });
   const [courseStep, setCourseStep] = useState<CourseStep>(1);
   const [courseShowKana, setCourseShowKana] = useState<boolean>(true);
@@ -727,8 +735,19 @@ export default function JpProIsland() {
     setTab(next);
   };
 
-  /* ---------- Tab 0: 零基础 12 课主线逻辑 ---------- */
-  const curLesson: JpLesson = JP_LESSONS[courseIdx] || JP_LESSONS[0];
+  /* ---------- Tab 0: 36 课三阶段主线逻辑 ---------- */
+  const curLesson: JpLesson = JP_ALL_LESSONS[courseIdx] || JP_ALL_LESSONS[0];
+  const curStageMeta =
+    COURSE_STAGES.find((s) => s.id === courseStage) || COURSE_STAGES[0];
+  const curLessonSrsLevel: JpLevel =
+    COURSE_STAGES.find((s) => s.id === getLessonStage(curLesson))?.srsLevel || 'L1';
+  const stageLessons = useMemo(
+    () =>
+      JP_ALL_LESSONS.map((lesson, globalIdx) => ({ lesson, globalIdx })).filter(
+        ({ lesson }) => getLessonStage(lesson) === courseStage,
+      ),
+    [courseStage],
+  );
   const lessonCheckOptions = useMemo(
     () => curLesson.checks.map((ck) => shuffle([...ck.options])),
     [curLesson.id, curLesson.checks],
@@ -744,7 +763,25 @@ export default function JpProIsland() {
   const selectLesson = (nextIdx: number) => {
     stopAllSpeech();
     setCoursePlayingIdx(-1);
+    const target = JP_ALL_LESSONS[nextIdx] || JP_ALL_LESSONS[0];
     setCourseIdx(nextIdx);
+    setCourseStage(getLessonStage(target));
+    setCourseStep(1);
+    setCourseAnswers({});
+    setCourseSavedBanner(false);
+  };
+
+  const selectCourseStage = (stage: CourseStage) => {
+    if (stage === courseStage) return;
+    stopAllSpeech();
+    setCoursePlayingIdx(-1);
+    setCourseStage(stage);
+    const firstUnfinished = JP_ALL_LESSONS.findIndex(
+      (l) => getLessonStage(l) === stage && !completedSet.has(l.id),
+    );
+    const firstInStage = JP_ALL_LESSONS.findIndex((l) => getLessonStage(l) === stage);
+    const targetIdx = firstUnfinished >= 0 ? firstUnfinished : firstInStage >= 0 ? firstInStage : 0;
+    setCourseIdx(targetIdx);
     setCourseStep(1);
     setCourseAnswers({});
     setCourseSavedBanner(false);
@@ -793,12 +830,14 @@ export default function JpProIsland() {
   };
 
   const handleImportLessonToSrs = (lesson: JpLesson) => {
+    const lv =
+      COURSE_STAGES.find((s) => s.id === getLessonStage(lesson))?.srsLevel || 'L1';
     setSrsCards((prev) => {
       let next = prev;
       lesson.dialogue.forEach((sent, idx) => {
         next = upsertSrsCard(next, {
           id: `course-${lesson.id}-${idx}`,
-          level: 'L1',
+          level: lv,
           kind: 'sentence',
           jpRuby: sent.jpRuby,
           zh: sent.zh,
@@ -822,7 +861,7 @@ export default function JpProIsland() {
     [vocabProgress.learned],
   );
   const nextTodoLessonIdx = useMemo(() => {
-    const idx = JP_LESSONS.findIndex((l) => !completedSet.has(l.id));
+    const idx = JP_ALL_LESSONS.findIndex((l) => !completedSet.has(l.id));
     return idx >= 0 ? idx : -1;
   }, [completedSet]);
 
@@ -843,7 +882,7 @@ export default function JpProIsland() {
       };
     }
     if (nextTodoLessonIdx >= 0) {
-      const ls = JP_LESSONS[nextTodoLessonIdx];
+      const ls = JP_ALL_LESSONS[nextTodoLessonIdx];
       return {
         label: `🧭 继续主线第 ${ls.num} 课：${ls.emoji} ▶`,
         run: () => {
@@ -916,7 +955,7 @@ export default function JpProIsland() {
             📚 今日新词 <b>{todayNewCount}</b>/{vocabProgress.dailyGoal}
           </span>
           <span className="jp-coach-chip">
-            🧭 主线 <b>{completedLessons.length}</b>/{JP_LESSONS.length}
+            🧭 主线 <b>{completedLessons.length}</b>/{JP_ALL_LESSONS.length}
           </span>
           <span className="jp-coach-chip">
             🧠 待复习 <b>{dueCards.length}</b>
@@ -989,44 +1028,60 @@ export default function JpProIsland() {
         </button>
       </div>
 
-      {/* ===================== TAB 0: 零基础 12 课主线课 ===================== */}
+      {/* ===================== TAB 0: 36 课三阶段完整主线（N5-N4 → N3 → N2） ===================== */}
       {tab === 'course' && (
         <div className="panel-card jp-panel">
           <div className="jp-course-top">
             <div>
-              <h2>🧭 零基础 12 课主线（五十音 → N4 口语骨架）</h2>
+              <h2>🧭 36 课进阶主线（五十音 → N4 → N3 → N2）</h2>
               <p>
-                每天只啃 1 课：<b>1 分钟积木 → 6 个本课词 → 逐词拆解对话 → 3 题验收</b>。
-                走完 12 课再进「场景 / 词汇 / 提分」就会一路顺滑！
+                每课 4 步闭环：<b>1 分钟积木 → 6 个本课词 → 逐词拆解对话 → 3 题验收</b>。
+                {curStageMeta.desc}
               </p>
             </div>
             <div className="jp-course-top-meta">
               <span className="jp-course-progress-pill">
-                📍 已通关 <b>{completedLessons.length}</b> / {JP_LESSONS.length} 课
+                📍 总进度 <b>{completedLessons.length}</b> / {JP_ALL_LESSONS.length} 课
               </span>
-              {dueCards.length > 0 && (
-                <button
-                  type="button"
-                  className="jp-due-pill has-due"
-                  onClick={() => switchTab('srs')}
-                >
-                  🧠 待复习 <b>{dueCards.length}</b>
-                </button>
-              )}
             </div>
           </div>
 
-          {/* 12 课进度条 + 课程直达胶囊 */}
-          <div className="jp-course-strip" role="navigation" aria-label="12 课目录">
-            {JP_LESSONS.map((ls, idx) => {
+          {/* 三阶段切换（卡片内部，绝不让顶部主导航跳动） */}
+          <div className="jp-stage-grid" role="tablist" aria-label="主线课程阶段">
+            {COURSE_STAGES.map((st) => {
+              const stLessons = JP_ALL_LESSONS.filter((l) => getLessonStage(l) === st.id);
+              const stDone = stLessons.filter((l) => completedSet.has(l.id)).length;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={courseStage === st.id}
+                  className={`jp-stage-tab${courseStage === st.id ? ' on' : ''}`}
+                  onClick={() => selectCourseStage(st.id)}
+                >
+                  <span className="jp-st-title">
+                    {st.emoji} {st.label}
+                  </span>
+                  <span className="jp-st-meta">
+                    {st.range} · 已通关 {stDone}/{stLessons.length}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 当前阶段 12 课直达胶囊 */}
+          <div className="jp-course-strip" role="navigation" aria-label="当前阶段课程目录">
+            {stageLessons.map(({ lesson: ls, globalIdx }) => {
               const done = completedSet.has(ls.id);
-              const active = idx === courseIdx;
+              const active = globalIdx === courseIdx;
               return (
                 <button
                   key={ls.id}
                   type="button"
                   className={`jp-lesson-pill${active ? ' on' : ''}${done ? ' done' : ''}`}
-                  onClick={() => selectLesson(idx)}
+                  onClick={() => selectLesson(globalIdx)}
                 >
                   <span className="jp-lp-num">
                     {done ? '✅' : ls.emoji} 第{ls.num}课
@@ -1040,7 +1095,8 @@ export default function JpProIsland() {
           <div className="jp-course-stage">
             <div className="jp-course-hero">
               <div className="jp-course-hero-badge">
-                {curLesson.emoji} 第 {curLesson.num} 课 / 共 {JP_LESSONS.length} 课
+                {curLesson.emoji} 第 {curLesson.num} 课 / 共 {JP_ALL_LESSONS.length} 课 ·{' '}
+                {curStageMeta.label}
                 {isLessonDone && <span className="jp-done-tag">✅ 已通关</span>}
               </div>
               <h3 className="jp-course-hero-title">{curLesson.title}</h3>
@@ -1226,7 +1282,7 @@ export default function JpProIsland() {
                               onClick={() =>
                                 toggleSaveSrs({
                                   id: cardId,
-                                  level: 'L1',
+                                  level: curLessonSrsLevel,
                                   kind: 'sentence',
                                   jpRuby: sent.jpRuby,
                                   zh: sent.zh,
@@ -1376,24 +1432,24 @@ export default function JpProIsland() {
                         </button>
                       )}
 
-                      {courseIdx < JP_LESSONS.length - 1 ? (
+                      {courseIdx < JP_ALL_LESSONS.length - 1 ? (
                         <button
                           type="button"
                           className="btn primary"
                           onClick={() => selectLesson(courseIdx + 1)}
                         >
-                          进入第 {curLesson.num + 1} 课：{JP_LESSONS[courseIdx + 1].emoji} ▶
+                          进入第 {curLesson.num + 1} 课：{JP_ALL_LESSONS[courseIdx + 1].emoji} ▶
                         </button>
                       ) : (
                         <button
                           type="button"
                           className="btn primary"
                           onClick={() => {
-                            switchLevel('L1');
-                            switchTab('scenes');
+                            switchLevel('L3');
+                            switchTab('exam');
                           }}
                         >
-                          🚀 12 课全通关！进入 🏙️ 场景实战 ▶
+                          🏆 36 课全通关！去 🎯 N2 阶梯提分实战 ▶
                         </button>
                       )}
                     </div>

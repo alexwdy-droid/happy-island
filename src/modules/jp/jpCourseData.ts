@@ -1,4 +1,8 @@
+import { JP_LESSONS_N2 } from './jpCourseDataN2';
+import { JP_LESSONS_N3 } from './jpCourseDataN3';
+
 export type ChunkRole = 'topic' | 'particle' | 'verb' | 'noun' | 'adj' | 'polite';
+export type CourseStage = 'N5N4' | 'N3' | 'N2';
 
 export interface LessonChunk {
   jp: string;
@@ -34,6 +38,7 @@ export interface LessonCheck {
 export interface JpLesson {
   num: number;
   id: string;
+  stage?: CourseStage;
   emoji: string;
   title: string;
   subtitle: string;
@@ -45,6 +50,40 @@ export interface JpLesson {
   checks: LessonCheck[];
   nextTip: string;
 }
+
+export const COURSE_STAGES: Array<{
+  id: CourseStage;
+  emoji: string;
+  label: string;
+  range: string;
+  srsLevel: 'L1' | 'L2' | 'L3';
+  desc: string;
+}> = [
+  {
+    id: 'N5N4',
+    emoji: '🌱',
+    label: 'Stage 1 · N5-N4 入门',
+    range: '第 1–12 课',
+    srsLevel: 'L1',
+    desc: '零基础五十音起步：语序、助词、ます/て/ない/た形与日常生存骨架',
+  },
+  {
+    id: 'N3',
+    emoji: '💼',
+    label: 'Stage 2 · N3 核心进阶',
+    range: '第 13–24 课',
+    srsLevel: 'L2',
+    desc: '打通普通形、条件句、授受、自他动词、被动使役与日本职场敬语入门',
+  },
+  {
+    id: 'N2',
+    emoji: '🏆',
+    label: 'Stage 3 · N2 考级冲刺',
+    range: '第 25–36 课',
+    srsLevel: 'L3',
+    desc: '攻克 JLPT N2 必考复合语法、商业阅读支架与职场邮件郑重敬语',
+  },
+];
 
 export const CHUNK_ROLE_LABEL: Record<ChunkRole, string> = {
   topic: '主语/指示',
@@ -1086,6 +1125,16 @@ export const JP_LESSONS: JpLesson[] = [
         explain: '今日から（从今天起）+ 少しずつ（一点点地）+ やってみます（试着做）！',
       },
     ],
-    nextTip: '🎉 恭喜你打通全部 12 节零基础主线课！现在切换上方「🏙️ 场景」「📚 词汇」「🗣️ 回译」与「🎯 提分」，一路顺畅冲刺 N2 吧！',
+    nextTip: '🎉 恭喜打通 Stage 1（N5-N4 零基础 12 课）！点击下方继续进入 Stage 2（第 13 课：动词普通形），正式向 N3 与 N2 进发！',
   },
 ];
+
+export const JP_ALL_LESSONS: JpLesson[] = [
+  ...JP_LESSONS.map((l) => ({ ...l, stage: 'N5N4' as CourseStage })),
+  ...JP_LESSONS_N3,
+  ...JP_LESSONS_N2,
+];
+
+export function getLessonStage(lesson: JpLesson): CourseStage {
+  return lesson.stage || 'N5N4';
+}
