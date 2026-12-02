@@ -89,6 +89,7 @@ const MODULE_LABELS: Record<string, string> = {
   letters: '🔠 26字母',
   phonics: '🔤 音标',
   math: '🔢 数学',
+  exam: '📝 考试天地',
   kata: '🗾 日语',
   baby: '🍼 宝宝启蒙屋',
   jp: '🗼 爸爸日语馆',

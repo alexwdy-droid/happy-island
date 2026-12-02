@@ -82,6 +82,14 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
     component: lazy(() => import('./math')),
   },
   {
+    id: 'exam',
+    title: '考试天地',
+    subtitle: '每日一练 · 期中期末卷 · 语数英 · 错题重考',
+    icon: '📝',
+    colors: ['#DCF4FF', '#9DDDFB'],
+    component: lazy(() => import('./exam')),
+  },
+  {
     id: 'kata',
     title: '日语入门练习',
     subtitle: '五十音 · 词语短句 · 日本电车馆',
