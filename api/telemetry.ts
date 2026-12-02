@@ -32,6 +32,8 @@ interface TelemetryBody {
   events?: IncomingEvent[];
   wrongs?: IncomingWrong[];
   snapshot?: IncomingSnapshot;
+  /** 本次上报携带的新增星星增量（防家长清零后被旧设备缓存复活，同时支持多设备累加） */
+  starsDelta?: number;
 }
 
 function clampStr(v: unknown, max: number): string {
@@ -43,6 +45,33 @@ function makeWrongKey(module: string, question: string, correctAnswer: string): 
     .update(`${module}|${question}|${correctAnswer}`)
     .digest('hex')
     .slice(0, 24);
+}
+
+/** 轻量读取云端最新星星余额与版本号，用于孩子端自动同步家长扣减/清零后的余额 */
+export async function GET(): Promise<Response> {
+  if (!isDbConfigured()) {
+    return jsonResponse({ ok: true, configured: false });
+  }
+  try {
+    await ensureSchema();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT stars, stars_epoch
+      FROM progress_snapshots
+      WHERE profile_id = 'dengdeng'
+      LIMIT 1
+    `;
+    const row = rows[0];
+    return jsonResponse({
+      ok: true,
+      configured: true,
+      stars: Number(row?.stars || 0),
+      starsEpoch: Number(row?.stars_epoch || 0),
+    });
+  } catch (err) {
+    console.error('[api/telemetry GET] failed:', err);
+    return jsonResponse({ ok: false, error: 'Failed to read star balance' }, 500);
+  }
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -113,25 +142,39 @@ export async function POST(request: Request): Promise<Response> {
       savedWrongs += 1;
     }
 
-    if (body.snapshot && typeof body.snapshot === 'object') {
-      const snap = body.snapshot;
-      const stars = typeof snap.stars === 'number' && Number.isFinite(snap.stars) ? Math.max(0, Math.round(snap.stars)) : 0;
+    const hasDeltaField = typeof body.starsDelta === 'number' && Number.isFinite(body.starsDelta);
+    const starsDelta = hasDeltaField
+      ? Math.min(500, Math.max(0, Math.round(body.starsDelta as number)))
+      : 0;
+
+    if ((body.snapshot && typeof body.snapshot === 'object') || starsDelta > 0) {
+      const snap = body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : {};
+      const snapStars =
+        typeof snap.stars === 'number' && Number.isFinite(snap.stars)
+          ? Math.max(0, Math.round(snap.stars))
+          : 0;
       const bestScores = snap.bestScores && typeof snap.bestScores === 'object' ? snap.bestScores : {};
       const essayWorks = Array.isArray(snap.essayWorks) ? snap.essayWorks.slice(0, 40) : [];
       const essayFavs = Array.isArray(snap.essayFavs) ? snap.essayFavs.slice(0, 80) : [];
+      const initialStars = Math.max(snapStars, starsDelta);
 
       await sql`
         INSERT INTO progress_snapshots (profile_id, stars, best_scores, essay_works, essay_favs, updated_at)
         VALUES (
           'dengdeng',
-          ${stars},
+          ${initialStars},
           ${JSON.stringify(bestScores)}::jsonb,
           ${JSON.stringify(essayWorks)}::jsonb,
           ${JSON.stringify(essayFavs)}::jsonb,
           NOW()
         )
         ON CONFLICT (profile_id) DO UPDATE SET
-          stars = GREATEST(progress_snapshots.stars, EXCLUDED.stars),
+          stars = CASE
+            WHEN ${starsDelta} > 0 THEN progress_snapshots.stars + ${starsDelta}
+            WHEN ${hasDeltaField} THEN progress_snapshots.stars
+            WHEN progress_snapshots.stars_epoch > 0 THEN progress_snapshots.stars
+            ELSE GREATEST(progress_snapshots.stars, ${snapStars})
+          END,
           best_scores = progress_snapshots.best_scores || EXCLUDED.best_scores,
           essay_works = CASE
             WHEN jsonb_array_length(EXCLUDED.essay_works) > 0 THEN EXCLUDED.essay_works
@@ -145,9 +188,25 @@ export async function POST(request: Request): Promise<Response> {
       `;
     }
 
+    const latestSnapRows = await sql`
+      SELECT stars, stars_epoch
+      FROM progress_snapshots
+      WHERE profile_id = 'dengdeng'
+      LIMIT 1
+    `;
+    const latestStars = Number(latestSnapRows[0]?.stars || 0);
+    const latestEpoch = Number(latestSnapRows[0]?.stars_epoch || 0);
+
     metric('telemetry.ingest', 1, { status: 'ok' });
     metric('telemetry.duration_ms', Date.now() - startMs);
-    return jsonResponse({ ok: true, configured: true, savedEvents, savedWrongs });
+    return jsonResponse({
+      ok: true,
+      configured: true,
+      savedEvents,
+      savedWrongs,
+      stars: latestStars,
+      starsEpoch: latestEpoch,
+    });
   } catch (err) {
     console.error('[api/telemetry] failed:', err);
     metric('telemetry.ingest', 1, { status: 'error' });

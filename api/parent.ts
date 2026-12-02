@@ -6,6 +6,7 @@ import {
   getSql,
   isDbConfigured,
   jsonResponse,
+  type StarRedemptionEntry,
 } from './_lib/db.js';
 
 type RangeKey = '7' | '30' | '90' | 'all';
@@ -124,7 +125,12 @@ export async function GET(request: Request): Promise<Response> {
       todayRows,
       calendarRows,
     ] = await Promise.all([
-      sql`SELECT stars, best_scores, essay_works, essay_favs, updated_at FROM progress_snapshots WHERE profile_id = 'dengdeng' LIMIT 1`,
+      sql`
+        SELECT stars, stars_epoch, star_redemptions, best_scores, essay_works, essay_favs, updated_at
+        FROM progress_snapshots
+        WHERE profile_id = 'dengdeng'
+        LIMIT 1
+      `,
       eventsQuery,
       sql`
         SELECT id, module, category, question, correct_answer, last_user_answer, wrong_count, mastered, last_wrong_at
@@ -154,6 +160,8 @@ export async function GET(request: Request): Promise<Response> {
 
     const snap = snapshotRows[0] || {
       stars: 0,
+      stars_epoch: 0,
+      star_redemptions: [],
       best_scores: {},
       essay_works: [],
       essay_favs: [],
@@ -182,6 +190,7 @@ export async function GET(request: Request): Promise<Response> {
       serverToday: getBeijingTodayKey(),
       summary: {
         stars: Number(snap.stars || 0),
+        starsEpoch: Number(snap.stars_epoch || 0),
         todayCount: Number(todayRows[0]?.today_count || 0),
         todayStudyCount: Number(todayRows[0]?.today_study_count || 0),
         todayStars: Number(todayRows[0]?.today_stars || 0),
@@ -195,6 +204,7 @@ export async function GET(request: Request): Promise<Response> {
         bestScores: snap.best_scores || {},
         moduleStats: statsRows,
       },
+      starRedemptions: Array.isArray(snap.star_redemptions) ? snap.star_redemptions : [],
       dailyCalendar,
       recentEvents,
       wrongItems,
@@ -205,6 +215,90 @@ export async function GET(request: Request): Promise<Response> {
     console.error('[api/parent GET] failed:', err);
     metric('parent_dashboard.view', 1, { status: 'error' });
     return jsonResponse({ ok: false, error: 'Failed to load parent dashboard' }, 500);
+  }
+}
+
+/** 家长兑换奖励：扣减指定数量星星或一键清零，并递增 stars_epoch 防止旧设备缓存覆盖 */
+export async function POST(request: Request): Promise<Response> {
+  const pin = checkParentPin(request);
+  if (pin.required && !pin.ok) {
+    return jsonResponse({ ok: false, requiresPin: true }, 401);
+  }
+  if (!isDbConfigured()) {
+    return jsonResponse({ ok: false, configured: false }, 503);
+  }
+
+  let body: { action?: string; amount?: number; note?: string };
+  try {
+    body = (await request.json()) as { action?: string; amount?: number; note?: string };
+  } catch {
+    return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
+  }
+
+  const action = body.action === 'reset' ? 'reset' : body.action === 'deduct' ? 'deduct' : null;
+  if (!action) {
+    return jsonResponse({ ok: false, error: 'Invalid action' }, 400);
+  }
+
+  const rawAmount = typeof body.amount === 'number' && Number.isFinite(body.amount)
+    ? Math.floor(body.amount)
+    : 0;
+  if (action === 'deduct' && rawAmount <= 0) {
+    return jsonResponse({ ok: false, error: 'Deduction amount must be positive' }, 400);
+  }
+  const note = String(body.note ?? '').trim().slice(0, 80);
+
+  try {
+    await ensureSchema();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT stars, stars_epoch, star_redemptions
+      FROM progress_snapshots
+      WHERE profile_id = 'dengdeng'
+      LIMIT 1
+    `;
+    const curStars = Math.max(0, Number(rows[0]?.stars || 0));
+    const curEpoch = Math.max(0, Number(rows[0]?.stars_epoch || 0));
+    const prevList: StarRedemptionEntry[] = Array.isArray(rows[0]?.star_redemptions)
+      ? (rows[0].star_redemptions as StarRedemptionEntry[])
+      : [];
+
+    const deductAmount = action === 'reset' ? curStars : Math.min(curStars, rawAmount);
+    const nextStars = Math.max(0, curStars - deductAmount);
+    const nextEpoch = curEpoch + 1;
+
+    const entry: StarRedemptionEntry = {
+      id: `rd-${Date.now()}`,
+      redeemedAt: new Date().toISOString(),
+      action,
+      amount: deductAmount,
+      before: curStars,
+      after: nextStars,
+      note: note || (action === 'reset' ? '发放奖励 · 全部清零' : `发放奖励 · 兑换 ${deductAmount} 颗星`),
+    };
+    const nextList = [entry, ...prevList].slice(0, 30);
+
+    await sql`
+      INSERT INTO progress_snapshots (profile_id, stars, stars_epoch, star_redemptions, updated_at)
+      VALUES ('dengdeng', ${nextStars}, ${nextEpoch}, ${JSON.stringify(nextList)}::jsonb, NOW())
+      ON CONFLICT (profile_id) DO UPDATE SET
+        stars = ${nextStars},
+        stars_epoch = ${nextEpoch},
+        star_redemptions = ${JSON.stringify(nextList)}::jsonb,
+        updated_at = NOW()
+    `;
+
+    metric('parent_dashboard.stars_redeem', 1, { action });
+    return jsonResponse({
+      ok: true,
+      stars: nextStars,
+      starsEpoch: nextEpoch,
+      deducted: deductAmount,
+      starRedemptions: nextList,
+    });
+  } catch (err) {
+    console.error('[api/parent POST] failed:', err);
+    return jsonResponse({ ok: false, error: 'Failed to update stars' }, 500);
   }
 }
 

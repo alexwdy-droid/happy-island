@@ -4,6 +4,16 @@ import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 let cachedSql: NeonQueryFunction<false, false> | null = null;
 let schemaReadyPromise: Promise<void> | null = null;
 
+export interface StarRedemptionEntry {
+  id: string;
+  redeemedAt: string;
+  action: 'deduct' | 'reset';
+  amount: number;
+  before: number;
+  after: number;
+  note: string;
+}
+
 /** 不纳入家长看板的模块（爸爸的日语馆、妹妹启蒙屋与巧虎动画影院） */
 export const EXCLUDED_PARENT_MODULES: string[] = ['jp', 'baby', 'shimajiro'];
 
@@ -75,11 +85,21 @@ export async function ensureSchema(): Promise<void> {
         CREATE TABLE IF NOT EXISTS progress_snapshots (
           profile_id TEXT PRIMARY KEY,
           stars INT NOT NULL DEFAULT 0,
+          stars_epoch BIGINT NOT NULL DEFAULT 0,
+          star_redemptions JSONB NOT NULL DEFAULT '[]'::jsonb,
           best_scores JSONB NOT NULL DEFAULT '{}'::jsonb,
           essay_works JSONB NOT NULL DEFAULT '[]'::jsonb,
           essay_favs JSONB NOT NULL DEFAULT '[]'::jsonb,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+      `;
+      await sql`
+        ALTER TABLE progress_snapshots
+        ADD COLUMN IF NOT EXISTS stars_epoch BIGINT NOT NULL DEFAULT 0
+      `;
+      await sql`
+        ALTER TABLE progress_snapshots
+        ADD COLUMN IF NOT EXISTS star_redemptions JSONB NOT NULL DEFAULT '[]'::jsonb
       `;
     })().catch((err) => {
       schemaReadyPromise = null;

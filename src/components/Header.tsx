@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { clearPwaCaches } from '../core/authGuard';
 import { useStars } from '../core/stars';
+import { StarRulesModal } from './StarRulesModal';
 
 interface HeaderProps {
   showHome: boolean;
@@ -15,6 +16,7 @@ export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProp
   const stars = useStars();
   const [holdPct, setHoldPct] = useState<number>(0);
   const [showHoldHint, setShowHoldHint] = useState<boolean>(false);
+  const [showStarRules, setShowStarRules] = useState<boolean>(false);
   const rafRef = useRef<number | null>(null);
   const hintTimerRef = useRef<number | null>(null);
   const startRef = useRef<number>(0);
@@ -115,9 +117,18 @@ export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProp
         <p>汉字·拼音·作文·英文·数学·日语·宝宝启蒙</p>
       </div>
       <div className="hero-actions">
-        <div className="star-badge" aria-label="获得星星">
+        <button
+          type="button"
+          className={`star-badge${longPressHome ? ' is-locked' : ''}`}
+          aria-label="获得星星，点击查看星星获得规则"
+          title={longPressHome ? '累计星星' : '点击查看怎么赚星星'}
+          onClick={() => {
+            if (!longPressHome) setShowStarRules(true);
+          }}
+        >
           ⭐ <b id="starCount">{stars}</b>
-        </div>
+          {!longPressHome && <span className="star-help-dot" aria-hidden="true">?</span>}
+        </button>
         <button
           type="button"
           className="lock-btn"
@@ -128,6 +139,11 @@ export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProp
           🔒
         </button>
       </div>
+      <StarRulesModal
+        open={showStarRules}
+        stars={stars}
+        onClose={() => setShowStarRules(false)}
+      />
     </header>
   );
 }

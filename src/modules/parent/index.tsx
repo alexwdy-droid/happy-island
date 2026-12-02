@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StarRulesModal } from '../../components/StarRulesModal';
 import { speakRichZh } from '../../core/aiTts';
 import { speakJa, speakSeq, speakZh } from '../../core/speech';
+import { setStars } from '../../core/stars';
+import { StarRedeemModal, type StarRedemptionItem } from './StarRedeemModal';
 import { StudyCalendar, type DailyCalendarItem } from './StudyCalendar';
 import './parent.css';
 
@@ -57,6 +60,7 @@ interface ParentData {
   serverToday?: string;
   summary?: {
     stars: number;
+    starsEpoch?: number;
     todayCount: number;
     todayStudyCount?: number;
     todayStars: number;
@@ -70,6 +74,7 @@ interface ParentData {
     bestScores: Record<string, number>;
     moduleStats: ModuleStat[];
   };
+  starRedemptions?: StarRedemptionItem[];
   dailyCalendar?: DailyCalendarItem[];
   recentEvents?: LearningEvent[];
   wrongItems?: WrongItem[];
@@ -172,6 +177,8 @@ export default function ParentDashboard() {
   const [modFilter, setModFilter] = useState<string>('all');
   const [timelineMod, setTimelineMod] = useState<string>('all');
   const [onlyUnmastered, setOnlyUnmastered] = useState(true);
+  const [showStarRules, setShowStarRules] = useState(false);
+  const [showStarRedeem, setShowStarRedeem] = useState(false);
 
   const fetchData = useCallback(
     async (overridePin?: string, overrideRange?: RangeKey) => {
@@ -286,6 +293,52 @@ export default function ParentDashboard() {
     if (res.ok) void fetchData();
   };
 
+  const handleRedeemStars = async (payload: {
+    action: 'deduct' | 'reset';
+    amount?: number;
+    note: string;
+  }): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (pin) headers['x-parent-pin'] = pin;
+      const res = await fetch('/api/parent', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        stars?: number;
+        starsEpoch?: number;
+        starRedemptions?: StarRedemptionItem[];
+        error?: string;
+      };
+      if (!res.ok || !json.ok || typeof json.stars !== 'number') {
+        return { ok: false, error: json.error || '更新失败，请检查网络连接' };
+      }
+      // 同步更新当前设备顶部星星数与看板缓存
+      setStars(json.stars);
+      setData((prev) => {
+        if (!prev?.summary) return prev;
+        return {
+          ...prev,
+          summary: {
+            ...prev.summary,
+            stars: json.stars as number,
+            starsEpoch: json.starsEpoch ?? prev.summary.starsEpoch,
+          },
+          starRedemptions: Array.isArray(json.starRedemptions)
+            ? json.starRedemptions
+            : prev.starRedemptions,
+        };
+      });
+      return { ok: true };
+    } catch {
+      return { ok: false, error: '网络异常，请稍后再试' };
+    }
+  };
+
   const filteredWrongs = useMemo(() => {
     const list = data?.wrongItems || [];
     return list.filter((w) => {
@@ -387,6 +440,22 @@ export default function ParentDashboard() {
               <div className="pd-kpi">
                 <div className="pd-kpi-val gold">⭐ {data.summary.stars}</div>
                 <div className="pd-kpi-lab">累计星星</div>
+                <div className="pd-kpi-tools">
+                  <button
+                    type="button"
+                    className="pd-rule-link"
+                    onClick={() => setShowStarRules(true)}
+                  >
+                    规则 ⓘ
+                  </button>
+                  <button
+                    type="button"
+                    className="pd-redeem-link"
+                    onClick={() => setShowStarRedeem(true)}
+                  >
+                    🎁 兑换/清零
+                  </button>
+                </div>
               </div>
               <div className="pd-kpi">
                 <div className="pd-kpi-val ok">{data.summary.todayStudyCount ?? data.summary.todayCount}</div>
@@ -662,6 +731,19 @@ export default function ParentDashboard() {
           </>
         ) : null}
       </div>
+      <StarRulesModal
+        open={showStarRules}
+        stars={data?.summary?.stars ?? 0}
+        showSyncNote
+        onClose={() => setShowStarRules(false)}
+      />
+      <StarRedeemModal
+        open={showStarRedeem}
+        stars={data?.summary?.stars ?? 0}
+        redemptions={data?.starRedemptions || []}
+        onClose={() => setShowStarRedeem(false)}
+        onSubmit={handleRedeemStars}
+      />
     </section>
   );
 }
