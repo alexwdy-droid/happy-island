@@ -1344,6 +1344,23 @@
     border: 1px solid #f0e1c4;
     border-radius: 13px;
     padding: 10px 11px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .jp-jlpt-ex-card.playing {
+    border-color: #d97706;
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
+  }
+  .jp-jlpt-expand-btn {
+    width: 100%;
+    border: 1.5px dashed #e5c68a;
+    background: #fff9ec;
+    color: #87500b;
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
   }
   .jp-jlpt-ex-top {
     display: flex;

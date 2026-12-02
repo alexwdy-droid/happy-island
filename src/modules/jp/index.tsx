@@ -13,7 +13,7 @@ import {
   type JpLesson,
   type LessonCheck,
 } from './jpCourseData';
-import { JP_COURSE_JLPT_BANK } from './jpCourseJlptBank';
+import { loadCourseJlptBank, type CourseJlptBank } from './jpCourseJlptBank';
 import {
   GRAMMAR_POINTS,
   KANJI_READINGS,
@@ -231,6 +231,9 @@ export default function JpProIsland() {
   const [courseAnswers, setCourseAnswers] = useState<Record<number, string>>({});
   const [coursePlayingIdx, setCoursePlayingIdx] = useState<number>(-1);
   const [courseSavedBanner, setCourseSavedBanner] = useState<boolean>(false);
+  const [courseJlptBank, setCourseJlptBank] = useState<CourseJlptBank | null>(null);
+  const [courseJlptExpanded, setCourseJlptExpanded] = useState<boolean>(false);
+  const [jlptPlayingIdx, setJlptPlayingIdx] = useState<number>(-1);
 
   // Tab 1: 场景句矿
   const [sceneId, setSceneId] = useState<string>(JP_SCENES[0].id);
@@ -734,12 +737,28 @@ export default function JpProIsland() {
     stopAllSpeech();
     setPlayingLine(-1);
     setCoursePlayingIdx(-1);
+    setJlptPlayingIdx(-1);
     setTab(next);
   };
 
+  useEffect(() => {
+    if (tab !== 'course' || courseJlptBank !== null) return;
+    let cancelled = false;
+    loadCourseJlptBank()
+      .then((bank) => {
+        if (!cancelled) setCourseJlptBank(bank);
+      })
+      .catch(() => {
+        // ignore transient network error
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, courseJlptBank]);
+
   /* ---------- Tab 0: 36 课三阶段主线逻辑 ---------- */
   const curLesson: JpLesson = JP_ALL_LESSONS[courseIdx] || JP_ALL_LESSONS[0];
-  const curJlptPack = JP_COURSE_JLPT_BANK[curLesson.id];
+  const curJlptPack = courseJlptBank ? courseJlptBank[curLesson.id] : undefined;
   const curStageMeta =
     COURSE_STAGES.find((s) => s.id === courseStage) || COURSE_STAGES[0];
   const curLessonSrsLevel: JpLevel =
@@ -774,6 +793,8 @@ export default function JpProIsland() {
   const selectLesson = (nextIdx: number) => {
     stopAllSpeech();
     setCoursePlayingIdx(-1);
+    setJlptPlayingIdx(-1);
+    setCourseJlptExpanded(false);
     const target = JP_ALL_LESSONS[nextIdx] || JP_ALL_LESSONS[0];
     setCourseIdx(nextIdx);
     setCourseStage(getLessonStage(target));
@@ -786,6 +807,8 @@ export default function JpProIsland() {
     if (stage === courseStage) return;
     stopAllSpeech();
     setCoursePlayingIdx(-1);
+    setJlptPlayingIdx(-1);
+    setCourseJlptExpanded(false);
     setCourseStage(stage);
     const firstUnfinished = JP_ALL_LESSONS.findIndex(
       (l) => getLessonStage(l) === stage && !completedSet.has(l.id),
@@ -796,6 +819,22 @@ export default function JpProIsland() {
     setCourseStep(1);
     setCourseAnswers({});
     setCourseSavedBanner(false);
+  };
+
+  const playAllJlptExamples = () => {
+    if (!curJlptPack || curJlptPack.examples.length === 0) return;
+    stopAllSpeech();
+    setCourseJlptExpanded(true);
+    const parts = curJlptPack.examples.map((ex) => ({
+      text: stripRuby(ex.jpRuby),
+      rate: activeVoicePreset.rate,
+      gap: 600,
+    }));
+    speakJaParts(parts, activeVoicePreset.rate, false, undefined, {
+      gapMs: 600,
+      onStep: (idx) => setJlptPlayingIdx(idx),
+      onDone: () => setJlptPlayingIdx(-1),
+    });
   };
 
   const markLessonDone = (lessonId: string) => {
@@ -1148,6 +1187,7 @@ export default function JpProIsland() {
                   onClick={() => {
                     stopAllSpeech();
                     setCoursePlayingIdx(-1);
+                    setJlptPlayingIdx(-1);
                     setCourseStep(s);
                   }}
                 >
@@ -1187,22 +1227,50 @@ export default function JpProIsland() {
                   <div className="jp-jlpt-ex-box">
                     <div className="jp-jlpt-ex-head">
                       <span className="jp-jlpt-ex-title">
-                        📝 {curJlptPack.jlptTag} 考场原貌例句（紧扣真题高频考点）
+                        📝 {curJlptPack.jlptTag} 考场原貌例句（本课 {curJlptPack.examples.length} 句）
                       </span>
-                      <button
-                        type="button"
-                        className={`jp-scaf-btn${courseShowKana ? ' on' : ''}`}
-                        onClick={() => setCourseShowKana((v) => !v)}
-                      >
-                        {courseShowKana ? '🅰️ 注音：开' : '漢 考场无注音'}
-                      </button>
+                      <div className="jp-line-tools">
+                        {jlptPlayingIdx >= 0 ? (
+                          <button
+                            type="button"
+                            className="jp-scaf-btn"
+                            onClick={() => {
+                              stopAllSpeech();
+                              setJlptPlayingIdx(-1);
+                            }}
+                          >
+                            ⏹️ 停止连播
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="jp-scaf-btn"
+                            onClick={playAllJlptExamples}
+                          >
+                            🔊 连播全部 {curJlptPack.examples.length} 句
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={`jp-scaf-btn${courseShowKana ? ' on' : ''}`}
+                          onClick={() => setCourseShowKana((v) => !v)}
+                        >
+                          {courseShowKana ? '🅰️ 注音：开' : '漢 无注音'}
+                        </button>
+                      </div>
                     </div>
                     <div className="jp-jlpt-ex-list">
-                      {curJlptPack.examples.map((ex, i) => {
+                      {(courseJlptExpanded
+                        ? curJlptPack.examples
+                        : curJlptPack.examples.slice(0, 3)
+                      ).map((ex, i) => {
                         const jCardId = `course-jlpt-${curLesson.id}-${i}`;
                         const saved = srsIdSet.has(jCardId);
                         return (
-                          <div key={i} className="jp-jlpt-ex-card">
+                          <div
+                            key={i}
+                            className={`jp-jlpt-ex-card${jlptPlayingIdx === i ? ' playing' : ''}`}
+                          >
                             <div className="jp-jlpt-ex-top">
                               <span className="jp-jlpt-tag">{curJlptPack.jlptTag} 例句 {i + 1}</span>
                               <div className="jp-line-tools">
@@ -1244,6 +1312,17 @@ export default function JpProIsland() {
                         );
                       })}
                     </div>
+                    {curJlptPack.examples.length > 3 && (
+                      <button
+                        type="button"
+                        className="jp-jlpt-expand-btn"
+                        onClick={() => setCourseJlptExpanded((v) => !v)}
+                      >
+                        {courseJlptExpanded
+                          ? '▲ 收起至前 3 句'
+                          : `📖 展开更多 ${curJlptPack.examples.length - 3} 句 JLPT 考场例句（共 ${curJlptPack.examples.length} 句）`}
+                      </button>
+                    )}
                   </div>
                 )}
 
