@@ -51,9 +51,14 @@ export function App() {
   );
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    const raf = window.requestAnimationFrame(() => {
+      if (window.scrollY > 0) window.scrollTo(0, 0);
+    });
     if (activeId && activeId !== 'parent') {
       trackModuleVisit(activeId);
     }
+    return () => window.cancelAnimationFrame(raf);
   }, [activeId, trackModuleVisit]);
 
   useEffect(() => {
@@ -72,7 +77,7 @@ export function App() {
   const ActiveComponent = isParent ? ParentDashboard : activeModule?.component ?? null;
 
   return (
-    <div className="app">
+    <div className={`app${ActiveComponent ? ' has-subpage' : ''}`}>
       <Header
         showHome={Boolean(ActiveComponent)}
         longPressHome={activeId === 'baby' || activeId === 'shimajiro'}

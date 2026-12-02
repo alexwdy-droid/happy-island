@@ -86,7 +86,7 @@ export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProp
   };
 
   return (
-    <header className="hero">
+    <header className={`hero${showHome ? ' hero-sub' : ''}`}>
       <div className="home-btn-wrap" hidden={!showHome}>
         <button
           type="button"
@@ -104,6 +104,7 @@ export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProp
             <span className="home-hold-fill" style={{ height: `${holdPct}%` }} />
           )}
           <span className="home-btn-ico">🏠</span>
+          <span className="home-btn-txt">首页</span>
         </button>
         {longPressHome && showHoldHint && (
           <span className="home-hold-tip">长按 2 秒返回首页</span>

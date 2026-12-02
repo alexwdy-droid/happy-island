@@ -1604,12 +1604,17 @@
     .jp-voice-bar {
       border-radius: 20px;
     }
-    .jp-voice-select,
+    .jp-voice-select {
+      width: 100%;
+      max-width: 100%;
+      font-size: 16px;
+    }
     .jp-input {
       font-size: 16px;
     }
     .jp-mode-bar {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-radius: 18px;
     }
     .jp-mode-bar .imb-btn {
       font-size: 12.5px;
