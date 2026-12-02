@@ -75,7 +75,7 @@ export function App() {
     <div className="app">
       <Header
         showHome={Boolean(ActiveComponent)}
-        longPressHome={activeId === 'baby'}
+        longPressHome={activeId === 'baby' || activeId === 'shimajiro'}
         onGoHome={() => navigate(null)}
       />
       {ActiveComponent ? (

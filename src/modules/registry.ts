@@ -98,6 +98,14 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
     component: lazy(() => import('./baby')),
   },
   {
+    id: 'shimajiro',
+    title: '巧虎动画影院',
+    subtitle: '1-2岁 · しまじろう官方 · 生活习惯 · 护眼定时',
+    icon: '🐯',
+    colors: ['#FFF1C9', '#FFD37A'],
+    component: lazy(() => import('./shimajiro')),
+  },
+  {
     id: 'jp',
     title: '爸爸的日语馆',
     subtitle: 'N5起步 → N2冲刺 · 在日实战句矿 · 开口回译 · 间隔复习',
