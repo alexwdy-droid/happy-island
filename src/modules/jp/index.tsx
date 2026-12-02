@@ -4,6 +4,12 @@ import { shuffle } from '../../core/dom';
 import { beep } from '../../core/sfx';
 import { speakJa, speakJaParts, stopAllSpeech } from '../../core/speech';
 import {
+  CHUNK_ROLE_LABEL,
+  JP_LESSONS,
+  type ChunkRole,
+  type JpLesson,
+} from './jpCourseData';
+import {
   GRAMMAR_POINTS,
   KANJI_READINGS,
   LISTEN_DRILLS,
@@ -32,11 +38,38 @@ import {
 } from './jpVocabData';
 import './jp.css';
 
-type JpTab = 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs';
+type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs';
+type CourseStep = 1 | 2 | 3 | 4;
 type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
 type VocabMode = 'card' | 'quiz' | 'list';
 type ExamSub = 'kanji' | 'grammar' | 'listen';
+
+const JP_COURSE_DONE_KEY = 'hi_jp_course_done_v1';
+
+function loadCompletedLessons(): string[] {
+  try {
+    const raw = window.localStorage.getItem(JP_COURSE_DONE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((x): x is string => typeof x === 'string');
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function saveCompletedLessons(ids: string[]): void {
+  try {
+    window.localStorage.setItem(JP_COURSE_DONE_KEY, JSON.stringify(ids));
+  } catch {
+    // ignore
+  }
+}
+
+const CHUNK_ROLE_ORDER: ChunkRole[] = ['topic', 'particle', 'noun', 'verb', 'adj', 'polite'];
 
 interface JpVoicePreset {
   id: string;
@@ -156,7 +189,7 @@ function RubyText({ text, showFurigana = true }: { text: string; showFurigana?: 
 }
 
 export default function JpProIsland() {
-  const [tab, setTab] = useState<JpTab>('scenes');
+  const [tab, setTab] = useState<JpTab>('course');
   const [level, setLevel] = useState<LevelFilter>('L1');
   const [voiceId, setVoiceId] = useState<string>(() => loadSavedJpVoice());
 
@@ -164,6 +197,20 @@ export default function JpProIsland() {
   const [srsCards, setSrsCards] = useState<SrsCard[]>(() => loadSrsCards());
   const dueCards = useMemo(() => getDueCards(srsCards), [srsCards]);
   const srsIdSet = useMemo(() => new Set(srsCards.map((c) => c.id)), [srsCards]);
+
+  // Tab 0: 零基础 12 课主线课
+  const [completedLessons, setCompletedLessons] = useState<string[]>(() => loadCompletedLessons());
+  const completedSet = useMemo(() => new Set(completedLessons), [completedLessons]);
+  const [courseIdx, setCourseIdx] = useState<number>(() => {
+    const done = new Set(loadCompletedLessons());
+    const nextTodo = JP_LESSONS.findIndex((l) => !done.has(l.id));
+    return nextTodo >= 0 ? nextTodo : 0;
+  });
+  const [courseStep, setCourseStep] = useState<CourseStep>(1);
+  const [courseShowKana, setCourseShowKana] = useState<boolean>(true);
+  const [courseAnswers, setCourseAnswers] = useState<Record<number, string>>({});
+  const [coursePlayingIdx, setCoursePlayingIdx] = useState<number>(-1);
+  const [courseSavedBanner, setCourseSavedBanner] = useState<boolean>(false);
 
   // Tab 1: 场景句矿
   const [sceneId, setSceneId] = useState<string>(JP_SCENES[0].id);
@@ -516,7 +563,92 @@ export default function JpProIsland() {
     if (next === tab) return;
     stopAllSpeech();
     setPlayingLine(-1);
+    setCoursePlayingIdx(-1);
     setTab(next);
+  };
+
+  /* ---------- Tab 0: 零基础 12 课主线逻辑 ---------- */
+  const curLesson: JpLesson = JP_LESSONS[courseIdx] || JP_LESSONS[0];
+  const lessonCheckOptions = useMemo(
+    () => curLesson.checks.map((ck) => shuffle([...ck.options])),
+    [curLesson.id, curLesson.checks],
+  );
+  const courseAnsweredCount = Object.keys(courseAnswers).length;
+  const courseCorrectCount = curLesson.checks.reduce(
+    (acc, ck, i) => (courseAnswers[i] === ck.ans ? acc + 1 : acc),
+    0,
+  );
+  const allChecksAnswered = courseAnsweredCount >= curLesson.checks.length;
+  const isLessonDone = completedSet.has(curLesson.id);
+
+  const selectLesson = (nextIdx: number) => {
+    stopAllSpeech();
+    setCoursePlayingIdx(-1);
+    setCourseIdx(nextIdx);
+    setCourseStep(1);
+    setCourseAnswers({});
+    setCourseSavedBanner(false);
+  };
+
+  const markLessonDone = (lessonId: string) => {
+    setCompletedLessons((prev) => {
+      if (prev.includes(lessonId)) return prev;
+      const next = [...prev, lessonId];
+      saveCompletedLessons(next);
+      return next;
+    });
+  };
+
+  const handleChooseCourseCheck = (qIdx: number, opt: string) => {
+    if (courseAnswers[qIdx] !== undefined) return;
+    const ck = curLesson.checks[qIdx];
+    const ok = opt === ck.ans;
+    beep(ok ? 'ok' : 'no');
+    const nextAnswers = { ...courseAnswers, [qIdx]: opt };
+    setCourseAnswers(nextAnswers);
+
+    if (Object.keys(nextAnswers).length >= curLesson.checks.length) {
+      const totalOk = curLesson.checks.reduce(
+        (acc, item, idx) => (nextAnswers[idx] === item.ans ? acc + 1 : acc),
+        0,
+      );
+      if (totalOk >= 2) {
+        markLessonDone(curLesson.id);
+      }
+    }
+  };
+
+  const playCourseDialogue = () => {
+    stopAllSpeech();
+    const parts = curLesson.dialogue.map((sent) => ({
+      text: sent.jpPlain,
+      rate: activeVoicePreset.rate,
+      gap: 550,
+    }));
+    speakJaParts(parts, activeVoicePreset.rate, false, undefined, {
+      gapMs: 550,
+      onStep: (idx) => setCoursePlayingIdx(idx),
+      onDone: () => setCoursePlayingIdx(-1),
+    });
+  };
+
+  const handleImportLessonToSrs = (lesson: JpLesson) => {
+    setSrsCards((prev) => {
+      let next = prev;
+      lesson.dialogue.forEach((sent, idx) => {
+        next = upsertSrsCard(next, {
+          id: `course-${lesson.id}-${idx}`,
+          level: 'L1',
+          kind: 'sentence',
+          jpRuby: sent.jpRuby,
+          zh: sent.zh,
+          note: `主线第 ${lesson.num} 课：${lesson.formula}`,
+        });
+      });
+      return next;
+    });
+    setCourseSavedBanner(true);
+    beep('ok');
   };
 
   const masteredCount = useMemo(
@@ -550,38 +682,49 @@ export default function JpProIsland() {
         </button>
       </div>
 
-      {/* 三级成长阶梯 + 今日待复习看板 */}
-      <div className="jp-level-bar">
-        <div className="jp-level-pills" role="group" aria-label="日语学习阶段">
-          {(['L1', 'L2', 'L3'] as JpLevel[]).map((lv) => (
+      {/* 三级成长阶梯 + 今日待复习看板（主线课内隐藏以保持零负担单线聚焦） */}
+      {tab !== 'course' && (
+        <div className="jp-level-bar">
+          <div className="jp-level-pills" role="group" aria-label="日语学习阶段">
+            {(['L1', 'L2', 'L3'] as JpLevel[]).map((lv) => (
+              <button
+                key={lv}
+                type="button"
+                className={`jp-lv-btn${level === lv ? ' on' : ''}`}
+                onClick={() => switchLevel(lv)}
+              >
+                {JP_LEVEL_META[lv].label}
+              </button>
+            ))}
             <button
-              key={lv}
               type="button"
-              className={`jp-lv-btn${level === lv ? ' on' : ''}`}
-              onClick={() => switchLevel(lv)}
+              className={`jp-lv-btn${level === 'ALL' ? ' on' : ''}`}
+              onClick={() => switchLevel('ALL')}
             >
-              {JP_LEVEL_META[lv].label}
+              🌐 全部
             </button>
-          ))}
+          </div>
           <button
             type="button"
-            className={`jp-lv-btn${level === 'ALL' ? ' on' : ''}`}
-            onClick={() => switchLevel('ALL')}
+            className={`jp-due-pill${dueCards.length > 0 ? ' has-due' : ''}`}
+            onClick={() => switchTab('srs')}
           >
-            🌐 全部
+            🧠 今日待复习 <b>{dueCards.length}</b>
           </button>
         </div>
+      )}
+
+      {/* 6 大核心模式条：主线课为默认起点 */}
+      <div className="island-mode-bar jp-mode-bar" role="tablist" aria-label="爸爸日语模块切换">
         <button
           type="button"
-          className={`jp-due-pill${dueCards.length > 0 ? ' has-due' : ''}`}
-          onClick={() => switchTab('srs')}
+          className={`imb-btn${tab === 'course' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'course'}
+          onClick={() => switchTab('course')}
         >
-          🧠 今日待复习 <b>{dueCards.length}</b>
+          🧭 主线课
         </button>
-      </div>
-
-      {/* 5 大核心模式条 */}
-      <div className="island-mode-bar jp-mode-bar" role="tablist" aria-label="爸爸日语模块切换">
         <button
           type="button"
           className={`imb-btn${tab === 'scenes' ? ' active' : ''}`}
@@ -628,6 +771,434 @@ export default function JpProIsland() {
           🧠 复习({dueCards.length})
         </button>
       </div>
+
+      {/* ===================== TAB 0: 零基础 12 课主线课 ===================== */}
+      {tab === 'course' && (
+        <div className="panel-card jp-panel">
+          <div className="jp-course-top">
+            <div>
+              <h2>🧭 零基础 12 课主线（五十音 → N4 口语骨架）</h2>
+              <p>
+                每天只啃 1 课：<b>1 分钟积木 → 6 个本课词 → 逐词拆解对话 → 3 题验收</b>。
+                走完 12 课再进「场景 / 词汇 / 提分」就会一路顺滑！
+              </p>
+            </div>
+            <div className="jp-course-top-meta">
+              <span className="jp-course-progress-pill">
+                📍 已通关 <b>{completedLessons.length}</b> / {JP_LESSONS.length} 课
+              </span>
+              {dueCards.length > 0 && (
+                <button
+                  type="button"
+                  className="jp-due-pill has-due"
+                  onClick={() => switchTab('srs')}
+                >
+                  🧠 待复习 <b>{dueCards.length}</b>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 12 课进度条 + 课程直达胶囊 */}
+          <div className="jp-course-strip" role="navigation" aria-label="12 课目录">
+            {JP_LESSONS.map((ls, idx) => {
+              const done = completedSet.has(ls.id);
+              const active = idx === courseIdx;
+              return (
+                <button
+                  key={ls.id}
+                  type="button"
+                  className={`jp-lesson-pill${active ? ' on' : ''}${done ? ' done' : ''}`}
+                  onClick={() => selectLesson(idx)}
+                >
+                  <span className="jp-lp-num">
+                    {done ? '✅' : ls.emoji} 第{ls.num}课
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 当前课程标题卡 + 4 步导航 */}
+          <div className="jp-course-stage">
+            <div className="jp-course-hero">
+              <div className="jp-course-hero-badge">
+                {curLesson.emoji} 第 {curLesson.num} 课 / 共 {JP_LESSONS.length} 课
+                {isLessonDone && <span className="jp-done-tag">✅ 已通关</span>}
+              </div>
+              <h3 className="jp-course-hero-title">{curLesson.title}</h3>
+              <div className="jp-course-hero-sub">{curLesson.subtitle}</div>
+            </div>
+
+            <div className="jp-step-nav" role="tablist" aria-label="本课四步学习法">
+              {(
+                [
+                  [1, '1️⃣ 语法积木'],
+                  [2, '2️⃣ 本课 6 词'],
+                  [3, '3️⃣ 拆解对话'],
+                  [4, '4️⃣ 3 题验收'],
+                ] as [CourseStep, string][]
+              ).map(([s, label]) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`jp-step-btn${courseStep === s ? ' on' : ''}`}
+                  role="tab"
+                  aria-selected={courseStep === s}
+                  onClick={() => {
+                    stopAllSpeech();
+                    setCoursePlayingIdx(-1);
+                    setCourseStep(s);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* -------- Step 1: 1 分钟核心语法积木 -------- */}
+            {courseStep === 1 && (
+              <div className="jp-step-body">
+                <div className="jp-formula-box">
+                  <div className="jp-formula-label">🧩 本课唯一句型公式</div>
+                  <div className="jp-formula-main">{curLesson.formula}</div>
+                </div>
+
+                <div className="jp-course-explain">{curLesson.grammarExplain}</div>
+
+                <div className="jp-mini-ex-list">
+                  <div className="jp-mini-ex-title">🔊 2 句超短热身例句（点一下听东京发音）：</div>
+                  {curLesson.miniExamples.map((ex, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className="jp-mini-ex-btn"
+                      onClick={() => sayJa(ex.jpRuby)}
+                    >
+                      <div className="jp-mini-ex-jp">
+                        🔊 <RubyText text={ex.jpRuby} showFurigana />
+                      </div>
+                      <div className="jp-mini-ex-zh">{ex.zh}</div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="jp-step-footer">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => setCourseStep(2)}
+                  >
+                    懂了！去记本课 6 个词 ▶
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* -------- Step 2: 6 个本课专属高频词 -------- */}
+            {courseStep === 2 && (
+              <div className="jp-step-body">
+                <div className="jp-step-tip">
+                  💡 下面这 6 个词就是第 3 步对话里<b>马上要用到</b>的词，点卡片听读音、混个脸熟就行，不用死背！
+                </div>
+
+                <div className="jp-course-words">
+                  {curLesson.words.map((w, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className="jp-cw-card"
+                      onClick={() => sayJa(w.jp)}
+                    >
+                      <div className="jp-cw-top">
+                        <span className="jp-cw-jp">{w.jp}</span>
+                        <span className="jp-cw-spk">🔊</span>
+                      </div>
+                      {w.kana !== w.jp && <div className="jp-cw-kana">{w.kana}</div>}
+                      <div className="jp-cw-zh">{w.zh}</div>
+                      {w.hint && <div className="jp-cw-hint">{w.hint}</div>}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="jp-step-footer">
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => setCourseStep(1)}
+                  >
+                    ◀ 回看积木
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => setCourseStep(3)}
+                  >
+                    混熟了！看逐词拆解对话 ▶
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* -------- Step 3: 逐词彩色拆解对话 -------- */}
+            {courseStep === 3 && (
+              <div className="jp-step-body">
+                <div className="jp-chunk-toolbar">
+                  <div className="jp-chunk-toolbar-left">
+                    {coursePlayingIdx >= 0 ? (
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => {
+                          stopAllSpeech();
+                          setCoursePlayingIdx(-1);
+                        }}
+                      >
+                        ⏹️ 停止连播
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn primary sm"
+                        onClick={playCourseDialogue}
+                      >
+                        🔊 整段听一遍
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`jp-scaf-btn${courseShowKana ? ' on' : ''}`}
+                      onClick={() => setCourseShowKana((v) => !v)}
+                    >
+                      {courseShowKana ? '🅰️ 显示假名：开' : '漢 隐藏假名'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 词性配色图例 */}
+                <div className="jp-role-legend" aria-label="词性色块说明">
+                  {CHUNK_ROLE_ORDER.map((r) => (
+                    <span key={r} className={`jp-legend-dot role-${r}`}>
+                      {CHUNK_ROLE_LABEL[r]}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="jp-course-dialogue">
+                  {curLesson.dialogue.map((sent, sIdx) => {
+                    const cardId = `course-${curLesson.id}-${sIdx}`;
+                    const saved = srsIdSet.has(cardId);
+                    return (
+                      <div
+                        key={sIdx}
+                        className={`jp-cd-card${coursePlayingIdx === sIdx ? ' playing' : ''}`}
+                      >
+                        <div className="jp-line-head">
+                          <span className="jp-speaker">{sent.speaker}</span>
+                          <div className="jp-line-tools">
+                            <button
+                              type="button"
+                              className="jp-tool-btn"
+                              onClick={() => sayJa(sent.jpPlain)}
+                            >
+                              🔊 听整句
+                            </button>
+                            <button
+                              type="button"
+                              className={`jp-tool-btn save${saved ? ' saved' : ''}`}
+                              onClick={() =>
+                                toggleSaveSrs({
+                                  id: cardId,
+                                  level: 'L1',
+                                  kind: 'sentence',
+                                  jpRuby: sent.jpRuby,
+                                  zh: sent.zh,
+                                  note: `主线第 ${curLesson.num} 课：${curLesson.formula}`,
+                                })
+                              }
+                            >
+                              {saved ? '✅ 已入复习' : '⭐ 收入复习'}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="jp-chunk-list">
+                          {sent.chunks.map((ch, cIdx) => (
+                            <button
+                              key={cIdx}
+                              type="button"
+                              className={`jp-chunk role-${ch.role}`}
+                              onClick={() => sayJa(ch.jp)}
+                              title={`点击听「${ch.jp}」发音（${CHUNK_ROLE_LABEL[ch.role]}）`}
+                            >
+                              {courseShowKana && ch.kana && (
+                                <span className="jp-chunk-kana">{ch.kana}</span>
+                              )}
+                              <span className="jp-chunk-jp">{ch.jp}</span>
+                              <span className="jp-chunk-zh">{ch.zh}</span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="jp-cd-zh">💬 {sent.zh}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="jp-chunk-hint">
+                  👆 点击任意彩色小块听单词读音，再点「🔊 听整句」把它们串起来跟读 2 遍！
+                </div>
+
+                <div className="jp-step-footer">
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => setCourseStep(2)}
+                  >
+                    ◀ 回看 6 词
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => setCourseStep(4)}
+                  >
+                    读顺了！去做 3 题通关验收 ▶
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* -------- Step 4: 3 题微测试 & 通关解锁 -------- */}
+            {courseStep === 4 && (
+              <div className="jp-step-body">
+                <div className="jp-step-tip">
+                  ✅ 回答完下面 3 道超短检验题（答对 2 题以上）即通关第 {curLesson.num} 课！
+                </div>
+
+                <div className="jp-checks-list">
+                  {curLesson.checks.map((ck, qIdx) => {
+                    const picked = courseAnswers[qIdx];
+                    const opts = lessonCheckOptions[qIdx] || ck.options;
+                    return (
+                      <div key={qIdx} className="jp-check-card">
+                        <div className="jp-check-q">
+                          <span className="jp-check-num">Q{qIdx + 1}</span>
+                          <span>{ck.prompt}</span>
+                        </div>
+                        {ck.zhHint && <div className="jp-check-zh-hint">💡 {ck.zhHint}</div>}
+                        {ck.audioJa && (
+                          <button
+                            type="button"
+                            className="btn ghost sm jp-check-audio"
+                            onClick={() => sayJa(ck.audioJa || '')}
+                          >
+                            🔊 播放这句日语听力
+                          </button>
+                        )}
+                        <div className="jp-check-opts">
+                          {opts.map((opt) => {
+                            let cls = 'jp-check-opt';
+                            if (picked !== undefined) {
+                              if (opt === ck.ans) cls += ' ok';
+                              else if (opt === picked) cls += ' bad';
+                            }
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                className={cls}
+                                onClick={() => handleChooseCourseCheck(qIdx, opt)}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {picked !== undefined && (
+                          <div className={`jp-check-fb${picked === ck.ans ? ' ok' : ' bad'}`}>
+                            <b>{picked === ck.ans ? '✅ 答对了！' : `❌ 正确答案：${ck.ans}`}</b>
+                            <span>{ck.explain}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {allChecksAnswered && (
+                  <div className="jp-lesson-done-box">
+                    <div className="jp-done-emoji">
+                      {courseCorrectCount >= 2 ? '🎉' : '💪'}
+                    </div>
+                    <h4>
+                      {courseCorrectCount >= 2
+                        ? `恭喜通关第 ${curLesson.num} 课！（答对 ${courseCorrectCount} / ${curLesson.checks.length} 题）`
+                        : `本次答对 ${courseCorrectCount} / ${curLesson.checks.length} 题，再冲一次拿下通关！`}
+                    </h4>
+                    <p>{curLesson.nextTip}</p>
+
+                    <div className="jp-done-actions">
+                      <button
+                        type="button"
+                        className="btn ghost sm"
+                        onClick={() => handleImportLessonToSrs(curLesson)}
+                      >
+                        {courseSavedBanner
+                          ? '✅ 本课 3 句已收入复习库'
+                          : '⭐ 将本课 3 句一键收入 🧠 复习'}
+                      </button>
+
+                      {courseCorrectCount < 2 && (
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={() => setCourseAnswers({})}
+                        >
+                          🔄 重做这 3 题
+                        </button>
+                      )}
+
+                      {courseIdx < JP_LESSONS.length - 1 ? (
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => selectLesson(courseIdx + 1)}
+                        >
+                          进入第 {curLesson.num + 1} 课：{JP_LESSONS[courseIdx + 1].emoji} ▶
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => {
+                            switchLevel('L1');
+                            switchTab('scenes');
+                          }}
+                        >
+                          🚀 12 课全通关！进入 🏙️ 场景实战 ▶
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {!allChecksAnswered && (
+                  <div className="jp-step-footer">
+                    <button
+                      type="button"
+                      className="btn ghost"
+                      onClick={() => setCourseStep(3)}
+                    >
+                      ◀ 回看拆解对话
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ===================== TAB 1: 日本真实场景句矿 ===================== */}
       {tab === 'scenes' && (

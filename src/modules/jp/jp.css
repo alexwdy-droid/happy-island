@@ -111,9 +111,15 @@
     color: #c63b35;
   }
 
+  .jp-mode-bar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
   .jp-mode-bar .imb-btn {
     font-size: 13px;
-    padding: 10px 6px;
+    padding: 10px 4px;
+    white-space: nowrap;
   }
   .jp-mode-bar .imb-btn.active {
     background: linear-gradient(135deg, #274472, #1b3154);
@@ -1034,6 +1040,553 @@
     cursor: pointer;
   }
 
+  /* ===================== TAB 0: 零基础 12 课主线课 ===================== */
+  .jp-course-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .jp-course-top h2 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    color: #192b48;
+  }
+  .jp-course-top p {
+    margin: 0;
+    font-size: 13px;
+    color: #5a6b84;
+    line-height: 1.55;
+  }
+  .jp-course-top-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .jp-course-progress-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #eef4ff;
+    border: 1.5px solid #cbdcf8;
+    color: #1f3c6e;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .jp-course-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 2px 8px;
+    margin-bottom: 10px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .jp-lesson-pill {
+    flex: none;
+    border: 1.5px solid #d9e2f0;
+    background: #f8fafd;
+    color: #324a6e;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s;
+    white-space: nowrap;
+  }
+  .jp-lesson-pill.done {
+    background: #eef9f2;
+    border-color: #b1e0c4;
+    color: #1a6740;
+  }
+  .jp-lesson-pill.on {
+    background: linear-gradient(135deg, #274472, #1b3154);
+    border-color: #1b3154;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(27, 49, 84, 0.22);
+  }
+
+  .jp-course-stage {
+    background: #fbfbf9;
+    border: 1.5px solid #e1e7f2;
+    border-radius: 20px;
+    padding: 14px;
+  }
+  .jp-course-hero {
+    margin-bottom: 12px;
+  }
+  .jp-course-hero-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-weight: 800;
+    color: #3e5b88;
+    margin-bottom: 4px;
+  }
+  .jp-done-tag {
+    background: #e7f6ee;
+    color: #1c6b43;
+    border: 1px solid #a9dfc0;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+  }
+  .jp-course-hero-title {
+    margin: 0 0 4px;
+    font-size: clamp(17px, 4.6vw, 20px);
+    font-weight: 900;
+    color: #162947;
+    line-height: 1.35;
+  }
+  .jp-course-hero-sub {
+    font-size: 13px;
+    color: #5f708a;
+    line-height: 1.5;
+  }
+
+  .jp-step-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .jp-step-btn {
+    border: 1.5px solid #d5dfef;
+    background: #fff;
+    color: #3a5175;
+    border-radius: 12px;
+    padding: 8px 6px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s;
+    white-space: nowrap;
+  }
+  .jp-step-btn.on {
+    background: #1e3356;
+    border-color: #1e3356;
+    color: #fff;
+    box-shadow: 0 3px 9px rgba(30, 51, 86, 0.2);
+  }
+
+  .jp-step-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .jp-step-tip {
+    font-size: 13px;
+    color: #374f74;
+    background: #eff5ff;
+    border: 1px solid #d4e3fa;
+    border-radius: 12px;
+    padding: 9px 12px;
+    line-height: 1.55;
+  }
+
+  /* Step 1: 语法积木公式卡片 */
+  .jp-formula-box {
+    background: linear-gradient(135deg, #1f365c, #2d4e82);
+    color: #fff;
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 6px 18px rgba(31, 54, 92, 0.16);
+  }
+  .jp-formula-label {
+    font-size: 11.5px;
+    font-weight: 800;
+    opacity: 0.85;
+    margin-bottom: 5px;
+    letter-spacing: 0.03em;
+  }
+  .jp-formula-main {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: clamp(16px, 4.4vw, 19px);
+    font-weight: 900;
+    line-height: 1.5;
+  }
+  .jp-course-explain {
+    background: #fff;
+    border: 1.5px solid #e1e8f3;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 14px;
+    color: #2c3e58;
+    line-height: 1.7;
+  }
+  .jp-mini-ex-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .jp-mini-ex-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #536887;
+  }
+  .jp-mini-ex-btn {
+    width: 100%;
+    text-align: left;
+    border: 1.5px solid #d8e4f5;
+    background: #f5f9ff;
+    border-radius: 14px;
+    padding: 10px 13px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.14s, transform 0.12s;
+  }
+  .jp-mini-ex-btn:hover {
+    border-color: #7ea3dc;
+  }
+  .jp-mini-ex-jp {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    color: #162a4a;
+    line-height: 1.9;
+  }
+  .jp-mini-ex-zh {
+    font-size: 13px;
+    font-weight: 600;
+    color: #566882;
+    margin-top: 2px;
+  }
+
+  /* Step 2: 6 个本课专属词 */
+  .jp-course-words {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  @media (min-width: 740px) {
+    .jp-course-words {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .jp-cw-card {
+    text-align: left;
+    border: 1.5px solid #dce5f3;
+    background: #fff;
+    border-radius: 15px;
+    padding: 11px 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.14s, box-shadow 0.14s;
+  }
+  .jp-cw-card:hover {
+    border-color: #7da2dc;
+    box-shadow: 0 3px 10px rgba(30, 51, 86, 0.08);
+  }
+  .jp-cw-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .jp-cw-jp {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 18px;
+    font-weight: 900;
+    color: #162a4b;
+  }
+  .jp-cw-spk {
+    font-size: 13px;
+    opacity: 0.72;
+  }
+  .jp-cw-kana {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #587196;
+    margin-top: 1px;
+  }
+  .jp-cw-zh {
+    font-size: 14px;
+    font-weight: 800;
+    color: #1e6844;
+    margin-top: 4px;
+  }
+  .jp-cw-hint {
+    font-size: 11.5px;
+    color: #6b7a91;
+    margin-top: 3px;
+    line-height: 1.4;
+  }
+
+  /* Step 3: 逐词彩色拆解对话 */
+  .jp-chunk-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-chunk-toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-role-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .jp-legend-dot {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+  }
+  .jp-course-dialogue {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-cd-card {
+    background: #fff;
+    border: 1.5px solid #e0e7f3;
+    border-radius: 16px;
+    padding: 12px 13px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .jp-cd-card.playing {
+    border-color: #2c5ba8;
+    box-shadow: 0 0 0 3px rgba(44, 91, 168, 0.16);
+  }
+  .jp-chunk-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 6px 0 8px;
+  }
+  .jp-chunk {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 6px 10px;
+    border-radius: 12px;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    transition: transform 0.1s, box-shadow 0.12s;
+  }
+  .jp-chunk:active {
+    transform: scale(0.96);
+  }
+  .jp-chunk-kana {
+    font-size: 10.5px;
+    font-weight: 700;
+    opacity: 0.78;
+    line-height: 1.2;
+  }
+  .jp-chunk-jp {
+    font-size: 16.5px;
+    font-weight: 900;
+    line-height: 1.3;
+  }
+  .jp-chunk-zh {
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.88;
+    line-height: 1.25;
+  }
+
+  /* 6 种词性色块配色（高对比、护眼和纸风） */
+  .role-topic {
+    background: #eef3ff;
+    border-color: #c2d4fa;
+    color: #1c3d7d;
+  }
+  .role-particle {
+    background: #fff1ef;
+    border-color: #f3bdb6;
+    color: #b7322a;
+  }
+  .role-noun {
+    background: #f3f6fa;
+    border-color: #cfd8e6;
+    color: #263954;
+  }
+  .role-verb {
+    background: #eaf8f0;
+    border-color: #a1dbb9;
+    color: #166039;
+  }
+  .role-adj {
+    background: #fff8e6;
+    border-color: #efd08c;
+    color: #8a570e;
+  }
+  .role-polite {
+    background: #f6effc;
+    border-color: #d7bef0;
+    color: #5e2c8a;
+  }
+
+  .jp-cd-zh {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #4f617a;
+    border-top: 1px dashed #e5ebf5;
+    padding-top: 6px;
+  }
+  .jp-chunk-hint {
+    font-size: 12px;
+    color: #677892;
+    text-align: center;
+  }
+
+  /* Step 4: 3 题通关验收 */
+  .jp-checks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .jp-check-card {
+    background: #fff;
+    border: 1.5px solid #dfe7f4;
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .jp-check-q {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #172a49;
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+  .jp-check-num {
+    flex: none;
+    background: #1e3356;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 999px;
+    margin-top: 2px;
+  }
+  .jp-check-zh-hint {
+    font-size: 12.5px;
+    color: #5d6f89;
+    margin-bottom: 8px;
+  }
+  .jp-check-audio {
+    margin-bottom: 9px;
+  }
+  .jp-check-opts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .jp-check-opt {
+    border: 1.5px solid #d5e0f0;
+    background: #f9fbfe;
+    color: #1e3356;
+    border-radius: 12px;
+    padding: 10px 10px;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.4;
+    transition: all 0.14s;
+  }
+  .jp-check-opt.ok {
+    background: #e7f7ee;
+    border-color: #46b274;
+    color: #166039;
+  }
+  .jp-check-opt.bad {
+    background: #ffefef;
+    border-color: #e06560;
+    color: #b52f2a;
+  }
+  .jp-check-fb {
+    margin-top: 9px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .jp-check-fb.ok {
+    background: #eefaf3;
+    color: #195f3a;
+    border: 1px solid #bce4cd;
+  }
+  .jp-check-fb.bad {
+    background: #fff3f2;
+    color: #9e2d28;
+    border: 1px solid #f2c3bf;
+  }
+
+  .jp-lesson-done-box {
+    background: linear-gradient(155deg, #f0f7ff, #f6fbf8);
+    border: 1.5px solid #c5daf7;
+    border-radius: 18px;
+    padding: 16px;
+    text-align: center;
+  }
+  .jp-done-emoji {
+    font-size: 36px;
+    margin-bottom: 4px;
+  }
+  .jp-lesson-done-box h4 {
+    margin: 0 0 6px;
+    font-size: 16.5px;
+    color: #172c4d;
+  }
+  .jp-lesson-done-box p {
+    margin: 0 0 13px;
+    font-size: 13px;
+    color: #4d607c;
+    line-height: 1.6;
+  }
+  .jp-done-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+  }
+  .jp-done-actions .btn {
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .jp-step-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+  }
+  .jp-step-footer .btn {
+    flex: 1 1 140px;
+    max-width: 280px;
+  }
+
   /* 响应式对齐（与 .panel-card 一致 + 手机防 iOS 自动缩放） */
   @media (min-width: 740px) {
     .jp-voice-bar,
@@ -1055,10 +1608,19 @@
     .jp-input {
       font-size: 16px;
     }
+    .jp-mode-bar {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .jp-mode-bar .imb-btn {
-      font-size: 11.5px;
-      padding: 8px 3px;
+      font-size: 12.5px;
+      padding: 9px 4px;
       white-space: nowrap;
+    }
+    .jp-step-nav {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .jp-check-opts {
+      grid-template-columns: 1fr;
     }
   }
 }
