@@ -858,6 +858,28 @@ export default function JpProIsland() {
     };
   }, [dueCards.length, todayNewCount, vocabProgress.dailyGoal, activeTier, nextTodoLessonIdx]);
 
+  const levelFilterStrip = (
+    <div className="jp-level-inline" role="group" aria-label="日语学习阶段筛选">
+      {(['L1', 'L2', 'L3'] as JpLevel[]).map((lv) => (
+        <button
+          key={lv}
+          type="button"
+          className={`jp-lv-btn${level === lv ? ' on' : ''}`}
+          onClick={() => switchLevel(lv)}
+        >
+          {JP_LEVEL_META[lv].label}
+        </button>
+      ))}
+      <button
+        type="button"
+        className={`jp-lv-btn${level === 'ALL' ? ' on' : ''}`}
+        onClick={() => switchLevel('ALL')}
+      >
+        🌐 全部
+      </button>
+    </div>
+  );
+
   return (
     <div className="jp-root">
       {/* 顶部东京日语专属语音条 */}
@@ -909,39 +931,7 @@ export default function JpProIsland() {
         </button>
       </div>
 
-      {/* 三级成长阶梯 + 今日待复习看板（主线课与四级词库内隐藏，保持清爽） */}
-      {tab !== 'course' && tab !== 'vocab' && (
-        <div className="jp-level-bar">
-          <div className="jp-level-pills" role="group" aria-label="日语学习阶段">
-            {(['L1', 'L2', 'L3'] as JpLevel[]).map((lv) => (
-              <button
-                key={lv}
-                type="button"
-                className={`jp-lv-btn${level === lv ? ' on' : ''}`}
-                onClick={() => switchLevel(lv)}
-              >
-                {JP_LEVEL_META[lv].label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`jp-lv-btn${level === 'ALL' ? ' on' : ''}`}
-              onClick={() => switchLevel('ALL')}
-            >
-              🌐 全部
-            </button>
-          </div>
-          <button
-            type="button"
-            className={`jp-due-pill${dueCards.length > 0 ? ' has-due' : ''}`}
-            onClick={() => switchTab('srs')}
-          >
-            🧠 今日待复习 <b>{dueCards.length}</b>
-          </button>
-        </div>
-      )}
-
-      {/* 6 大核心模式条：主线课为默认起点 */}
+      {/* 6 大核心模式条：固定位置永不上下跳动 */}
       <div className="island-mode-bar jp-mode-bar" role="tablist" aria-label="爸爸日语模块切换">
         <button
           type="button"
@@ -1438,6 +1428,8 @@ export default function JpProIsland() {
                 : JP_LEVEL_META[level].desc}
             </p>
           </div>
+
+          {levelFilterStrip}
 
           <div className="jp-scene-chips">
             {filteredScenes.map((s) => (
@@ -2185,6 +2177,8 @@ export default function JpProIsland() {
             <p>先看中文自己张嘴组织日语 → 翻卡对照地道表达并跟读，专治“看得懂、说不出”。</p>
           </div>
 
+          {levelFilterStrip}
+
           <div className="jp-speak-meta">
             <span className="jp-badge-soft">
               {curSpeak.sceneTag} · {JP_LEVEL_META[curSpeak.level].short}
@@ -2317,6 +2311,8 @@ export default function JpProIsland() {
             <h2>🎯 N2 阶梯提分 · 专攻中国人三大弱点</h2>
             <p>错题会自动收入你的「🧠 间隔复习」本，通勤碎片时间随手刷最稳。</p>
           </div>
+
+          {levelFilterStrip}
 
           <div className="jp-exam-tabs">
             <button

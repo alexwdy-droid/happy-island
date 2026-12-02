@@ -76,6 +76,16 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  .jp-level-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: #f5f8fd;
+    border: 1.5px solid #e0e8f5;
+  }
   .jp-lv-btn {
     border: 1.5px solid #d5dfef;
     background: #fff;
