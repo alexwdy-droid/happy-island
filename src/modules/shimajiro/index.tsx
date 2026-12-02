@@ -3,18 +3,35 @@ import { setAiVoiceOverride } from '../../core/aiTts';
 import { beep } from '../../core/sfx';
 import { speakJa, speakZh, stopAllSpeech } from '../../core/speech';
 import {
-  extractYoutubeId,
+  BILIBILI_VIDEOS,
+  getCoverUrl,
+  getEmbedUrl,
+  getWatchUrl,
+  parseVideoInput,
   SHIMAJIRO_CATEGORIES,
-  SHIMAJIRO_VIDEOS,
+  YOUTUBE_VIDEOS,
   type ShimajiroCategory,
   type ShimajiroVideo,
+  type VideoPlatform,
 } from './shimajiroData';
 import './shimajiro.css';
 
 type FilterTab = 'all' | ShimajiroCategory | 'custom';
 
-const CUSTOM_KEY = 'hi_shimajiro_custom_v1';
+const CUSTOM_KEY = 'hi_shimajiro_custom_v2';
+const SOURCE_KEY = 'hi_shimajiro_source_v1';
 const TIMER_OPTIONS = [5, 10, 15, 0] as const;
+
+function loadSavedSource(): VideoPlatform {
+  try {
+    const v = window.localStorage.getItem(SOURCE_KEY);
+    if (v === 'bilibili' || v === 'youtube') return v;
+  } catch {
+    // ignore
+  }
+  // 默认启用中国大陆免代理直连的 B站线路
+  return 'bilibili';
+}
 
 function loadCustomVideos(): ShimajiroVideo[] {
   try {
@@ -24,7 +41,11 @@ function loadCustomVideos(): ShimajiroVideo[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
       (v): v is ShimajiroVideo =>
-        v && typeof v.id === 'string' && typeof v.videoId === 'string' && typeof v.titleZh === 'string',
+        v &&
+        typeof v.id === 'string' &&
+        typeof v.videoId === 'string' &&
+        typeof v.titleZh === 'string' &&
+        (v.platform === 'bilibili' || v.platform === 'youtube'),
     );
   } catch {
     return [];
@@ -47,11 +68,22 @@ function formatMMSS(sec: number): string {
 }
 
 export default function ShimajiroCinemaIsland() {
+  const [source, setSource] = useState<VideoPlatform>(() => loadSavedSource());
   const [cat, setCat] = useState<FilterTab>('all');
   const [customVideos, setCustomVideos] = useState<ShimajiroVideo[]>(() => loadCustomVideos());
-  const allVideos = useMemo(() => [...SHIMAJIRO_VIDEOS, ...customVideos], [customVideos]);
 
-  const [activeId, setActiveId] = useState<string>(SHIMAJIRO_VIDEOS[0].id);
+  const builtInVideos = useMemo(
+    () => (source === 'bilibili' ? BILIBILI_VIDEOS : YOUTUBE_VIDEOS),
+    [source],
+  );
+  const allCurrentVideos = useMemo(
+    () => [...builtInVideos, ...customVideos],
+    [builtInVideos, customVideos],
+  );
+
+  const [activeId, setActiveId] = useState<string>(
+    () => (loadSavedSource() === 'bilibili' ? BILIBILI_VIDEOS[0].id : YOUTUBE_VIDEOS[0].id),
+  );
   const [playerActive, setPlayerActive] = useState<boolean>(false);
 
   // 护眼定时休息闹钟（默认 10 分钟，播放开始后自动倒计时）
@@ -59,7 +91,7 @@ export default function ShimajiroCinemaIsland() {
   const [remainSec, setRemainSec] = useState<number>(10 * 60);
   const [restLock, setRestLock] = useState<boolean>(false);
 
-  // 家长添加自定义 YouTube 动画
+  // 家长添加自定义 B站 / YouTube 动画
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
   const [inputUrl, setInputUrl] = useState<string>('');
   const [inputTitle, setInputTitle] = useState<string>('');
@@ -99,15 +131,33 @@ export default function ShimajiroCinemaIsland() {
   }, [playerActive, restLock, timerMin]);
 
   const filteredVideos = useMemo(() => {
-    if (cat === 'all') return allVideos;
+    if (cat === 'all') return allCurrentVideos;
     if (cat === 'custom') return customVideos;
-    return allVideos.filter((v) => !v.isCustom && v.cat === cat);
-  }, [allVideos, customVideos, cat]);
+    return builtInVideos.filter((v) => v.cat === cat);
+  }, [allCurrentVideos, builtInVideos, customVideos, cat]);
 
   const activeVideo: ShimajiroVideo =
-    allVideos.find((v) => v.id === activeId) || filteredVideos[0] || SHIMAJIRO_VIDEOS[0];
+    allCurrentVideos.find((v) => v.id === activeId) ||
+    filteredVideos[0] ||
+    builtInVideos[0];
 
   const activeIndexInFiltered = filteredVideos.findIndex((v) => v.id === activeVideo.id);
+
+  const handleSwitchSource = (next: VideoPlatform) => {
+    if (next === source) return;
+    stopAllSpeech();
+    setSource(next);
+    try {
+      window.localStorage.setItem(SOURCE_KEY, next);
+    } catch {
+      // ignore
+    }
+    setCat('all');
+    const first = next === 'bilibili' ? BILIBILI_VIDEOS[0] : YOUTUBE_VIDEOS[0];
+    setActiveId(first.id);
+    setPlayerActive(false);
+    beep('ok');
+  };
 
   const handleSelectTimer = (min: number) => {
     setTimerMin(min);
@@ -142,21 +192,25 @@ export default function ShimajiroCinemaIsland() {
   };
 
   const handleAddCustom = () => {
-    const vid = extractYoutubeId(inputUrl);
-    if (!vid) {
-      setFormErr('请粘贴有效的 YouTube 视频链接（或 11 位视频 ID）');
+    const parsed = parseVideoInput(inputUrl);
+    if (!parsed) {
+      setFormErr('请粘贴有效的 B站链接/BV号（如 BV1...）或 YouTube 链接');
       beep('no');
       return;
     }
     const title = inputTitle.trim() || '家长收藏动画';
     const newItem: ShimajiroVideo = {
       id: `sj-custom-${Date.now()}`,
-      videoId: vid,
+      platform: parsed.platform,
+      videoId: parsed.videoId,
       cat: 'baby',
       emoji: '⭐',
       titleZh: title,
-      titleJa: `家长自选收藏 · YouTube (${vid})`,
-      ageTag: '家长收藏',
+      titleSub:
+        parsed.platform === 'bilibili'
+          ? `家长自选收藏 · B站国内直连 (${parsed.videoId})`
+          : `家长自选收藏 · YouTube (${parsed.videoId})`,
+      ageTag: parsed.platform === 'bilibili' ? 'B站收藏' : 'YT收藏',
       durationHint: '自定义收藏',
       benefit:
         inputBenefit.trim() || '爸爸妈妈亲手挑的宝宝成长动画，记得陪宝贝一起看并聊一聊画面里的内容哦！',
@@ -185,14 +239,14 @@ export default function ShimajiroCinemaIsland() {
     setCustomVideos(next);
     saveCustomVideos(next);
     if (activeId === id) {
-      setActiveId(SHIMAJIRO_VIDEOS[0].id);
+      setActiveId(builtInVideos[0].id);
       setPlayerActive(false);
     }
   };
 
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${activeVideo.videoId}?rel=0&modestbranding=1&playsinline=1&hl=ja&autoplay=1`;
-  const watchUrl = `https://www.youtube.com/watch?v=${activeVideo.videoId}`;
-  const thumbUrl = `https://i.ytimg.com/vi/${activeVideo.videoId}/hqdefault.jpg`;
+  const embedUrl = getEmbedUrl(activeVideo);
+  const watchUrl = getWatchUrl(activeVideo);
+  const coverUrl = getCoverUrl(activeVideo);
 
   return (
     <div className="sj-root">
@@ -224,13 +278,36 @@ export default function ShimajiroCinemaIsland() {
         </div>
       </div>
 
+      {/* 播放线路切换条：默认国内 B站免代理直连 */}
+      <div className="sj-source-bar" role="group" aria-label="播放线路选择">
+        <button
+          type="button"
+          className={`sj-src-btn${source === 'bilibili' ? ' on' : ''}`}
+          onClick={() => handleSwitchSource('bilibili')}
+        >
+          🇨🇳 国内直连 · B站精选（默认 · {BILIBILI_VIDEOS.length}集）
+        </button>
+        <button
+          type="button"
+          className={`sj-src-btn${source === 'youtube' ? ' on' : ''}`}
+          onClick={() => handleSwitchSource('youtube')}
+        >
+          🇯🇵 海外/日本 · YouTube 官方日版（{YOUTUBE_VIDEOS.length}集）
+        </button>
+      </div>
+
       {/* 主影院面板 */}
       <div className="panel-card sj-panel">
         <div className="sj-head">
           <div>
-            <h2>🐯 巧虎动画影院（しまじろう公式）</h2>
+            <h2>
+              🐯 巧虎动画影院（
+              {source === 'bilibili' ? '国内直连 · 巧虎早教' : 'しまじろう官方日版'}）
+            </h2>
             <p>
-              精选 Benesse 官方频道 0–2 岁适龄内容：慢节奏、生活习惯、拟声词与动物颜色启蒙。建议爸爸妈妈陪看并点下方小词卡一起互动！
+              {source === 'bilibili'
+                ? '专为国内宝宝直连优化（免代理、已默认关闭弹幕）：精选 17–22 月龄巧虎合集、1–5 分钟护眼好习惯短片与开口认知启蒙。'
+                : '精选 Benesse 官方 YouTube 频道 0–2 岁适龄日版内容（日本及海外网络可流畅直连）。'}
             </p>
           </div>
           <span className="sj-lock-tip">🔒 顶部 🏠 长按 2 秒返回</span>
@@ -264,13 +341,13 @@ export default function ShimajiroCinemaIsland() {
             </div>
           ) : playerActive ? (
             <iframe
-              key={activeVideo.videoId}
+              key={`${activeVideo.platform}-${activeVideo.videoId}`}
               className="sj-iframe"
               src={embedUrl}
               title={activeVideo.titleZh}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
+              referrerPolicy="no-referrer"
             />
           ) : (
             <button
@@ -279,16 +356,27 @@ export default function ShimajiroCinemaIsland() {
               onClick={() => setPlayerActive(true)}
               aria-label={`播放：${activeVideo.titleZh}`}
             >
-              <img className="sj-cover-img" src={thumbUrl} alt={activeVideo.titleZh} />
+              {coverUrl ? (
+                <img
+                  className="sj-cover-img"
+                  src={coverUrl}
+                  alt={activeVideo.titleZh}
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="sj-cover-fallback">{activeVideo.emoji}</div>
+              )}
               <div className="sj-cover-mask">
                 <span className="sj-play-circle">▶</span>
-                <span className="sj-cover-hint">点击播放本集巧虎动画</span>
+                <span className="sj-cover-hint">
+                  点击加载播放器（{activeVideo.platform === 'bilibili' ? 'B站国内直连 · 无弹幕' : 'YouTube 官方'}）
+                </span>
               </div>
             </button>
           )}
         </div>
 
-        {/* 当前播放信息 + 上一集 / 下一集 / YouTube 兜底 */}
+        {/* 当前播放信息 + 上一集 / 下一集 / 原站兜底 */}
         <div className="sj-now-card">
           <div className="sj-now-top">
             <div className="sj-now-meta">
@@ -316,7 +404,7 @@ export default function ShimajiroCinemaIsland() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ↗ YouTube
+                ↗ {activeVideo.platform === 'bilibili' ? '去 B站打开' : 'YouTube'}
               </a>
             </div>
           </div>
@@ -324,13 +412,16 @@ export default function ShimajiroCinemaIsland() {
           <h3 className="sj-now-title">
             {activeVideo.emoji} {activeVideo.titleZh}
           </h3>
-          <div className="sj-now-ja">{activeVideo.titleJa}</div>
-          <div className="sj-now-benefit">🌱 <b>成长亮点：</b>{activeVideo.benefit}</div>
+          <div className="sj-now-ja">{activeVideo.titleSub}</div>
+          <div className="sj-now-benefit">
+            🌱 <b>成长亮点：</b>
+            {activeVideo.benefit}
+          </div>
 
           {/* 爸爸陪看亲子互动词卡 */}
           <div className="sj-phrases-box">
             <div className="sj-phrases-title">
-              💬 爸爸陪看互动词（点一下听地道日语，看动画时随口和女儿说）：
+              💬 陪看亲子双语小词卡（点一下听温柔日语发音，边看边和宝贝互动）：
             </div>
             <div className="sj-phrases-row">
               {activeVideo.phrases.map((p, idx) => (
@@ -354,10 +445,10 @@ export default function ShimajiroCinemaIsland() {
           {SHIMAJIRO_CATEGORIES.map((c) => {
             const count =
               c.id === 'all'
-                ? allVideos.length
+                ? allCurrentVideos.length
                 : c.id === 'custom'
                   ? customVideos.length
-                  : SHIMAJIRO_VIDEOS.filter((v) => v.cat === c.id).length;
+                  : builtInVideos.filter((v) => v.cat === c.id).length;
             return (
               <button
                 key={c.id}
@@ -377,12 +468,16 @@ export default function ShimajiroCinemaIsland() {
         {/* 剧集网格 */}
         {filteredVideos.length === 0 ? (
           <div className="sj-empty">
-            <p>还没有家长自选收藏哦～点下面「➕ 添加其他 YouTube 动画」即可把《シナぷしゅ》《小鼠波波》等也收进来！</p>
+            <p>
+              还没有家长自选收藏哦～点下面「➕ 家长添加其他动画」，粘贴任意 <b>B站链接/BV号</b> 或{' '}
+              <b>YouTube 链接</b> 就能收进影院！
+            </p>
           </div>
         ) : (
           <div className="sj-grid">
             {filteredVideos.map((v) => {
               const isOn = v.id === activeVideo.id;
+              const thumb = getCoverUrl(v);
               return (
                 <div key={v.id} className={`sj-card${isOn ? ' on' : ''}`}>
                   <button
@@ -391,13 +486,20 @@ export default function ShimajiroCinemaIsland() {
                     onClick={() => handleSelectVideo(v)}
                   >
                     <div className="sj-thumb-wrap">
-                      <img
-                        className="sj-thumb"
-                        src={`https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`}
-                        alt={v.titleZh}
-                        loading="lazy"
-                      />
-                      <span className="sj-thumb-badge">{isOn && playerActive ? '▶ 播放中' : v.ageTag}</span>
+                      {thumb ? (
+                        <img
+                          className="sj-thumb"
+                          src={thumb}
+                          alt={v.titleZh}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="sj-thumb-fallback">{v.emoji}</div>
+                      )}
+                      <span className="sj-thumb-badge">
+                        {isOn && playerActive ? '▶ 播放中' : v.ageTag}
+                      </span>
                     </div>
                     <div className="sj-card-body">
                       <div className="sj-card-title">
@@ -422,7 +524,7 @@ export default function ShimajiroCinemaIsland() {
           </div>
         )}
 
-        {/* 家长自选扩展区 */}
+        {/* 家长自选扩展区（支持 B站 BV号/链接 + YouTube 链接） */}
         <div className="sj-parent-drawer">
           <button
             type="button"
@@ -434,26 +536,19 @@ export default function ShimajiroCinemaIsland() {
           >
             {showAddForm
               ? '▲ 收起家长收藏工具'
-              : '➕ 家长添加其他动画（可粘贴巧虎 / シナぷしゅ / 小鼠波波 YouTube 链接）'}
+              : '➕ 家长添加其他动画（支持粘贴 B站链接 / BV号 或 YouTube 链接）'}
           </button>
 
           {showAddForm && (
             <div className="sj-add-form">
               <p className="sj-form-hint">
-                在 YouTube 找到喜欢的官方启蒙动画（如{' '}
-                <a
-                  href="https://www.youtube.com/@SHIMAJIROCH"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  しまじろうチャンネル公式
-                </a>
-                ），复制链接粘贴到下面即可保存在本设备随时播放。
+                在 <b>B站（bilibili.com）</b> 刷到喜欢的巧虎 / 小鸡彩虹 / 儿歌动画，直接复制链接或{' '}
+                <code>BV</code> 号粘贴即可国内直连播放（也兼容海外 YouTube 链接）。
               </p>
               <input
-                type="url"
+                type="text"
                 className="sj-input"
-                placeholder="粘贴 YouTube 链接，例如 https://www.youtube.com/watch?v=..."
+                placeholder="粘贴 B站链接 / BV号（如 BV1nL411k7Z9）或 YouTube 链接"
                 value={inputUrl}
                 onChange={(e) => {
                   setInputUrl(e.target.value);
@@ -463,14 +558,14 @@ export default function ShimajiroCinemaIsland() {
               <input
                 type="text"
                 className="sj-input"
-                placeholder="给这一集起个中文标题（如：巧虎学刷牙 / シナぷしゅ）"
+                placeholder="给这一集起个中文标题（如：巧虎 18月龄合集 / 小鸡彩虹）"
                 value={inputTitle}
                 onChange={(e) => setInputTitle(e.target.value)}
               />
               <input
                 type="text"
                 className="sj-input"
-                placeholder="可选：陪看备注（如：饭前洗手看）"
+                placeholder="可选：陪看备注（如：晚饭后刷牙前看）"
                 value={inputBenefit}
                 onChange={(e) => setInputBenefit(e.target.value)}
               />

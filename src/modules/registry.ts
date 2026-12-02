@@ -100,7 +100,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'shimajiro',
     title: '巧虎动画影院',
-    subtitle: '1-2岁 · しまじろう官方 · 生活习惯 · 护眼定时',
+    subtitle: '1-2岁 · 巧虎早教 · 国内直连 · 护眼定时',
     icon: '🐯',
     colors: ['#FFF1C9', '#FFD37A'],
     component: lazy(() => import('./shimajiro')),
