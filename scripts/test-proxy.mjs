@@ -132,9 +132,45 @@ async function run() {
   // 11. /__auth/status returns 200 when authed and 401 when revoked/unauthed
   const rStatOk = await proxy(new Request('https://island.example.com/__auth/status', { headers: { cookie: childCookie } }));
   assert.equal(rStatOk.status, 200);
+  const statBody = await rStatOk.json();
+  assert.equal(statBody.ok, true);
+  assert.equal(statBody.role, 'son');
   const rStatNo = await proxy(new Request('https://island.example.com/__auth/status', { headers: { cookie: friendCookie } }));
   assert.equal(rStatNo.status, 401);
-  console.log('[PASS] 11. /__auth/status 状态接口准确区分有效与已撤销口令');
+  console.log('[PASS] 11. /__auth/status 状态接口准确区分有效与已撤销口令并返回角色');
+
+  // 12. Role-tagged passcodes (dad: / mom: / son:) assign accurate roles
+  process.env.ACCESS_CODES = 'son:kid111, dad:dad222, mom:mom333';
+  const rDadLogin = await proxy(
+    new Request('https://island.example.com/__auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code: 'dad222', next: '/' }),
+    }),
+  );
+  assert.equal(rDadLogin.status, 303);
+  const dadCookie = (rDadLogin.headers.get('set-cookie') || '').split(';')[0];
+  const rDadStat = await proxy(
+    new Request('https://island.example.com/__auth/status', { headers: { cookie: dadCookie } }),
+  );
+  assert.equal(rDadStat.status, 200);
+  assert.equal((await rDadStat.json()).role, 'dad');
+
+  const rMomLogin = await proxy(
+    new Request('https://island.example.com/__auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code: 'mom:mom333', next: '/' }),
+    }),
+  );
+  assert.equal(rMomLogin.status, 303);
+  const momCookie = (rMomLogin.headers.get('set-cookie') || '').split(';')[0];
+  const rMomStat = await proxy(
+    new Request('https://island.example.com/__auth/status', { headers: { cookie: momCookie } }),
+  );
+  assert.equal(rMomStat.status, 200);
+  assert.equal((await rMomStat.json()).role, 'mom');
+  console.log('[PASS] 12. 角色前缀口令 (dad:/mom:/son:) 正确识别身份并支持纯口令或带前缀登录');
 }
 
 run().catch((err) => {

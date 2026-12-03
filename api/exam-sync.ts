@@ -1,4 +1,5 @@
 import { metric } from '@vercel/functions';
+import { canRequestWriteSonData } from './_lib/auth.js';
 import { ensureSchema, getSql, isDbConfigured, jsonResponse } from './_lib/db.js';
 
 interface ExamRecordLike {
@@ -118,11 +119,15 @@ export async function POST(request: Request): Promise<Response> {
   if (!isDbConfigured()) {
     return jsonResponse({ ok: true, configured: false });
   }
-  let body: ExamSyncBody;
-  try {
-    body = (await request.json()) as ExamSyncBody;
-  } catch {
-    return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
+  const gate = canRequestWriteSonData(request);
+
+  let body: ExamSyncBody = {};
+  if (gate.allowed) {
+    try {
+      body = (await request.json()) as ExamSyncBody;
+    } catch {
+      return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
+    }
   }
 
   try {
@@ -135,6 +140,25 @@ export async function POST(request: Request): Promise<Response> {
       LIMIT 1
     `;
     const row = rows[0];
+
+    // 爸爸/预览模式仅只读返回云端最新记录，绝不写入或污染儿子考试库
+    if (!gate.allowed) {
+      return jsonResponse({
+        ok: true,
+        configured: true,
+        readOnly: true,
+        role: gate.role,
+        state: {
+          history: Array.isArray(row?.history) ? (row.history as ExamRecordLike[]) : [],
+          wrongs: Array.isArray(row?.wrongs) ? (row.wrongs as ExamWrongLike[]) : [],
+          deletedWrongMap: sanitizeDeletedMap(row?.deleted_wrong_map),
+          dailyState:
+            row?.daily_state && typeof row.daily_state === 'object'
+              ? (row.daily_state as ExamDailyLike)
+              : { streakDays: 0, lastDate: '', doneDates: [] },
+        },
+      });
+    }
 
     const history = mergeHistory(
       Array.isArray(row?.history) ? (row.history as ExamRecordLike[]) : [],

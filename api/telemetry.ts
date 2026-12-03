@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { metric } from '@vercel/functions';
+import { canRequestWriteSonData, getVerifiedRequestRole } from './_lib/auth.js';
 import {
   ensureSchema,
   getSql,
@@ -57,9 +58,10 @@ function makeWrongKey(module: string, question: string, correctAnswer: string): 
 }
 
 /** 轻量读取云端最新星星余额、版本号与爸爸布置的今日小任务 */
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const role = getVerifiedRequestRole(request);
   if (!isDbConfigured()) {
-    return jsonResponse({ ok: true, configured: false });
+    return jsonResponse({ ok: true, configured: false, role });
   }
   try {
     await ensureSchema();
@@ -78,6 +80,7 @@ export async function GET(): Promise<Response> {
     return jsonResponse({
       ok: true,
       configured: true,
+      role,
       stars: Number(row?.stars || 0),
       starsEpoch: Number(row?.stars_epoch || 0),
       dadMission,
@@ -90,6 +93,16 @@ export async function GET(): Promise<Response> {
 
 export async function POST(request: Request): Promise<Response> {
   const startMs = Date.now();
+  const gate = canRequestWriteSonData(request);
+  if (!gate.allowed) {
+    metric('telemetry.skipped', 1, { reason: `role_${gate.role || 'unknown'}` });
+    return jsonResponse({
+      ok: true,
+      configured: isDbConfigured(),
+      ignored: true,
+      role: gate.role,
+    });
+  }
   if (!isDbConfigured()) {
     metric('telemetry.skipped', 1, { reason: 'unconfigured' });
     return jsonResponse({ ok: true, configured: false });

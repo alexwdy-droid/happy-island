@@ -1,5 +1,8 @@
+import { clearStoredFamilyRole, setFamilyRole, type FamilyRole } from './profile';
+
 /** 清理 PWA 缓存并注销 Service Worker，用于退出锁定或口令被撤销时防止读取旧缓存 */
 export async function clearPwaCaches(): Promise<void> {
+  clearStoredFamilyRole();
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -19,9 +22,9 @@ export async function clearPwaCaches(): Promise<void> {
 }
 
 /**
- * 联网启动时向服务端核验通行口令是否仍然有效：
+ * 联网启动时向服务端核验通行口令是否仍然有效，并同步当前设备的家庭角色：
  * - 若口令已被家长撤销或过期（服务端返回 401 / 503），立即清掉 PWA 本地缓存并刷新进入服务端锁屏页
- * - 本地开发预览（无 /__auth/status 路由，返回 404 或 HTML）及完全离线时不误拦截
+ * - 若通过，同步服务端签发的 role (son / dad / mom / baby)
  */
 export function verifyOnlineSession(): void {
   if (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') {
@@ -37,6 +40,13 @@ export function verifyOnlineSession(): void {
       if (res.status === 401 || res.status === 503) {
         await clearPwaCaches();
         window.location.replace('/');
+        return;
+      }
+      if (res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { ok?: boolean; role?: FamilyRole };
+        if (json.ok && json.role) {
+          setFamilyRole(json.role);
+        }
       }
     })
     .catch(() => {

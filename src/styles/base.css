@@ -205,6 +205,33 @@
   font-size:13px;font-weight:900;color:#15803d;background:#dcfce7;
   padding:7px 13px;border-radius:999px;
  }
+ .dm-preview-pill{
+  font-size:12px;font-weight:800;color:#475569;background:rgba(255,255,255,.85);
+  border:1px solid #cbd5e1;padding:7px 12px;border-radius:999px;
+ }
+ .role-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  max-width:880px;margin:0 auto 12px;padding:8px 14px;border-radius:14px;
+  font-size:12.5px;font-weight:800;line-height:1.45;
+ }
+ .role-banner.dad{
+  background:linear-gradient(135deg,#eef4ff,#e6f0ff);
+  border:1.5px solid #bfd6fb;color:#1d428a;
+ }
+ .role-banner.mom{
+  background:linear-gradient(135deg,#fff4f8,#fef6e8);
+  border:1.5px solid #f7cde0;color:#9d2458;
+ }
+ .role-banner.son-on{
+  background:linear-gradient(135deg,#ecfdf5,#e6f9ef);
+  border:1.5px solid #86efac;color:#15803d;
+ }
+ .role-toggle-btn{
+  flex:none;border:none;border-radius:999px;padding:6px 12px;
+  background:#fff;color:#2b2d42;font-family:inherit;font-size:12px;font-weight:900;
+  box-shadow:0 2px 6px rgba(45,52,84,.10);cursor:pointer;
+ }
+ .role-toggle-btn:active{transform:scale(.96)}
  .menu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
  .toddler-section{margin-top:18px}
  .toddler-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -312,6 +339,22 @@
  }
  .lock-btn:active{transform:scale(.94)}
  .adult-section{margin-top:16px}
+ .adult-section.is-primary{margin-top:0;margin-bottom:18px}
+ .dad-parent-card{
+  margin-top:10px;width:100%;border:1.5px solid #d7e3f7;border-radius:18px;
+  padding:13px 16px;background:#fff;cursor:pointer;text-align:left;font-family:inherit;
+  display:flex;align-items:center;gap:12px;box-shadow:0 6px 18px rgba(45,52,84,.08);
+  transition:transform .14s,border-color .14s;
+ }
+ .dad-parent-card:active{transform:translateY(2px)}
+ .dpc-ico{font-size:26px;line-height:1;flex:none}
+ .dpc-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+ .dpc-title{font-size:14.5px;font-weight:900;color:#1e3356}
+ .dpc-sub{font-size:12px;font-weight:600;color:#64748b}
+ .dpc-arrow{
+  flex:none;font-size:12px;font-weight:800;padding:5px 11px;border-radius:999px;
+  background:#eff6ff;color:#1d4ed8;white-space:nowrap;
+ }
  .adult-section-head{
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
   margin:0 4px 8px;font-size:12.5px;font-weight:800;color:#4a5a78;

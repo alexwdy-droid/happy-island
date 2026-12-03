@@ -7,20 +7,43 @@ const LOGIN_PATH = '/__auth/login';
 const LOGOUT_PATH = '/__auth/logout';
 const STATUS_PATH = '/__auth/status';
 
-function getActiveCodes(): string[] {
+type FamilyRole = 'son' | 'dad' | 'mom' | 'baby';
+interface AccessEntry {
+  role: FamilyRole;
+  code: string;
+}
+
+const VALID_ROLES = new Set<string>(['son', 'dad', 'mom', 'baby']);
+
+function getActiveEntries(): AccessEntry[] {
   const raw = process.env.ACCESS_CODES || process.env.ACCESS_PASSWORD || '';
-  return raw
+  const parts = raw
     .split(/[,;\n\r]+/)
     .map((s) => s.trim())
     .filter(Boolean);
+
+  const entries: AccessEntry[] = [];
+  for (const part of parts) {
+    const colonIdx = part.indexOf(':');
+    if (colonIdx > 0) {
+      const maybeRole = part.slice(0, colonIdx).trim().toLowerCase();
+      const rest = part.slice(colonIdx + 1).trim();
+      if (VALID_ROLES.has(maybeRole) && rest) {
+        entries.push({ role: maybeRole as FamilyRole, code: rest });
+        continue;
+      }
+    }
+    entries.push({ role: 'son', code: part });
+  }
+  return entries;
 }
 
-function getSigningSecret(codes: string[]): string {
+function getSigningSecret(entries: AccessEntry[]): string {
   if (process.env.ACCESS_SECRET && process.env.ACCESS_SECRET.trim().length >= 16) {
     return process.env.ACCESS_SECRET.trim();
   }
   return createHash('sha256')
-    .update(`happy-island-auth-v1:${codes.join('|')}`)
+    .update(`happy-island-auth-v1:${entries.map((e) => e.code).join('|')}`)
     .digest('hex');
 }
 
@@ -58,25 +81,45 @@ function parseCookies(header: string | null): Record<string, string> {
   return result;
 }
 
-function verifyToken(token: string | undefined, codes: string[], secret: string): boolean {
-  if (!token) return false;
+function verifyTokenRole(
+  token: string | undefined,
+  entries: AccessEntry[],
+  secret: string,
+): FamilyRole | null {
+  if (!token) return null;
   const parts = token.split('.');
-  if (parts.length !== 4 || parts[0] !== 'v1') return false;
-  const [, expStr, codeTag, sig] = parts;
-  const exp = Number(expStr);
-  if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
 
-  const expectedSig = signPayload(`v1.${expStr}.${codeTag}`, secret);
-  if (!safeEqual(sig, expectedSig)) return false;
+  if (parts.length === 5 && parts[0] === 'v2') {
+    const [, expStr, roleStr, codeTag, sig] = parts;
+    const exp = Number(expStr);
+    if (!Number.isFinite(exp) || exp <= nowSec || !VALID_ROLES.has(roleStr)) return null;
+    const expectedSig = signPayload(`v2.${expStr}.${roleStr}.${codeTag}`, secret);
+    if (!safeEqual(sig, expectedSig)) return null;
+    const matched = entries.find(
+      (e) => e.role === roleStr && safeEqual(hashCodeTag(e.code), codeTag),
+    );
+    return matched ? matched.role : null;
+  }
 
-  // 校验该口令当前仍在 ACCESS_CODES 白名单中（删除某个口令即可立即失效）
-  return codes.some((c) => safeEqual(hashCodeTag(c), codeTag));
+  // 兼容旧版 v1 Cookie（儿子现有 iPad 无需重新登录）
+  if (parts.length === 4 && parts[0] === 'v1') {
+    const [, expStr, codeTag, sig] = parts;
+    const exp = Number(expStr);
+    if (!Number.isFinite(exp) || exp <= nowSec) return null;
+    const expectedSig = signPayload(`v1.${expStr}.${codeTag}`, secret);
+    if (!safeEqual(sig, expectedSig)) return null;
+    const matched = entries.find((e) => safeEqual(hashCodeTag(e.code), codeTag));
+    return matched ? matched.role : null;
+  }
+
+  return null;
 }
 
-function createToken(code: string, secret: string): string {
+function createToken(entry: AccessEntry, secret: string): string {
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE_SECONDS;
-  const codeTag = hashCodeTag(code);
-  const payload = `v1.${exp}.${codeTag}`;
+  const codeTag = hashCodeTag(entry.code);
+  const payload = `v2.${exp}.${entry.role}.${codeTag}`;
   const sig = signPayload(payload, secret);
   return `${payload}.${sig}`;
 }
@@ -254,10 +297,10 @@ export default async function proxy(request: Request): Promise<Response> {
     });
   }
 
-  const codes = getActiveCodes();
+  const entries = getActiveEntries();
 
   // Fail-closed：未配置环境变量时拒绝放行，避免误公开
-  if (codes.length === 0) {
+  if (entries.length === 0) {
     if (isBrowserHtmlRequest(request, pathname)) {
       return renderLockPage({ nextPath: '/', notConfigured: true });
     }
@@ -267,7 +310,7 @@ export default async function proxy(request: Request): Promise<Response> {
     });
   }
 
-  const secret = getSigningSecret(codes);
+  const secret = getSigningSecret(entries);
 
   // 2. 处理口令提交
   if (pathname === LOGIN_PATH && request.method === 'POST') {
@@ -281,7 +324,11 @@ export default async function proxy(request: Request): Promise<Response> {
       return renderLockPage({ nextPath: '/', error: '请求格式异常，请重试' });
     }
 
-    const matched = codes.find((c) => safeEqual(c, submittedCode));
+    const matched = entries.find(
+      (e) =>
+        safeEqual(e.code, submittedCode) ||
+        safeEqual(`${e.role}:${e.code}`, submittedCode),
+    );
     if (!matched) {
       return renderLockPage({
         nextPath,
@@ -301,13 +348,14 @@ export default async function proxy(request: Request): Promise<Response> {
     });
   }
 
-  // 3. 校验 Cookie 通行凭证
+  // 3. 校验 Cookie 通行凭证与家庭角色
   const cookies = parseCookies(request.headers.get('cookie'));
-  const authed = verifyToken(cookies[COOKIE_NAME], codes, secret);
+  const role = verifyTokenRole(cookies[COOKIE_NAME], entries, secret);
+  const authed = role !== null;
 
-  // 供前端 PWA 启动时联网核验会话是否被撤销
+  // 供前端 PWA 启动时联网核验会话是否被撤销，并同步当前设备角色
   if (pathname === STATUS_PATH) {
-    return new Response(JSON.stringify({ ok: authed }), {
+    return new Response(JSON.stringify(authed ? { ok: true, role } : { ok: false }), {
       status: authed ? 200 : 401,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',

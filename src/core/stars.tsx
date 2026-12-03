@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { canRecordSonProgress } from './profile';
 import { getInt, setInt, STORAGE_KEYS } from './storage';
 import { recordStarsDelta, registerStarApplier } from './telemetry';
 
@@ -25,6 +26,8 @@ export function setStars(n: number): number {
 }
 
 export function addStars(n: number): number {
+  // 爸爸/家长预览模式下测试儿子卡片不增加儿子星星，杜绝测试污染
+  if (!canRecordSonProgress()) return currentStars;
   const delta = Math.max(0, Math.floor(n));
   if (delta <= 0) return currentStars;
   emitStars(currentStars + delta);

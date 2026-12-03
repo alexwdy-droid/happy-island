@@ -352,6 +352,28 @@ export default function ParentDashboard() {
     if (res.ok) void fetchData();
   };
 
+  const handleDeleteEvent = async (eventId: number) => {
+    if (!window.confirm('确定删除这条学习记录吗？（不会影响已得星星，如需扣减星星请用顶部“兑换/清零”）')) {
+      return;
+    }
+    const headers: Record<string, string> = {};
+    if (pin) headers['x-parent-pin'] = pin;
+    const res = await fetch(`/api/parent?eventId=${eventId}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers,
+    });
+    if (res.ok) {
+      setData((prev) => {
+        if (!prev?.recentEvents) return prev;
+        return {
+          ...prev,
+          recentEvents: prev.recentEvents.filter((ev) => ev.id !== eventId),
+        };
+      });
+    }
+  };
+
   const handleRedeemStars = async (payload: {
     action: 'deduct' | 'reset';
     amount?: number;
@@ -910,6 +932,15 @@ export default function ParentDashboard() {
                         </div>
                         <div className="pd-q">{ev.title}</div>
                         {ev.detail && <div style={{ fontSize: 13, color: 'var(--muted)' }}>{ev.detail}</div>}
+                        <div className="pd-item-actions">
+                          <button
+                            type="button"
+                            className="pd-mini-btn danger"
+                            onClick={() => void handleDeleteEvent(ev.id)}
+                          >
+                            🗑 删除此条记录
+                          </button>
+                        </div>
                       </div>
                     ))
                   )}

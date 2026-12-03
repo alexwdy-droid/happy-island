@@ -1,4 +1,5 @@
 import { metric } from '@vercel/functions';
+import { getVerifiedRequestRole } from './_lib/auth.js';
 import {
   checkParentPin,
   ensureSchema,
@@ -9,6 +10,14 @@ import {
   type DadMission,
   type StarRedemptionEntry,
 } from './_lib/db.js';
+
+function authorizeParent(request: Request): { required: boolean; ok: boolean } {
+  const role = getVerifiedRequestRole(request);
+  if (role === 'dad' || role === 'mom') {
+    return { required: false, ok: true };
+  }
+  return checkParentPin(request);
+}
 
 type RangeKey = '7' | '30' | '90' | 'all';
 
@@ -32,7 +41,7 @@ function getBeijingTodayKey(): string {
 
 export async function GET(request: Request): Promise<Response> {
   const startMs = Date.now();
-  const pin = checkParentPin(request);
+  const pin = authorizeParent(request);
   if (pin.required && !pin.ok) {
     return jsonResponse({ ok: false, requiresPin: true, configured: isDbConfigured() }, 401);
   }
@@ -223,7 +232,7 @@ export async function GET(request: Request): Promise<Response> {
 
 /** 家长管理操作：兑换/清零星星 或 远程布置/清除儿子今日小任务 */
 export async function POST(request: Request): Promise<Response> {
-  const pin = checkParentPin(request);
+  const pin = authorizeParent(request);
   if (pin.required && !pin.ok) {
     return jsonResponse({ ok: false, requiresPin: true }, 401);
   }
@@ -364,7 +373,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 export async function PATCH(request: Request): Promise<Response> {
-  const pin = checkParentPin(request);
+  const pin = authorizeParent(request);
   if (pin.required && !pin.ok) {
     return jsonResponse({ ok: false, requiresPin: true }, 401);
   }
@@ -398,7 +407,7 @@ export async function PATCH(request: Request): Promise<Response> {
 }
 
 export async function DELETE(request: Request): Promise<Response> {
-  const pin = checkParentPin(request);
+  const pin = authorizeParent(request);
   if (pin.required && !pin.ok) {
     return jsonResponse({ ok: false, requiresPin: true }, 401);
   }
@@ -408,11 +417,17 @@ export async function DELETE(request: Request): Promise<Response> {
 
   const url = new URL(request.url);
   const clearMastered = url.searchParams.get('clearMastered') === '1';
+  const eventId = Number(url.searchParams.get('eventId'));
   const id = Number(url.searchParams.get('id'));
 
   try {
     await ensureSchema();
     const sql = getSql();
+    if (Number.isInteger(eventId) && eventId > 0) {
+      await sql`DELETE FROM learning_events WHERE id = ${eventId}`;
+      metric('parent_dashboard.event_delete', 1);
+      return jsonResponse({ ok: true, deletedEventId: eventId });
+    }
     if (clearMastered) {
       await sql`DELETE FROM wrong_items WHERE mastered = TRUE`;
       metric('parent_dashboard.wrong_clear_mastered', 1);

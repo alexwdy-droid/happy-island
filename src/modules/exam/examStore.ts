@@ -1,3 +1,4 @@
+import { canRecordSonProgress, getActingAsHeader } from '../../core/profile';
 import type {
   ExamDailyState,
   ExamGrade,
@@ -78,6 +79,7 @@ export function loadExamHistory(): ExamRecord[] {
 
 export function saveExamRecord(record: ExamRecord): ExamRecord[] {
   const prev = loadExamHistory();
+  if (!canRecordSonProgress()) return prev;
   const next = [record, ...prev].slice(0, MAX_HISTORY);
   safeWrite(HISTORY_KEY, next);
   return next;
@@ -93,7 +95,7 @@ export function recordExamWrongs(
   grade: ExamGrade,
   term: ExamTerm,
 ): ExamWrongItem[] {
-  if (!entries.length) return loadExamWrongs();
+  if (!entries.length || !canRecordSonProgress()) return loadExamWrongs();
   const nowIso = new Date().toISOString();
   const map = new Map<string, ExamWrongItem>();
   for (const item of loadExamWrongs()) {
@@ -150,7 +152,7 @@ function markWrongDeleted(sigs: string[]): void {
 }
 
 export function removeExamWrongBySigs(sigs: string[]): ExamWrongItem[] {
-  if (!sigs.length) return loadExamWrongs();
+  if (!sigs.length || !canRecordSonProgress()) return loadExamWrongs();
   markWrongDeleted(sigs);
   const drop = new Set(sigs);
   const next = loadExamWrongs().filter((item) => !drop.has(item.sig));
@@ -159,6 +161,7 @@ export function removeExamWrongBySigs(sigs: string[]): ExamWrongItem[] {
 }
 
 export function clearExamWrongs(): ExamWrongItem[] {
+  if (!canRecordSonProgress()) return loadExamWrongs();
   const cur = loadExamWrongs();
   if (cur.length) markWrongDeleted(cur.map((w) => w.sig));
   safeWrite(WRONG_KEY, []);
@@ -179,6 +182,7 @@ export function loadDailyState(): ExamDailyState {
 
 export function markDailyCompleted(): ExamDailyState {
   const cur = loadDailyState();
+  if (!canRecordSonProgress()) return cur;
   const today = getTodayDateKey();
   const yesterday = getYesterdayDateKey();
   if (cur.doneDates.includes(today)) {
@@ -213,16 +217,21 @@ export async function syncExamStateWithCloud(): Promise<ExamSyncedState | null> 
     return null;
   }
   try {
+    const writable = canRecordSonProgress();
     const res = await fetch('/api/exam-sync', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getActingAsHeader() },
       credentials: 'same-origin',
-      body: JSON.stringify({
-        history: loadExamHistory(),
-        wrongs: loadExamWrongs(),
-        deletedWrongMap: loadDeletedWrongMap(),
-        dailyState: loadDailyState(),
-      }),
+      body: JSON.stringify(
+        writable
+          ? {
+              history: loadExamHistory(),
+              wrongs: loadExamWrongs(),
+              deletedWrongMap: loadDeletedWrongMap(),
+              dailyState: loadDailyState(),
+            }
+          : {},
+      ),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as {

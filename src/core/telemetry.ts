@@ -1,3 +1,10 @@
+import {
+  canRecordSonProgress,
+  getActingAsHeader,
+  setFamilyRole,
+  subscribeFamilyProfile,
+  type FamilyRole,
+} from './profile';
 import { getInt, getJson, STORAGE_KEYS } from './storage';
 
 /**
@@ -180,8 +187,16 @@ function collectLocalSnapshot() {
   };
 }
 
+function clearPendingQueue(): void {
+  try {
+    window.localStorage.removeItem(QUEUE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 function scheduleFlush(delayMs = 1400): void {
-  if (isLocalDev()) return;
+  if (isLocalDev() || !canRecordSonProgress()) return;
   if (flushTimer !== null) window.clearTimeout(flushTimer);
   flushTimer = window.setTimeout(() => {
     flushTimer = null;
@@ -204,17 +219,28 @@ export async function pullCloudStars(force = false): Promise<DadMission | null> 
     const data = (await res.json()) as {
       ok?: boolean;
       configured?: boolean;
+      role?: FamilyRole | null;
       stars?: number;
       dadMission?: DadMission | null;
     };
+    if (data.ok && data.role) {
+      setFamilyRole(data.role);
+    }
     const q = loadQueue();
     if (data.ok && data.configured && typeof data.stars === 'number' && Number.isFinite(data.stars)) {
-      starApplier?.(Math.max(0, Math.floor(data.stars)) + q.pendingStarsDelta);
+      const pending = canRecordSonProgress() ? q.pendingStarsDelta : 0;
+      starApplier?.(Math.max(0, Math.floor(data.stars)) + pending);
     }
     if (data.ok && data.configured && 'dadMission' in data) {
       let mission = data.dadMission ?? null;
       // 若本地已离线点完成该任务，保持已完成展示直到补传落库
-      if (mission && q.pendingCompleteMissionId && mission.id === q.pendingCompleteMissionId && !mission.completedAt) {
+      if (
+        canRecordSonProgress() &&
+        mission &&
+        q.pendingCompleteMissionId &&
+        mission.id === q.pendingCompleteMissionId &&
+        !mission.completedAt
+      ) {
         mission = { ...mission, completedAt: new Date().toISOString() };
       }
       setCachedDadMission(mission);
@@ -231,6 +257,7 @@ export async function refreshDadMission(): Promise<DadMission | null> {
 }
 
 export function completeDadMission(mission: DadMission): void {
+  if (!canRecordSonProgress()) return;
   const nowIso = new Date().toISOString();
   const completed: DadMission = {
     ...mission,
@@ -255,7 +282,7 @@ export function completeDadMission(mission: DadMission): void {
 }
 
 export async function flushTelemetry(useKeepalive = false): Promise<void> {
-  if (isLocalDev() || flushing || !navigator.onLine) return;
+  if (isLocalDev() || flushing || !navigator.onLine || !canRecordSonProgress()) return;
   const q = loadQueue();
   if (
     !q.events.length &&
@@ -285,7 +312,7 @@ export async function flushTelemetry(useKeepalive = false): Promise<void> {
   try {
     const res = await fetch('/api/telemetry', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getActingAsHeader() },
       credentials: 'same-origin',
       keepalive: useKeepalive,
       body: JSON.stringify(payload),
@@ -293,9 +320,14 @@ export async function flushTelemetry(useKeepalive = false): Promise<void> {
     if (res.ok) {
       const resp = (await res.json().catch(() => ({}))) as {
         configured?: boolean;
+        ignored?: boolean;
         stars?: number;
         dadMission?: DadMission | null;
       };
+      if (resp.ignored) {
+        clearPendingQueue();
+        return;
+      }
       const latest = loadQueue();
       latest.events = latest.events.slice(batchEvents.length);
       latest.wrongs = latest.wrongs.slice(batchWrongs.length);
@@ -331,6 +363,7 @@ export async function flushTelemetry(useKeepalive = false): Promise<void> {
 }
 
 export function recordEvent(ev: LearningEventPayload): void {
+  if (!canRecordSonProgress()) return;
   if (!isSonTrackedModule(ev.module)) return;
   const q = loadQueue();
   q.events.push({
@@ -343,6 +376,7 @@ export function recordEvent(ev: LearningEventPayload): void {
 }
 
 export function recordWrong(item: WrongItemPayload): void {
+  if (!canRecordSonProgress()) return;
   if (!isSonTrackedModule(item.module)) return;
   const q = loadQueue();
   q.wrongs.push(item);
@@ -351,6 +385,7 @@ export function recordWrong(item: WrongItemPayload): void {
 }
 
 export function recordStarsDelta(delta: number): void {
+  if (!canRecordSonProgress()) return;
   const n = Math.floor(delta);
   if (n <= 0) return;
   const q = loadQueue();
@@ -361,6 +396,7 @@ export function recordStarsDelta(delta: number): void {
 }
 
 export function syncSnapshot(): void {
+  if (!canRecordSonProgress()) return;
   const q = loadQueue();
   q.dirtySnapshot = true;
   saveQueue(q);
@@ -370,6 +406,11 @@ export function syncSnapshot(): void {
 export function initTelemetrySync(): void {
   if (initialized) return;
   initialized = true;
+  subscribeFamilyProfile(() => {
+    if (!canRecordSonProgress()) {
+      clearPendingQueue();
+    }
+  });
   window.addEventListener('online', () => {
     void flushTelemetry().finally(() => void pullCloudStars(true));
   });
@@ -381,7 +422,7 @@ export function initTelemetrySync(): void {
       void pullCloudStars();
     }
   });
-  // 页面打开时先对齐云端星星余额（同步家长兑换/清零），再补传上次离线数据
+  // 页面打开时先对齐云端星星余额（同步家长兑换/清零与角色），再补传上次离线数据
   window.setTimeout(() => {
     void pullCloudStars(true);
   }, 400);
