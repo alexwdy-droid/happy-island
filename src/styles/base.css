@@ -210,9 +210,13 @@
   border:1px solid #cbd5e1;padding:7px 12px;border-radius:999px;
  }
  .role-banner{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  max-width:880px;margin:0 auto 12px;padding:8px 14px;border-radius:14px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  max-width:880px;margin:0 auto 12px;padding:8px 13px;border-radius:14px;
   font-size:12.5px;font-weight:800;line-height:1.45;
+ }
+ .role-banner.son{
+  background:linear-gradient(135deg,#fff9e8,#f2fcf5);
+  border:1.5px solid #e7e1be;color:#5a4a12;
  }
  .role-banner.dad{
   background:linear-gradient(135deg,#eef4ff,#e6f0ff);
@@ -226,12 +230,19 @@
   background:linear-gradient(135deg,#ecfdf5,#e6f9ef);
   border:1.5px solid #86efac;color:#15803d;
  }
+ .role-banner-btns{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
  .role-toggle-btn{
-  flex:none;border:none;border-radius:999px;padding:6px 12px;
+  flex:none;border:none;border-radius:999px;padding:5px 11px;
   background:#fff;color:#2b2d42;font-family:inherit;font-size:12px;font-weight:900;
   box-shadow:0 2px 6px rgba(45,52,84,.10);cursor:pointer;
  }
  .role-toggle-btn:active{transform:scale(.96)}
+ .role-switch-btn{
+  flex:none;border:1px solid rgba(43,45,66,.16);border-radius:999px;padding:4px 10px;
+  background:rgba(255,255,255,.78);color:#475569;font-family:inherit;font-size:11.5px;font-weight:800;
+  cursor:pointer;
+ }
+ .role-switch-btn:active{transform:scale(.96)}
  .menu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
  .toddler-section{margin-top:18px}
  .toddler-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -339,22 +350,6 @@
  }
  .lock-btn:active{transform:scale(.94)}
  .adult-section{margin-top:16px}
- .adult-section.is-primary{margin-top:0;margin-bottom:18px}
- .dad-parent-card{
-  margin-top:10px;width:100%;border:1.5px solid #d7e3f7;border-radius:18px;
-  padding:13px 16px;background:#fff;cursor:pointer;text-align:left;font-family:inherit;
-  display:flex;align-items:center;gap:12px;box-shadow:0 6px 18px rgba(45,52,84,.08);
-  transition:transform .14s,border-color .14s;
- }
- .dad-parent-card:active{transform:translateY(2px)}
- .dpc-ico{font-size:26px;line-height:1;flex:none}
- .dpc-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
- .dpc-title{font-size:14.5px;font-weight:900;color:#1e3356}
- .dpc-sub{font-size:12px;font-weight:600;color:#64748b}
- .dpc-arrow{
-  flex:none;font-size:12px;font-weight:800;padding:5px 11px;border-radius:999px;
-  background:#eff6ff;color:#1d4ed8;white-space:nowrap;
- }
  .adult-section-head{
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
   margin:0 4px 8px;font-size:12.5px;font-weight:800;color:#4a5a78;

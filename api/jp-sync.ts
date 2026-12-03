@@ -1,4 +1,5 @@
 import { metric } from '@vercel/functions';
+import { canRequestWriteDadData } from './_lib/auth.js';
 import { ensureSchema, getSql, isDbConfigured, jsonResponse } from './_lib/db.js';
 
 interface VocabProgressRecordPayload {
@@ -289,12 +290,15 @@ export async function POST(request: Request): Promise<Response> {
   if (!isDbConfigured()) {
     return jsonResponse({ ok: true, configured: false });
   }
+  const gate = canRequestWriteDadData(request);
 
-  let body: JpSyncPayload;
-  try {
-    body = (await request.json()) as JpSyncPayload;
-  } catch {
-    return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
+  let body: JpSyncPayload = {};
+  if (gate.allowed) {
+    try {
+      body = (await request.json()) as JpSyncPayload;
+    } catch {
+      return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
+    }
   }
 
   try {
@@ -302,7 +306,7 @@ export async function POST(request: Request): Promise<Response> {
     const sql = getSql();
 
     const rows = await sql`
-      SELECT course_done, vocab_progress, srs_cards, deleted_srs_map
+      SELECT course_done, vocab_progress, srs_cards, deleted_srs_map, updated_at
       FROM dad_jp_state
       WHERE profile_id = 'dad'
       LIMIT 1
@@ -310,16 +314,34 @@ export async function POST(request: Request): Promise<Response> {
     const row = rows[0];
 
     const existingCourse = sanitizeStringArray(row?.course_done, 60, 32);
+    const existingVocab = sanitizeVocabProgress(row?.vocab_progress);
+    const existingCards = sanitizeSrsCards(row?.srs_cards);
+    const existingDel = sanitizeDeletedMap(row?.deleted_srs_map);
+
+    // 非爸爸账号仅只读返回云端快照，绝不覆盖爸爸的日语学习历史
+    if (!gate.allowed) {
+      return jsonResponse({
+        ok: true,
+        configured: true,
+        readOnly: true,
+        role: gate.role,
+        state: {
+          courseDone: existingCourse,
+          vocabProgress: existingVocab,
+          srsCards: existingCards,
+          deletedSrsMap: existingDel,
+          updatedAt: row?.updated_at || null,
+        },
+      });
+    }
+
     const incomingCourse = sanitizeStringArray(body.courseDone, 60, 32);
     const mergedCourse = Array.from(new Set([...existingCourse, ...incomingCourse])).sort();
 
-    const existingVocab = sanitizeVocabProgress(row?.vocab_progress);
     const incomingVocab = sanitizeVocabProgress(body.vocabProgress);
     const mergedVocab = mergeVocabProgress(existingVocab, incomingVocab);
 
-    const existingCards = sanitizeSrsCards(row?.srs_cards);
     const incomingCards = sanitizeSrsCards(body.srsCards);
-    const existingDel = sanitizeDeletedMap(row?.deleted_srs_map);
     const incomingDel = sanitizeDeletedMap(body.deletedSrsMap);
     const { srsCards: mergedCards, deletedSrsMap: mergedDel } = mergeSrs(
       existingCards,

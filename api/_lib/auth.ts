@@ -126,3 +126,16 @@ export function canRequestWriteSonData(request: Request): { allowed: boolean; ro
   }
   return { allowed: false, role };
 }
+
+/**
+ * 判断当前请求是否允许写入「爸爸的日语馆」云端进度：
+ * - 若 ACCESS_CODES 已配置 dad: 口令，仅 dad 角色允许写入（儿子/妈妈/妹妹仅只读浏览）
+ * - 若尚未配置 dad: 口令（过渡期或本地调试），保持兼容放行
+ */
+export function canRequestWriteDadData(request: Request): { allowed: boolean; role: FamilyRole | null } {
+  const entries = parseAccessEntries();
+  const hasDadRole = entries.some((e) => e.role === 'dad');
+  const role = getVerifiedRequestRole(request);
+  if (!hasDadRole) return { allowed: true, role };
+  return { allowed: role === 'dad', role };
+}

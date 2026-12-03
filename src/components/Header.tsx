@@ -155,9 +155,25 @@ export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProp
         />
       </header>
 
+      {profile.isSon && (
+        <div className="role-banner son" role="status">
+          <span>👦 当前账号：等等（儿子）· 正常记录学习与星星</span>
+          {!longPressHome && (
+            <button type="button" className="role-switch-btn" onClick={handleLock}>
+              切换账号
+            </button>
+          )}
+        </div>
+      )}
+
       {profile.isDad && (
         <div className="role-banner dad" role="status">
-          <span>👨 爸爸账号 · 测试/预览儿子卡片不记日志、不加星星</span>
+          <span>👨 当前账号：爸爸 · 试玩儿子卡片不记日志与星星</span>
+          {!longPressHome && (
+            <button type="button" className="role-switch-btn" onClick={handleLock}>
+              切换账号
+            </button>
+          )}
         </div>
       )}
 
@@ -165,22 +181,34 @@ export function Header({ showHome, onGoHome, longPressHome = false }: HeaderProp
         <div className={`role-banner ${profile.momSonMode ? 'son-on' : 'mom'}`} role="status">
           <span>
             {profile.momSonMode
-              ? '👦 等等做题中 · 正常记录日志与星星'
-              : '👩 妈妈/妹妹预览中 · 点卡片不记儿子账'}
+              ? '👩 妈妈账号 · 👦 等等做题中（正常记账）'
+              : '👩 当前账号：妈妈（预览不记儿子账）'}
           </span>
-          <button
-            type="button"
-            className="role-toggle-btn"
-            onClick={() => profile.setMomSonMode(!profile.momSonMode)}
-          >
-            {profile.momSonMode ? '切回预览' : '👦 切换等等做题'}
-          </button>
+          <div className="role-banner-btns">
+            <button
+              type="button"
+              className="role-toggle-btn"
+              onClick={() => profile.setMomSonMode(!profile.momSonMode)}
+            >
+              {profile.momSonMode ? '切回预览' : '👦 切换等等做题'}
+            </button>
+            {!longPressHome && (
+              <button type="button" className="role-switch-btn" onClick={handleLock}>
+                切换账号
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {profile.role === 'baby' && (
         <div className="role-banner mom" role="status">
-          <span>🍼 妹妹专属模式 · 点读试玩不记哥哥学习记录</span>
+          <span>🍼 当前账号：妹妹 · 试玩不记哥哥学习记录</span>
+          {!longPressHome && (
+            <button type="button" className="role-switch-btn" onClick={handleLock}>
+              切换账号
+            </button>
+          )}
         </div>
       )}
     </>
