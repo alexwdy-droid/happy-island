@@ -2010,4 +2010,436 @@
       grid-template-columns: 1fr;
     }
   }
+
+  /* ==================== 云端同步徽章 ==================== */
+  .jp-sync-pill {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .jp-sync-pill.st-synced {
+    background: #ecfdf5;
+    border-color: #86efac;
+    color: #15803d;
+  }
+  .jp-sync-pill.st-syncing {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
+  .jp-sync-pill.st-offline {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    color: #b45309;
+  }
+
+  /* ==================== JLPT 例句难度分级与拓展生词条 ==================== */
+  .jp-jlpt-tag-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .jp-jlpt-tier-pill {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .jp-jlpt-tier-pill.basic {
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .jp-jlpt-tier-pill.exam {
+    background: #e0e7ff;
+    color: #3730a3;
+  }
+  .jp-jlpt-gloss-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px dashed #e2e8f0;
+  }
+  .jp-jlpt-gloss-lab {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #5b6d89;
+  }
+  .jp-jlpt-gloss-chip {
+    display: inline-flex;
+    align-items: center;
+    background: #f4f7fc;
+    border: 1px solid #d7e2f2;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .jp-gloss-say {
+    border: none;
+    background: transparent;
+    padding: 3px 8px;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 12px;
+    color: #1e3356;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .jp-gloss-say small {
+    color: #64748b;
+    font-size: 11px;
+  }
+  .jp-gloss-say span {
+    color: #475569;
+    font-weight: 600;
+  }
+  .jp-gloss-add {
+    border: none;
+    border-left: 1px solid #d7e2f2;
+    background: #e9f0fb;
+    color: #1d4ed8;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .jp-gloss-add.on {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  /* ==================== 主线 Step 2 词汇互动考横幅 & 配套 20 词单元 ==================== */
+  .jp-cw-drill-banner {
+    background: linear-gradient(135deg, #eef6ff, #e6f4ff);
+    border: 1.5px solid #93c5fd;
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .jp-cw-drill-t {
+    font-size: 14px;
+    font-weight: 900;
+    color: #173566;
+  }
+  .jp-cw-drill-s {
+    font-size: 12px;
+    color: #466089;
+    margin-top: 2px;
+    font-weight: 600;
+  }
+
+  .jp-paired-box {
+    margin-top: 14px;
+    background: #f8faff;
+    border: 1.5px solid #d9e4f5;
+    border-radius: 18px;
+    padding: 13px 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-paired-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-paired-title {
+    font-size: 14px;
+    font-weight: 900;
+    color: #172a49;
+  }
+  .jp-paired-sub {
+    font-size: 11.5px;
+    color: #5c6f8c;
+    margin-top: 2px;
+    font-weight: 600;
+  }
+  .jp-paired-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (min-width: 680px) {
+    .jp-paired-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .jp-paired-card {
+    background: #fff;
+    border: 1.5px solid #e1e9f5;
+    border-radius: 13px;
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .jp-paired-card.learned {
+    border-color: #a7f3d0;
+    background: #f5fdf9;
+  }
+  .jp-paired-say {
+    border: none;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+  }
+  .jp-paired-w {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 15px;
+    color: #172a49;
+  }
+  .jp-paired-r {
+    font-size: 11.5px;
+    color: #5d708e;
+    margin-top: 2px;
+  }
+  .jp-paired-z {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #334155;
+    margin-top: 3px;
+    line-height: 1.35;
+  }
+  .jp-paired-srs {
+    border: 1px solid #d5e0f0;
+    background: #f3f7fd;
+    color: #1e3a8a;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    align-self: flex-start;
+  }
+  .jp-paired-srs.on {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+  }
+
+  /* ==================== 词语互动考试组件 (JpVocabDrill) ==================== */
+  .jp-drill-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .jp-drill-config {
+    background: #f5f8ff;
+    border: 1.5px solid #d5e2f7;
+    border-radius: 16px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .jp-drill-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-drill-title {
+    font-size: 14.5px;
+    font-weight: 900;
+    color: #172a49;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .jp-drill-retry-tag {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ffe4e6;
+    color: #be123c;
+  }
+  .jp-drill-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .jp-drill-pill {
+    border: 1.5px solid #d1def2;
+    background: #fff;
+    color: #274066;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .jp-drill-pill.on {
+    background: #1e3a6e;
+    border-color: #1e3a6e;
+    color: #fff;
+  }
+  .jp-drill-subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-drill-mini {
+    border: 1px solid #cbd9ee;
+    background: #fff;
+    color: #475569;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .jp-drill-mini.on {
+    background: #dbeafe;
+    border-color: #60a5fa;
+    color: #1d4ed8;
+  }
+  .jp-drill-zh-prompt {
+    text-align: center;
+    padding: 8px 6px;
+  }
+  .jp-drill-zh-main {
+    font-size: clamp(20px, 5vw, 26px);
+    font-weight: 900;
+    color: #172a49;
+    line-height: 1.4;
+  }
+  .jp-drill-zh-pos {
+    margin-top: 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #5b6e8c;
+  }
+  .jp-drill-opt-txt {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .jp-drill-opt-sub {
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+  }
+  .jp-explain-foot {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .jp-drill-result {
+    background: linear-gradient(155deg, #f3f8ff, #f6fdf9);
+    border: 1.5px solid #c5daf7;
+    border-radius: 18px;
+    padding: 18px 15px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-dr-emoji {
+    font-size: 40px;
+    line-height: 1;
+  }
+  .jp-dr-score {
+    font-size: 18px;
+    font-weight: 800;
+    color: #172a49;
+  }
+  .jp-dr-score b {
+    font-size: 24px;
+    color: #0284c7;
+  }
+  .jp-dr-msg {
+    font-size: 13.5px;
+    color: #475569;
+    font-weight: 600;
+  }
+  .jp-dr-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .jp-dr-wronglist {
+    margin-top: 6px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .jp-dr-wrong-h {
+    font-size: 13px;
+    font-weight: 900;
+    color: #9f1239;
+  }
+  .jp-dr-wrong-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid #fecdd3;
+  }
+  .jp-mini-say {
+    border: none;
+    background: #eff6ff;
+    border-radius: 999px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .jp-dr-wrong-main {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+  }
+  .jp-dr-wrong-main b {
+    font-size: 15px;
+    color: #172a49;
+  }
+  .jp-dr-wrong-main span {
+    font-size: 12px;
+    color: #64748b;
+  }
+  .jp-dr-wrong-zh {
+    margin-left: auto;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+    text-align: right;
+  }
 }

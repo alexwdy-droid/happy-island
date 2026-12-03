@@ -1,9 +1,17 @@
 import type { LessonCheck } from './jpCourseData';
 
+export interface JlptExampleVocab {
+  jp: string;
+  kana: string;
+  zh: string;
+}
+
 export interface JlptExamExample {
   jpRuby: string;
   zh: string;
   point: string;
+  tier?: 'basic' | 'exam';
+  vocab?: JlptExampleVocab[];
 }
 
 export interface JlptLessonPack {

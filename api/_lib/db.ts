@@ -101,6 +101,16 @@ export async function ensureSchema(): Promise<void> {
         ALTER TABLE progress_snapshots
         ADD COLUMN IF NOT EXISTS star_redemptions JSONB NOT NULL DEFAULT '[]'::jsonb
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS dad_jp_state (
+          profile_id TEXT PRIMARY KEY,
+          course_done JSONB NOT NULL DEFAULT '[]'::jsonb,
+          vocab_progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+          srs_cards JSONB NOT NULL DEFAULT '[]'::jsonb,
+          deleted_srs_map JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
     })().catch((err) => {
       schemaReadyPromise = null;
       throw err;
