@@ -7,9 +7,10 @@ import { clearAppTimers } from '../../core/timers';
 import { mount, WORD_DATA } from './controller';
 import { DialogueGrammarPanel } from './DialogueGrammarPanel';
 import { templateHtml } from './template';
+import { WordMeaningQuiz } from './WordMeaningQuiz';
 import './word.css';
 
-type WordTab = 'learn' | 'dictation' | 'dialogue';
+type WordTab = 'learn' | 'quiz' | 'dictation' | 'dialogue';
 
 export default function WordIsland() {
   const [tab, setTab] = useState<WordTab>('learn');
@@ -54,12 +55,21 @@ export default function WordIsland() {
         </button>
         <button
           type="button"
+          className={`imb-btn${tab === 'quiz' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'quiz'}
+          onClick={() => switchTab('quiz')}
+        >
+          🎯 词义测试
+        </button>
+        <button
+          type="button"
           className={`imb-btn${tab === 'dictation' ? ' active' : ''}`}
           role="tab"
           aria-selected={tab === 'dictation'}
           onClick={() => switchTab('dictation')}
         >
-          🎙️ 自动报听写
+          🎙️ 报听写
         </button>
         <button
           type="button"
@@ -68,11 +78,13 @@ export default function WordIsland() {
           aria-selected={tab === 'dialogue'}
           onClick={() => switchTab('dialogue')}
         >
-          💬 对话与语法
+          💬 对话语法
         </button>
       </div>
       {tab === 'learn' ? (
         <LegacyIslandHost id="word" html={templateHtml} mount={mount} />
+      ) : tab === 'quiz' ? (
+        <WordMeaningQuiz />
       ) : tab === 'dictation' ? (
         <DictationPanel
           mode="en"
