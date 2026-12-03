@@ -92,7 +92,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'kata',
     title: '日语入门练习',
-    subtitle: '五十音 · 词语短句 · 日本电车馆',
+    subtitle: '五十音 · 笔顺描红 · 词语短句 · 日本电车馆',
     icon: '🗾',
     colors: ['#DDF6F2', '#9ADFCF'],
     component: lazy(() => import('./kata')),

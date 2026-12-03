@@ -5,6 +5,7 @@ import { speakRichJaParts as speakJaParts } from '../../core/aiTts';
 import { clearAppTimers, scheduleTask } from '../../core/timers';
 import { scrollCardIntoView, shuffle } from '../../core/dom';
 import { recordEvent, recordWrong } from '../../core/telemetry';
+import { getCachedKanaStrokes, loadKanaStrokes, mountKanaStrokeBox } from './kanaStrokeBox';
 import { createTrainsController } from './trainsView';
 
 /* ===================== 日语：平假名 · 片假名 · 词语短句 ===================== */
@@ -173,6 +174,35 @@ function renderKaGrid(){
     kaGrid.appendChild(b);
   });
 }
+let kaStrokeHandle = null;
+let kaAlive = true;
+
+function mountActiveStrokeBox(it){
+  if (kaStrokeHandle){
+    kaStrokeHandle.destroy();
+    kaStrokeHandle = null;
+  }
+  const host = document.getElementById('kaStrokeMount');
+  if (!host || !it) return;
+  const map = getCachedKanaStrokes();
+  kaStrokeHandle = mountKanaStrokeBox(host, it.k, it.r, map ? map[it.k] || null : null);
+  if (!map){
+    loadKanaStrokes()
+      .then((loaded) => {
+        if (!kaAlive) return;
+        const cur = kaList()[kaIdx];
+        const curHost = document.getElementById('kaStrokeMount');
+        if (!cur || !curHost || cur.k !== it.k) return;
+        if (kaStrokeHandle){
+          kaStrokeHandle.destroy();
+          kaStrokeHandle = null;
+        }
+        kaStrokeHandle = mountKanaStrokeBox(curHost, cur.k, cur.r, loaded[cur.k] || null);
+      })
+      .catch(() => {});
+  }
+}
+
 function updateKaDetail(){
   const list = kaList();
   const it = list[kaIdx];
@@ -201,6 +231,11 @@ function updateKaDetail(){
           '</div>' +
         '</div>' +
       '</div>' +
+    '</div>' +
+
+    '<div class="ka-step ka-step-write">' +
+      '<div class="ka-step-head"><span class="ka-badge">✍️ 笔顺与描红</span><span class="ka-step-hint">日本教科书标准笔画顺序</span></div>' +
+      '<div id="kaStrokeMount"></div>' +
     '</div>' +
 
     '<div class="ka-step s2" data-step="2">' +
@@ -240,6 +275,7 @@ function updateKaDetail(){
       '</button>' +
     '</div>';
   Array.from(kaGrid.children).forEach((b, i) => b.classList.toggle('active', i === kaIdx));
+  mountActiveStrokeBox(it);
 }
 function kaOpen(i){
   kaIdx = i;
@@ -537,6 +573,11 @@ function setKaMode(m){
   setKaMode(kaMode);
 
   return () => {
+    kaAlive = false;
+    if (kaStrokeHandle){
+      kaStrokeHandle.destroy();
+      kaStrokeHandle = null;
+    }
     root.removeEventListener('click', onClick);
   };
 }

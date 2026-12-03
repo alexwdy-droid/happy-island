@@ -1,7 +1,7 @@
 export const templateHtml = `<div class="panel-card">
       <div class="mod-head">
-        <h2>🗾 日语入门：五十音 · 词语短句 · 日本电车馆</h2>
-        <p>按「发音 → 例子 → 词语 → 句子」四步学完 46 个平/片假名，还能逛日本电车图鉴、听车站广播学日语</p>
+        <h2>🗾 日语入门：五十音 · 笔顺描红 · 日本电车馆</h2>
+        <p>按「发音 → 笔顺描红 → 例子 → 词语 → 句子」学完 46 个平/片假名，还能逛日本电车图鉴、听车站广播学日语</p>
       </div>
 
       <div class="kata-tabs" id="kataModes" role="tablist">
