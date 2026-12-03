@@ -1,7 +1,7 @@
 export const templateHtml = `<div class="panel-card">
       <div class="mod-head">
         <h2>🔢 数学乐园</h2>
-        <p>背口诀、练加减乘除、看电车时刻表认钟表、练单位换算与有余数除法，还有 60 秒极速挑战</p>
+        <p>同步小学人教版 1～4 年级（二年级推荐主攻 ★★ 进阶档）：口诀表、加减乘除、电车时刻表、单位余数与 60 秒极速</p>
       </div>
 
       <div class="seg" id="mathModes" role="tablist">
@@ -42,9 +42,9 @@ export const templateHtml = `<div class="panel-card">
       <div id="mathQuiz" hidden>
         <div class="math-subbar" id="mathSubSeg" hidden></div>
         <div class="seg math-levels" id="mathLevels">
-          <button data-act="math-level" data-lv="1" class="on">★ 基础</button>
-          <button data-act="math-level" data-lv="2">★★ 进阶</button>
-          <button data-act="math-level" data-lv="3">★★★ 挑战</button>
+          <button data-act="math-level" data-lv="1" class="on">★ 基础 · 一~二上</button>
+          <button data-act="math-level" data-lv="2">★★ 进阶 · 二年级</button>
+          <button data-act="math-level" data-lv="3">★★★ 挑战 · 三~四</button>
         </div>
         <div class="math-stage" id="mathStage"></div>
       </div>

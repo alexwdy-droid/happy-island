@@ -2442,4 +2442,430 @@
     color: #334155;
     text-align: right;
   }
+
+  /* ==================== 动词变形快刷 & JLPT 迷你模考 ==================== */
+  .jp-vt-box,
+  .jp-mk-box {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 6px;
+  }
+  .jp-vt-intro {
+    background: linear-gradient(135deg, #f0f6ff, #eefbf5);
+    border: 1.5px solid #cbdcf7;
+    border-radius: 16px;
+    padding: 13px 15px;
+  }
+  .jp-vt-title {
+    font-size: 16px;
+    font-weight: 900;
+    color: #172a49;
+  }
+  .jp-vt-sub {
+    margin-top: 4px;
+    font-size: 13px;
+    color: #4b5d7a;
+    line-height: 1.6;
+  }
+  .jp-vt-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .jp-vt-lab {
+    font-size: 13px;
+    font-weight: 800;
+    color: #334155;
+  }
+  .jp-vt-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .jp-vt-start-row {
+    display: flex;
+    justify-content: center;
+    padding-top: 4px;
+  }
+  .jp-vt-card {
+    background: linear-gradient(155deg, #f8fbff, #fff 70%, #fff7ed);
+    border: 1.5px solid #dbe6f7;
+    border-radius: 18px;
+    padding: 16px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-vt-badge-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-vt-form-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #1e3356;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .jp-vt-dict {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: clamp(28px, 7vw, 38px);
+    font-weight: 900;
+    color: #172a49;
+    text-align: center;
+  }
+  .jp-vt-dict span {
+    font-size: 16px;
+    font-weight: 700;
+    color: #64748b;
+    margin-left: 6px;
+  }
+  .jp-vt-meaning {
+    text-align: center;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .jp-vt-next-row {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-vt-done {
+    text-align: center;
+    padding: 8px 4px;
+  }
+  .jp-vt-done-ico {
+    font-size: 46px;
+    line-height: 1.1;
+  }
+  .jp-vt-done-score {
+    font-size: 22px;
+    font-weight: 900;
+    color: #172a49;
+  }
+
+  .jp-mk-tiers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .jp-mk-tier-card {
+    border: 2px solid #e1e8f5;
+    background: #fff;
+    border-radius: 16px;
+    padding: 12px 13px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: border-color 0.15s, background 0.15s, transform 0.12s;
+  }
+  .jp-mk-tier-card.on {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.14);
+  }
+  .jp-mk-tier-card:active {
+    transform: scale(0.98);
+  }
+  .jp-mk-tier-name {
+    font-size: 16px;
+    font-weight: 900;
+    color: #172a49;
+  }
+  .jp-mk-tier-desc {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #5b6d8a;
+    line-height: 1.45;
+  }
+  .jp-mk-spec {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #475569;
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 9px 12px;
+  }
+  .jp-mk-timer {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 13px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+  .jp-mk-timer.urgent {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+  .jp-mk-sheet {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+  .jp-mk-dot {
+    height: 30px;
+    border-radius: 9px;
+    border: 1.5px solid #dce3f0;
+    background: #fff;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .jp-mk-dot.done {
+    background: #dcfce7;
+    border-color: #4ade80;
+    color: #15803d;
+  }
+  .jp-mk-dot.cur {
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #fff;
+  }
+  .jp-mk-qcard {
+    background: #f8fbff;
+    border: 1.5px solid #dbe6f7;
+    border-radius: 16px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .jp-mk-qnum {
+    font-size: 12px;
+    font-weight: 800;
+    color: #2563eb;
+  }
+  .jp-mk-qprompt {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    color: #172a49;
+    line-height: 1.6;
+  }
+  .jp-mk-qsub {
+    font-size: 13px;
+    color: #5b6d8a;
+    font-weight: 600;
+  }
+  .jp-mk-listen-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .jp-mk-listen-tip {
+    font-size: 12px;
+    color: #64748b;
+  }
+  .jp-quiz-opt.selected {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+  }
+  .jp-mk-nav {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .jp-mk-foot-tools {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px dashed #e2e8f0;
+  }
+  .jp-mk-report {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: linear-gradient(135deg, #f8fbff, #fff9ec);
+    border: 1.5px solid #dbe6f7;
+    border-radius: 18px;
+    padding: 16px;
+  }
+  .jp-mk-score-ring {
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    background: #fff;
+    border: 4px solid #2563eb;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+  .jp-mk-score-ring b {
+    font-family: 'Baloo 2', 'Noto Sans SC', sans-serif;
+    font-size: 32px;
+    line-height: 1;
+    color: #1e3356;
+  }
+  .jp-mk-score-ring span {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #64748b;
+  }
+  .jp-mk-report-info {
+    flex: 1;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-mk-stamp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-mk-stamp {
+    font-size: 13.5px;
+    font-weight: 900;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  .jp-mk-stamp.hi {
+    background: #fef3c7;
+    color: #b45309;
+  }
+  .jp-mk-stamp.ok {
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .jp-mk-stamp.low {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+  .jp-mk-meta-tag {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .jp-mk-secs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .jp-mk-sec-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 5px 9px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .jp-mk-sec-pill b {
+    color: #1d4ed8;
+  }
+  .jp-mk-report-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+  .jp-mk-rev-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-mk-perfect {
+    text-align: center;
+    padding: 20px 12px;
+    border-radius: 14px;
+    background: #ecfdf5;
+    color: #15803d;
+    font-weight: 800;
+    font-size: 14.5px;
+  }
+  .jp-mk-rev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-mk-rev-card {
+    border-radius: 15px;
+    padding: 12px 14px;
+    border: 1.5px solid #e2e8f0;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .jp-mk-rev-card.ok {
+    border-color: #bbf7d0;
+    background: #f6fef9;
+  }
+  .jp-mk-rev-card.no {
+    border-color: #fecdd3;
+    background: #fff8f9;
+  }
+  .jp-mk-rev-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 800;
+    color: #475569;
+  }
+  .jp-mk-rev-q {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    color: #172a49;
+    line-height: 1.5;
+  }
+  .jp-mk-rev-orig {
+    font-size: 12.5px;
+    color: #1d4ed8;
+    font-weight: 700;
+  }
+  .jp-mk-rev-ans {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .jp-mk-rev-ans .c-ok {
+    color: #15803d;
+  }
+  .jp-mk-rev-ans .c-no {
+    color: #be123c;
+  }
+  .jp-mk-rev-exp {
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.55;
+  }
 }

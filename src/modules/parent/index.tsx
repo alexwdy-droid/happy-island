@@ -3,6 +3,7 @@ import { StarRulesModal } from '../../components/StarRulesModal';
 import { speakRichZh } from '../../core/aiTts';
 import { speakJa, speakSeq, speakZh } from '../../core/speech';
 import { setStars } from '../../core/stars';
+import { refreshDadMission, type DadMission } from '../../core/telemetry';
 import { StarRedeemModal, type StarRedemptionItem } from './StarRedeemModal';
 import { StudyCalendar, type DailyCalendarItem } from './StudyCalendar';
 import './parent.css';
@@ -75,12 +76,56 @@ interface ParentData {
     moduleStats: ModuleStat[];
   };
   starRedemptions?: StarRedemptionItem[];
+  dadMission?: DadMission | null;
   dailyCalendar?: DailyCalendarItem[];
   recentEvents?: LearningEvent[];
   wrongItems?: WrongItem[];
   essayWorks?: EssayWork[];
   essayFavs?: EssayFav[];
 }
+
+const MISSION_PRESETS = [
+  {
+    label: '📝 每日一练 1 套',
+    title: '完成 1 套「考试天地」每日一练',
+    note: '认真审题不粗心，做完晚上和爸爸分享分数！',
+    targetModule: 'exam',
+    rewardStars: 10,
+  },
+  {
+    label: '🈶 听写 5 个生字',
+    title: '用「汉字王国」自动听写 5 个二年级生字',
+    note: '写完对照田字格检查一下笔画顺序哦！',
+    targetModule: 'hanzi',
+    rewardStars: 8,
+  },
+  {
+    label: '🔢 数学口算闯关',
+    title: '在「数学乐园」进阶档完成 1 轮口算闯关',
+    note: '爸爸在东京给你加油，冲一轮全对！',
+    targetModule: 'math',
+    rewardStars: 8,
+  },
+  {
+    label: '🗾 描红 3 个假名',
+    title: '在「日语入门」按笔顺描红 3 个假名并跟读',
+    note: '学会了教爸爸怎么读，爸爸很期待！',
+    targetModule: 'kata',
+    rewardStars: 10,
+  },
+];
+
+const MISSION_TARGET_OPTIONS = [
+  { id: '', label: '不指定（仅展示任务）' },
+  { id: 'exam', label: '📝 考试天地' },
+  { id: 'hanzi', label: '🈶 汉字王国' },
+  { id: 'math', label: '🔢 数学乐园' },
+  { id: 'essay', label: '✍️ 小学作文工坊' },
+  { id: 'poetry', label: '📜 古诗词乐园' },
+  { id: 'word', label: '📚 英文单词学习' },
+  { id: 'pinyin', label: '📣 拼音乐园' },
+  { id: 'kata', label: '🗾 日语入门练习' },
+];
 
 const RANGE_OPTIONS: Array<{ key: RangeKey; label: string }> = [
   { key: '7', label: '近 7 天' },
@@ -180,6 +225,14 @@ export default function ParentDashboard() {
   const [showStarRules, setShowStarRules] = useState(false);
   const [showStarRedeem, setShowStarRedeem] = useState(false);
 
+  const [missionOpen, setMissionOpen] = useState(false);
+  const [missionTitle, setMissionTitle] = useState('');
+  const [missionNote, setMissionNote] = useState('');
+  const [missionModule, setMissionModule] = useState('exam');
+  const [missionReward, setMissionReward] = useState(10);
+  const [missionSaving, setMissionSaving] = useState(false);
+  const [missionFeedback, setMissionFeedback] = useState('');
+
   const fetchData = useCallback(
     async (overridePin?: string, overrideRange?: RangeKey) => {
       setLoading(true);
@@ -211,6 +264,12 @@ export default function ParentDashboard() {
         setNeedPin(false);
         if (activePin) sessionStorage.setItem(PIN_SESSION_KEY, activePin);
         setData(json);
+        if (json.dadMission) {
+          setMissionTitle((prev) => prev || json.dadMission?.title || '');
+          setMissionNote((prev) => prev || json.dadMission?.note || '');
+          setMissionModule((prev) => prev || json.dadMission?.targetModule || 'exam');
+          setMissionReward(json.dadMission.rewardStars || 10);
+        }
       } catch {
         setError('暂时无法连接云端学习记录，请确认已部署到 Vercel 且网络连接正常。');
       } finally {
@@ -336,6 +395,78 @@ export default function ParentDashboard() {
       return { ok: true };
     } catch {
       return { ok: false, error: '网络异常，请稍后再试' };
+    }
+  };
+
+  const handleSaveMission = async () => {
+    const cleanTitle = missionTitle.trim();
+    if (!cleanTitle) {
+      setMissionFeedback('请先填写任务内容');
+      return;
+    }
+    setMissionSaving(true);
+    setMissionFeedback('');
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (pin) headers['x-parent-pin'] = pin;
+      const res = await fetch('/api/parent', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify({
+          action: 'set-mission',
+          title: cleanTitle,
+          note: missionNote.trim(),
+          targetModule: missionModule,
+          rewardStars: missionReward,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        dadMission?: DadMission | null;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setMissionFeedback(json.error || '发送失败，请重试');
+        return;
+      }
+      setData((prev) => (prev ? { ...prev, dadMission: json.dadMission ?? null } : prev));
+      setMissionFeedback('✅ 已发送到儿子首页！等等打开 App 就能看到');
+      setMissionOpen(false);
+      void refreshDadMission();
+    } catch {
+      setMissionFeedback('网络异常，请稍后再试');
+    } finally {
+      setMissionSaving(false);
+    }
+  };
+
+  const handleClearMission = async () => {
+    setMissionSaving(true);
+    setMissionFeedback('');
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (pin) headers['x-parent-pin'] = pin;
+      const res = await fetch('/api/parent', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify({ action: 'clear-mission' }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        setMissionFeedback(json.error || '清除失败');
+        return;
+      }
+      setData((prev) => (prev ? { ...prev, dadMission: null } : prev));
+      setMissionTitle('');
+      setMissionNote('');
+      setMissionFeedback('已撤下当前任务');
+      void refreshDadMission();
+    } catch {
+      setMissionFeedback('网络异常，请稍后再试');
+    } finally {
+      setMissionSaving(false);
     }
   };
 
@@ -471,6 +602,152 @@ export default function ParentDashboard() {
                   {activeRangeLabel}活跃（累计 {data.summary.totalActiveDays} 天）
                 </div>
               </div>
+            </div>
+
+            <div className="pd-mission-card">
+              <div className="pd-mission-bar">
+                <div className="pd-mission-info">
+                  <div className="pd-mission-head">
+                    <span>💌 给等等布置今日小任务 / 鼓励留言</span>
+                    {data.dadMission ? (
+                      <span className={`pd-mission-st${data.dadMission.completedAt ? ' done' : ''}`}>
+                        {data.dadMission.completedAt ? '✅ 等等已完成！' : '⏳ 等待等等完成'}
+                      </span>
+                    ) : (
+                      <span className="pd-mission-st empty">暂未布置</span>
+                    )}
+                  </div>
+                  {data.dadMission ? (
+                    <div className="pd-mission-cur">
+                      <b>{data.dadMission.title}</b>
+                      <span>（+{data.dadMission.rewardStars}⭐）</span>
+                      {data.dadMission.note && <div className="pd-mission-cur-note">“{data.dadMission.note}”</div>}
+                      {data.dadMission.completedAt && (
+                        <div className="pd-mission-cur-time">
+                          完成时间：{formatDualTime(data.dadMission.completedAt)}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="pd-mission-cur-note">
+                      爸爸在东京布置一个小目标和一句话，等等打开首页立刻就能看到并领星星 ✨
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="pd-mission-toggle"
+                  onClick={() => {
+                    setMissionOpen((v) => !v);
+                    setMissionFeedback('');
+                  }}
+                >
+                  {missionOpen ? '收起 ▲' : data.dadMission ? '✏️ 修改 / 换新任务' : '➕ 布置今日任务'}
+                </button>
+              </div>
+
+              {missionFeedback && !missionOpen && <div className="pd-mission-fb">{missionFeedback}</div>}
+
+              {missionOpen && (
+                <div className="pd-mission-form">
+                  <div className="pd-mission-presets">
+                    {MISSION_PRESETS.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        className="pd-chip"
+                        onClick={() => {
+                          setMissionTitle(p.title);
+                          setMissionNote(p.note);
+                          setMissionModule(p.targetModule);
+                          setMissionReward(p.rewardStars);
+                        }}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="pd-mission-field">
+                    <span>今日小任务</span>
+                    <input
+                      type="text"
+                      className="pd-mission-input"
+                      placeholder="例如：完成 1 套二年级每日一练"
+                      maxLength={120}
+                      value={missionTitle}
+                      onChange={(e) => setMissionTitle(e.target.value)}
+                    />
+                  </label>
+
+                  <label className="pd-mission-field">
+                    <span>爸爸的鼓励留言（选填）</span>
+                    <input
+                      type="text"
+                      className="pd-mission-input"
+                      placeholder="例如：爸爸在东京给你加油，做完晚上视频告诉我！"
+                      maxLength={140}
+                      value={missionNote}
+                      onChange={(e) => setMissionNote(e.target.value)}
+                    />
+                  </label>
+
+                  <div className="pd-mission-row">
+                    <label className="pd-mission-field">
+                      <span>快捷直达学科</span>
+                      <select
+                        className="pd-mission-select"
+                        value={missionModule}
+                        onChange={(e) => setMissionModule(e.target.value)}
+                      >
+                        {MISSION_TARGET_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="pd-mission-field">
+                      <span>完成奖励星星</span>
+                      <div className="pd-chips">
+                        {[5, 8, 10, 15].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            className={`pd-chip${missionReward === n ? ' on' : ''}`}
+                            onClick={() => setMissionReward(n)}
+                          >
+                            +{n} ⭐
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {missionFeedback && <div className="pd-mission-fb">{missionFeedback}</div>}
+
+                  <div className="pd-mission-btns">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={missionSaving}
+                      onClick={() => void handleSaveMission()}
+                    >
+                      {missionSaving ? '发送中...' : '🚀 发送到儿子首页'}
+                    </button>
+                    {data.dadMission && (
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        disabled={missionSaving}
+                        onClick={() => void handleClearMission()}
+                      >
+                        撤下当前任务
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="pd-tabs" role="tablist">

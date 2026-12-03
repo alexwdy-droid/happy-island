@@ -18,6 +18,7 @@ import {
   removeExamWrongBySigs,
   saveExamPrefs,
   saveExamRecord,
+  syncExamStateWithCloud,
 } from './examStore';
 import {
   calcGradeLetter,
@@ -142,6 +143,31 @@ export default function ExamIsland() {
   const [dailyState, setDailyState] = useState<ExamDailyState>(() => loadDailyState());
   const [history, setHistory] = useState<ExamRecord[]>(() => loadExamHistory());
   const [wrongs, setWrongs] = useState<ExamWrongItem[]>(() => loadExamWrongs());
+  const [cloudSynced, setCloudSynced] = useState(false);
+
+  const runCloudSync = useCallback(async () => {
+    const synced = await syncExamStateWithCloud();
+    if (synced) {
+      setHistory(synced.history);
+      setWrongs(synced.wrongs);
+      setDailyState(synced.dailyState);
+      setCloudSynced(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void runCloudSync();
+    const onOnline = () => void runCloudSync();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void runCloudSync();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [runCloudSync]);
 
   // 考场状态
   const [paper, setPaper] = useState<ExamPaper | null>(null);
@@ -267,6 +293,7 @@ export default function ExamIsland() {
         finishedAt: new Date().toISOString(),
       };
       setHistory(saveExamRecord(rec));
+      void runCloudSync();
 
       // 无感上报家长看板
       recordEvent({
@@ -306,7 +333,7 @@ export default function ExamIsland() {
       setShowExitConfirm(false);
       setView('result');
     },
-    [],
+    [runCloudSync],
   );
 
   // 考试计时器（计时 / 倒计时自动交卷）
@@ -431,6 +458,7 @@ export default function ExamIsland() {
           <div className="ex-top-left">
             <span className={`ex-streak-pill ${dailyDoneToday ? 'done' : ''}`}>
               {dailyDoneToday ? '✅ 今日已打卡' : '📅 今日待打卡'} · 🔥 连续 {dailyState.streakDays} 天
+              {cloudSynced ? ' · ☁️已同步' : ''}
             </span>
           </div>
           <div className="ex-top-actions">
@@ -1074,7 +1102,10 @@ export default function ExamIsland() {
                     <button
                       type="button"
                       className="ex-btn-ghost sm"
-                      onClick={() => setWrongs(clearExamWrongs())}
+                      onClick={() => {
+                        setWrongs(clearExamWrongs());
+                        void runCloudSync();
+                      }}
                     >
                       清空
                     </button>
@@ -1096,7 +1127,10 @@ export default function ExamIsland() {
                       <button
                         type="button"
                         className="ex-drop-btn"
-                        onClick={() => setWrongs(removeExamWrongBySigs([w.sig]))}
+                        onClick={() => {
+                          setWrongs(removeExamWrongBySigs([w.sig]));
+                          void runCloudSync();
+                        }}
                       >
                         ✓ 已掌握
                       </button>

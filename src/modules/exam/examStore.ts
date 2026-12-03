@@ -12,9 +12,10 @@ import type {
 const PREFS_KEY = 'hi_exam_prefs_v1';
 const HISTORY_KEY = 'hi_exam_history_v1';
 const WRONG_KEY = 'hi_exam_wrong_v1';
+const WRONG_DELETED_KEY = 'hi_exam_wrong_deleted_v1';
 const DAILY_KEY = 'hi_exam_daily_v1';
 
-const MAX_HISTORY = 30;
+const MAX_HISTORY = 40;
 const MAX_WRONGS = 80;
 
 const DEFAULT_PREFS: ExamPrefs = {
@@ -127,8 +128,30 @@ export function recordExamWrongs(
   return next;
 }
 
+export function loadDeletedWrongMap(): Record<string, number> {
+  const raw = safeRead<unknown>(WRONG_DELETED_KEY, {});
+  if (!raw || typeof raw !== 'object') return {};
+  return raw as Record<string, number>;
+}
+
+function markWrongDeleted(sigs: string[]): void {
+  if (!sigs.length) return;
+  const map = loadDeletedWrongMap();
+  const now = Date.now();
+  for (const s of sigs) {
+    if (s) map[s] = now;
+  }
+  const trimmed = Object.fromEntries(
+    Object.entries(map)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 300),
+  );
+  safeWrite(WRONG_DELETED_KEY, trimmed);
+}
+
 export function removeExamWrongBySigs(sigs: string[]): ExamWrongItem[] {
   if (!sigs.length) return loadExamWrongs();
+  markWrongDeleted(sigs);
   const drop = new Set(sigs);
   const next = loadExamWrongs().filter((item) => !drop.has(item.sig));
   safeWrite(WRONG_KEY, next);
@@ -136,6 +159,8 @@ export function removeExamWrongBySigs(sigs: string[]): ExamWrongItem[] {
 }
 
 export function clearExamWrongs(): ExamWrongItem[] {
+  const cur = loadExamWrongs();
+  if (cur.length) markWrongDeleted(cur.map((w) => w.sig));
   safeWrite(WRONG_KEY, []);
   return [];
 }
@@ -172,4 +197,62 @@ export function markDailyCompleted(): ExamDailyState {
 
 export function isDailyDoneToday(state: ExamDailyState): boolean {
   return state.doneDates.includes(getTodayDateKey());
+}
+
+export interface ExamSyncedState {
+  history: ExamRecord[];
+  wrongs: ExamWrongItem[];
+  dailyState: ExamDailyState;
+  synced: boolean;
+}
+
+/** 双向同步考试记录、错题本与连续打卡到 Neon 云端，实现 iPad / 手机多端一致 */
+export async function syncExamStateWithCloud(): Promise<ExamSyncedState | null> {
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  if (host === 'localhost' || host === '127.0.0.1' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    return null;
+  }
+  try {
+    const res = await fetch('/api/exam-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        history: loadExamHistory(),
+        wrongs: loadExamWrongs(),
+        deletedWrongMap: loadDeletedWrongMap(),
+        dailyState: loadDailyState(),
+      }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      ok?: boolean;
+      configured?: boolean;
+      state?: {
+        history?: ExamRecord[];
+        wrongs?: ExamWrongItem[];
+        deletedWrongMap?: Record<string, number>;
+        dailyState?: ExamDailyState;
+      };
+    };
+    if (!json.ok || !json.configured || !json.state) return null;
+
+    if (Array.isArray(json.state.history)) safeWrite(HISTORY_KEY, json.state.history.slice(0, MAX_HISTORY));
+    if (Array.isArray(json.state.wrongs)) safeWrite(WRONG_KEY, json.state.wrongs.slice(0, MAX_WRONGS));
+    if (json.state.deletedWrongMap && typeof json.state.deletedWrongMap === 'object') {
+      safeWrite(WRONG_DELETED_KEY, json.state.deletedWrongMap);
+    }
+    if (json.state.dailyState && typeof json.state.dailyState === 'object') {
+      safeWrite(DAILY_KEY, json.state.dailyState);
+    }
+
+    return {
+      history: loadExamHistory(),
+      wrongs: loadExamWrongs(),
+      dailyState: loadDailyState(),
+      synced: true,
+    };
+  } catch {
+    return null;
+  }
 }

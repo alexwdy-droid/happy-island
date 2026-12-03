@@ -14,6 +14,17 @@ export interface StarRedemptionEntry {
   note: string;
 }
 
+export interface DadMission {
+  id: string;
+  date: string;
+  title: string;
+  note: string;
+  targetModule: string;
+  rewardStars: number;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
 /** 不纳入家长看板的模块（爸爸的日语馆、妹妹启蒙屋与巧虎动画影院） */
 export const EXCLUDED_PARENT_MODULES: string[] = ['jp', 'baby', 'shimajiro'];
 
@@ -102,12 +113,26 @@ export async function ensureSchema(): Promise<void> {
         ADD COLUMN IF NOT EXISTS star_redemptions JSONB NOT NULL DEFAULT '[]'::jsonb
       `;
       await sql`
+        ALTER TABLE progress_snapshots
+        ADD COLUMN IF NOT EXISTS dad_mission JSONB
+      `;
+      await sql`
         CREATE TABLE IF NOT EXISTS dad_jp_state (
           profile_id TEXT PRIMARY KEY,
           course_done JSONB NOT NULL DEFAULT '[]'::jsonb,
           vocab_progress JSONB NOT NULL DEFAULT '{}'::jsonb,
           srs_cards JSONB NOT NULL DEFAULT '[]'::jsonb,
           deleted_srs_map JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS dengdeng_exam_state (
+          profile_id TEXT PRIMARY KEY,
+          history JSONB NOT NULL DEFAULT '[]'::jsonb,
+          wrongs JSONB NOT NULL DEFAULT '[]'::jsonb,
+          deleted_wrong_map JSONB NOT NULL DEFAULT '{}'::jsonb,
+          daily_state JSONB NOT NULL DEFAULT '{}'::jsonb,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;

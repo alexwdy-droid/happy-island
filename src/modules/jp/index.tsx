@@ -43,6 +43,8 @@ import {
   type SrsCard,
   type SrsQuality,
 } from './jpSrs';
+import { JpMiniMock } from './JpMiniMock';
+import { JpVerbTrainer } from './JpVerbTrainer';
 import { JpVocabDrill, type DrillWordItem } from './JpVocabDrill';
 import {
   JLPT_TIERS,
@@ -67,7 +69,7 @@ type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
 type VocabMode = 'study' | 'unit' | 'quiz' | 'search';
 type VocabCatFilter = 'all' | 'featured' | VocabCategory;
-type ExamSub = 'kanji' | 'grammar' | 'listen';
+type ExamSub = 'kanji' | 'grammar' | 'listen' | 'verb' | 'mock';
 
 const JP_COURSE_DONE_KEY = 'hi_jp_course_done_v1';
 
@@ -2793,13 +2795,33 @@ export default function JpProIsland() {
       {tab === 'exam' && (
         <div className="panel-card jp-panel">
           <div className="jp-head">
-            <h2>🎯 N2 阶梯提分 · 专攻中国人三大弱点</h2>
-            <p>错题会自动收入你的「🧠 间隔复习」本，通勤碎片时间随手刷最稳。</p>
+            <h2>🎯 JLPT 考级提分 · 专项快刷 + 迷你模考</h2>
+            <p>涵盖汉字读音、语法对比、听力应答、动词 6 形变形与 N5~N2 12 分钟限时模考，错题自动云端同步复习本。</p>
           </div>
 
-          {levelFilterStrip}
+          {examSub !== 'verb' && examSub !== 'mock' && levelFilterStrip}
 
           <div className="jp-exam-tabs">
+            <button
+              type="button"
+              className={`jp-scaf-btn${examSub === 'mock' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setExamSub('mock');
+              }}
+            >
+              📝 JLPT 迷你模考
+            </button>
+            <button
+              type="button"
+              className={`jp-scaf-btn${examSub === 'verb' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setExamSub('verb');
+              }}
+            >
+              ⚡ 动词变形快刷
+            </button>
             <button
               type="button"
               className={`jp-scaf-btn${examSub === 'kanji' ? ' on' : ''}`}
@@ -3127,6 +3149,42 @@ export default function JpProIsland() {
                 </div>
               )}
             </div>
+          )}
+
+          {/* 3D: 动词变形快刷 */}
+          {examSub === 'verb' && (
+            <JpVerbTrainer
+              onSpeak={(txt) => sayJa(txt)}
+              onAddSrsWrong={(item) => {
+                setSrsCards((prev) =>
+                  upsertSrsCard(prev, {
+                    id: item.id,
+                    level: item.level,
+                    kind: 'grammar',
+                    jpRuby: item.jpRuby,
+                    zh: item.zh,
+                    note: item.note,
+                  }),
+                );
+              }}
+            />
+          )}
+
+          {/* 3E: JLPT 迷你模考（15题 / 100分 / 12分钟） */}
+          {examSub === 'mock' && (
+            <JpMiniMock
+              onSpeak={(txt) => sayJa(txt)}
+              onStopSpeech={stopAllSpeech}
+              onAddSrsBatch={(items) => {
+                setSrsCards((prev) => {
+                  let next = prev;
+                  for (const it of items) {
+                    next = upsertSrsCard(next, it);
+                  }
+                  return next;
+                });
+              }}
+            />
           )}
         </div>
       )}

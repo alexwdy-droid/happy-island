@@ -26,14 +26,27 @@ export interface WrongItemPayload {
   userAnswer?: string;
 }
 
+export interface DadMission {
+  id: string;
+  date: string;
+  title: string;
+  note: string;
+  targetModule: string;
+  rewardStars: number;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
 interface PendingQueue {
   events: LearningEventPayload[];
   wrongs: WrongItemPayload[];
   dirtySnapshot: boolean;
   pendingStarsDelta: number;
+  pendingCompleteMissionId?: string;
 }
 
 const QUEUE_KEY = 'hi-sync-queue';
+const MISSION_CACHE_KEY = 'hi-dad-mission-v1';
 const MAX_QUEUE = 60;
 
 /** 非儿子小学学习模块（爸爸的日语馆、妹妹启蒙屋与巧虎动画影院），不纳入家长看板统计 */
@@ -48,9 +61,48 @@ let flushing = false;
 let initialized = false;
 let lastStarPullAt = 0;
 let starApplier: ((nextStars: number) => void) | null = null;
+const missionListeners = new Set<(m: DadMission | null) => void>();
 
 export function registerStarApplier(fn: (nextStars: number) => void): void {
   starApplier = fn;
+}
+
+export function getCachedDadMission(): DadMission | null {
+  try {
+    const raw = window.localStorage.getItem(MISSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DadMission> | null;
+    if (!parsed || typeof parsed !== 'object' || !parsed.id || !parsed.title) return null;
+    return parsed as DadMission;
+  } catch {
+    return null;
+  }
+}
+
+function setCachedDadMission(next: DadMission | null): void {
+  try {
+    if (next) {
+      window.localStorage.setItem(MISSION_CACHE_KEY, JSON.stringify(next));
+    } else {
+      window.localStorage.removeItem(MISSION_CACHE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  for (const fn of missionListeners) {
+    try {
+      fn(next);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+export function subscribeDadMission(fn: (m: DadMission | null) => void): () => void {
+  missionListeners.add(fn);
+  return () => {
+    missionListeners.delete(fn);
+  };
 }
 
 function isLocalDev(): boolean {
@@ -72,6 +124,10 @@ function loadQueue(): PendingQueue {
       : [],
     dirtySnapshot: Boolean(q.dirtySnapshot),
     pendingStarsDelta: delta,
+    pendingCompleteMissionId:
+      typeof q.pendingCompleteMissionId === 'string' && q.pendingCompleteMissionId.trim()
+        ? q.pendingCompleteMissionId.trim()
+        : undefined,
   };
 }
 
@@ -84,6 +140,7 @@ function saveQueue(q: PendingQueue): void {
         wrongs: q.wrongs.slice(-MAX_QUEUE),
         dirtySnapshot: q.dirtySnapshot,
         pendingStarsDelta: Math.max(0, Math.floor(q.pendingStarsDelta || 0)),
+        pendingCompleteMissionId: q.pendingCompleteMissionId || undefined,
       }),
     );
   } catch {
@@ -132,10 +189,10 @@ function scheduleFlush(delayMs = 1400): void {
   }, delayMs);
 }
 
-export async function pullCloudStars(force = false): Promise<void> {
-  if (isLocalDev() || !navigator.onLine) return;
+export async function pullCloudStars(force = false): Promise<DadMission | null> {
+  if (isLocalDev() || !navigator.onLine) return getCachedDadMission();
   const now = Date.now();
-  if (!force && now - lastStarPullAt < 20_000) return;
+  if (!force && now - lastStarPullAt < 20_000) return getCachedDadMission();
   lastStarPullAt = now;
   try {
     const res = await fetch('/api/telemetry', {
@@ -143,31 +200,84 @@ export async function pullCloudStars(force = false): Promise<void> {
       cache: 'no-store',
       credentials: 'same-origin',
     });
-    if (!res.ok) return;
-    const data = (await res.json()) as { ok?: boolean; configured?: boolean; stars?: number };
+    if (!res.ok) return getCachedDadMission();
+    const data = (await res.json()) as {
+      ok?: boolean;
+      configured?: boolean;
+      stars?: number;
+      dadMission?: DadMission | null;
+    };
+    const q = loadQueue();
     if (data.ok && data.configured && typeof data.stars === 'number' && Number.isFinite(data.stars)) {
-      const pending = loadQueue().pendingStarsDelta;
-      starApplier?.(Math.max(0, Math.floor(data.stars)) + pending);
+      starApplier?.(Math.max(0, Math.floor(data.stars)) + q.pendingStarsDelta);
+    }
+    if (data.ok && data.configured && 'dadMission' in data) {
+      let mission = data.dadMission ?? null;
+      // 若本地已离线点完成该任务，保持已完成展示直到补传落库
+      if (mission && q.pendingCompleteMissionId && mission.id === q.pendingCompleteMissionId && !mission.completedAt) {
+        mission = { ...mission, completedAt: new Date().toISOString() };
+      }
+      setCachedDadMission(mission);
+      return mission;
     }
   } catch {
     // 离线时静默保留本地显示
   }
+  return getCachedDadMission();
+}
+
+export async function refreshDadMission(): Promise<DadMission | null> {
+  return pullCloudStars(true);
+}
+
+export function completeDadMission(mission: DadMission): void {
+  const nowIso = new Date().toISOString();
+  const completed: DadMission = {
+    ...mission,
+    completedAt: mission.completedAt || nowIso,
+    updatedAt: nowIso,
+  };
+  setCachedDadMission(completed);
+
+  const q = loadQueue();
+  q.pendingCompleteMissionId = mission.id;
+  q.events.push({
+    module: isSonTrackedModule(mission.targetModule) ? mission.targetModule : 'exam',
+    action: 'mission-finish',
+    title: `完成爸爸任务：${mission.title}`,
+    stars: mission.rewardStars,
+    detail: mission.note || '首页打卡完成爸爸的每日小任务',
+    createdAt: nowIso,
+  });
+  q.dirtySnapshot = true;
+  saveQueue(q);
+  scheduleFlush(250);
 }
 
 export async function flushTelemetry(useKeepalive = false): Promise<void> {
   if (isLocalDev() || flushing || !navigator.onLine) return;
   const q = loadQueue();
-  if (!q.events.length && !q.wrongs.length && !q.dirtySnapshot && q.pendingStarsDelta <= 0) return;
+  if (
+    !q.events.length &&
+    !q.wrongs.length &&
+    !q.dirtySnapshot &&
+    q.pendingStarsDelta <= 0 &&
+    !q.pendingCompleteMissionId
+  ) {
+    return;
+  }
 
   const batchEvents = q.events.slice(0, 25);
   const batchWrongs = q.wrongs.slice(0, 25);
   const batchStarsDelta = Math.min(500, q.pendingStarsDelta);
+  const batchCompleteMissionId = q.pendingCompleteMissionId;
   const includeSnap = q.dirtySnapshot || batchStarsDelta > 0;
 
   const payload = {
     events: batchEvents,
     wrongs: batchWrongs,
     starsDelta: batchStarsDelta,
+    completeMissionId: batchCompleteMissionId,
     snapshot: includeSnap ? collectLocalSnapshot() : undefined,
   };
 
@@ -184,20 +294,32 @@ export async function flushTelemetry(useKeepalive = false): Promise<void> {
       const resp = (await res.json().catch(() => ({}))) as {
         configured?: boolean;
         stars?: number;
+        dadMission?: DadMission | null;
       };
       const latest = loadQueue();
       latest.events = latest.events.slice(batchEvents.length);
       latest.wrongs = latest.wrongs.slice(batchWrongs.length);
       latest.pendingStarsDelta = Math.max(0, latest.pendingStarsDelta - batchStarsDelta);
       if (includeSnap) latest.dirtySnapshot = false;
+      if (batchCompleteMissionId && latest.pendingCompleteMissionId === batchCompleteMissionId) {
+        latest.pendingCompleteMissionId = undefined;
+      }
       saveQueue(latest);
 
       if (resp.configured && typeof resp.stars === 'number' && Number.isFinite(resp.stars)) {
         lastStarPullAt = Date.now();
         starApplier?.(Math.max(0, Math.floor(resp.stars)) + latest.pendingStarsDelta);
       }
+      if (resp.configured && 'dadMission' in resp) {
+        setCachedDadMission(resp.dadMission ?? null);
+      }
 
-      if (latest.events.length || latest.wrongs.length || latest.pendingStarsDelta > 0) {
+      if (
+        latest.events.length ||
+        latest.wrongs.length ||
+        latest.pendingStarsDelta > 0 ||
+        latest.pendingCompleteMissionId
+      ) {
         scheduleFlush(600);
       }
     }

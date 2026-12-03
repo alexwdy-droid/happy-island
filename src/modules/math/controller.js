@@ -380,7 +380,7 @@ const MATH_META = {
     3:'挑战：隼号+小町号合体总人数、买浪漫特快儿童票找零等两步综合题！'
   }}
 };
-const LV_NAME = ['', '基础', '进阶', '挑战'];
+const LV_NAME = ['', '基础（一~二上）', '进阶（二年级主力）', '挑战（三~四年级）'];
 const MULDIV_SUBS = [{ id:'mix', label:'乘除混合' }, { id:'mult', label:'只练乘法' }, { id:'div', label:'只练除法' }];
 const UNITREM_SUBS = [{ id:'mix', label:'综合挑战' }, { id:'rem', label:'有余数除法' }, { id:'unit', label:'单位换算' }];
 const SPEED_SUBS = [{ id:'addsub', label:'加减口算' }, { id:'muldiv', label:'表内乘除' }, { id:'all', label:'四则全能' }];
@@ -446,7 +446,7 @@ function mathIntro(){
   MK.started = false; MK.done = false; MK.locked = false; MK.isRetry = false;
   MK.idx = 0; MK.score = 0; MK.streak = 0; MK.maxStreak = 0; MK.wrong = []; MK.list = [];
   const meta = MATH_META[mathMode] || MATH_META.muldiv;
-  const lvTag = ['', '★ 基础', '★★ 进阶', '★★★ 挑战'][mathLv];
+  const lvTag = ['', '★ 基础 · 一~二上', '★★ 进阶 · 二年级主力', '★★★ 挑战 · 三~四年级'][mathLv];
   const lessonHtml =
     mathMode === 'clock'
       ? renderClockLessonHtml(demoClock.h, demoClock.m)

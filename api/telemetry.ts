@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
 import { metric } from '@vercel/functions';
-import { ensureSchema, getSql, isDbConfigured, isExcludedParentModule, jsonResponse } from './_lib/db.js';
+import {
+  ensureSchema,
+  getSql,
+  isDbConfigured,
+  isExcludedParentModule,
+  jsonResponse,
+  type DadMission,
+} from './_lib/db.js';
 
 interface IncomingEvent {
   module?: string;
@@ -34,6 +41,8 @@ interface TelemetryBody {
   snapshot?: IncomingSnapshot;
   /** 本次上报携带的新增星星增量（防家长清零后被旧设备缓存复活，同时支持多设备累加） */
   starsDelta?: number;
+  /** 儿子在首页点击完成爸爸布置的每日任务时上报任务 ID */
+  completeMissionId?: string;
 }
 
 function clampStr(v: unknown, max: number): string {
@@ -47,7 +56,7 @@ function makeWrongKey(module: string, question: string, correctAnswer: string): 
     .slice(0, 24);
 }
 
-/** 轻量读取云端最新星星余额与版本号，用于孩子端自动同步家长扣减/清零后的余额 */
+/** 轻量读取云端最新星星余额、版本号与爸爸布置的今日小任务 */
 export async function GET(): Promise<Response> {
   if (!isDbConfigured()) {
     return jsonResponse({ ok: true, configured: false });
@@ -56,17 +65,22 @@ export async function GET(): Promise<Response> {
     await ensureSchema();
     const sql = getSql();
     const rows = await sql`
-      SELECT stars, stars_epoch
+      SELECT stars, stars_epoch, dad_mission
       FROM progress_snapshots
       WHERE profile_id = 'dengdeng'
       LIMIT 1
     `;
     const row = rows[0];
+    const dadMission =
+      row?.dad_mission && typeof row.dad_mission === 'object'
+        ? (row.dad_mission as DadMission)
+        : null;
     return jsonResponse({
       ok: true,
       configured: true,
       stars: Number(row?.stars || 0),
       starsEpoch: Number(row?.stars_epoch || 0),
+      dadMission,
     });
   } catch (err) {
     console.error('[api/telemetry GET] failed:', err);
@@ -188,14 +202,41 @@ export async function POST(request: Request): Promise<Response> {
       `;
     }
 
+    if (typeof body.completeMissionId === 'string' && body.completeMissionId.trim()) {
+      const targetId = body.completeMissionId.trim();
+      const mRows = await sql`
+        SELECT dad_mission FROM progress_snapshots WHERE profile_id = 'dengdeng' LIMIT 1
+      `;
+      const curM =
+        mRows[0]?.dad_mission && typeof mRows[0].dad_mission === 'object'
+          ? (mRows[0].dad_mission as DadMission)
+          : null;
+      if (curM && curM.id === targetId && !curM.completedAt) {
+        const updatedMission: DadMission = {
+          ...curM,
+          completedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        await sql`
+          UPDATE progress_snapshots
+          SET dad_mission = ${JSON.stringify(updatedMission)}::jsonb, updated_at = NOW()
+          WHERE profile_id = 'dengdeng'
+        `;
+      }
+    }
+
     const latestSnapRows = await sql`
-      SELECT stars, stars_epoch
+      SELECT stars, stars_epoch, dad_mission
       FROM progress_snapshots
       WHERE profile_id = 'dengdeng'
       LIMIT 1
     `;
     const latestStars = Number(latestSnapRows[0]?.stars || 0);
     const latestEpoch = Number(latestSnapRows[0]?.stars_epoch || 0);
+    const latestMission =
+      latestSnapRows[0]?.dad_mission && typeof latestSnapRows[0].dad_mission === 'object'
+        ? (latestSnapRows[0].dad_mission as DadMission)
+        : null;
 
     metric('telemetry.ingest', 1, { status: 'ok' });
     metric('telemetry.duration_ms', Date.now() - startMs);
@@ -206,6 +247,7 @@ export async function POST(request: Request): Promise<Response> {
       savedWrongs,
       stars: latestStars,
       starsEpoch: latestEpoch,
+      dadMission: latestMission,
     });
   } catch (err) {
     console.error('[api/telemetry] failed:', err);

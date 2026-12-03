@@ -47,13 +47,28 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/data\//, /^\/audio\//, /^\/images\//, /^\/__auth\//, /^\/api\//],
         runtimeCaching: [
           {
+            // JSON 词库/字库/考级例句/笔顺包使用 StaleWhileRevalidate：秒开离线缓存，同时后台自动更新最新版
+            urlPattern: ({ url }) => url.pathname.startsWith('/data/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'island-json-data-v2',
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            // 静态音频与绘本插图体积较大且基本不变，保持 CacheFirst 省流量秒开
             urlPattern: ({ url }) =>
-              url.pathname.startsWith('/data/') ||
               url.pathname.startsWith('/audio/') ||
               url.pathname.startsWith('/images/'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'island-media-data-v1',
+              cacheName: 'island-media-v2',
               expiration: {
                 maxEntries: 200,
                 maxAgeSeconds: 60 * 60 * 24 * 365,

@@ -8,10 +8,10 @@ import { recordEvent, recordWrong } from '../../core/telemetry';
 /* ===================== 英文单词（小学核心词 · 分级 / 拼写 / 短句） ===================== */
 export const W_LEVELS = [
   {lv:0, short:"全部"},
-  {lv:1, short:"三年级"},
-  {lv:2, short:"四年级"},
-  {lv:3, short:"五年级"},
-  {lv:4, short:"六年级"}
+  {lv:1, short:"三年级·启蒙"},
+  {lv:2, short:"四年级·生活"},
+  {lv:3, short:"五年级·活动"},
+  {lv:4, short:"六年级·提升"}
 ];
 /* lv：1 基础（三年级）2 生活（四年级）3 活动（五年级）4 提升（六年级）；s 短句英文，z 短句中文 */
 export const WORD_DATA = [

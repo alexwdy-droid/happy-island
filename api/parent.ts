@@ -6,6 +6,7 @@ import {
   getSql,
   isDbConfigured,
   jsonResponse,
+  type DadMission,
   type StarRedemptionEntry,
 } from './_lib/db.js';
 
@@ -126,7 +127,7 @@ export async function GET(request: Request): Promise<Response> {
       calendarRows,
     ] = await Promise.all([
       sql`
-        SELECT stars, stars_epoch, star_redemptions, best_scores, essay_works, essay_favs, updated_at
+        SELECT stars, stars_epoch, star_redemptions, dad_mission, best_scores, essay_works, essay_favs, updated_at
         FROM progress_snapshots
         WHERE profile_id = 'dengdeng'
         LIMIT 1
@@ -162,6 +163,7 @@ export async function GET(request: Request): Promise<Response> {
       stars: 0,
       stars_epoch: 0,
       star_redemptions: [],
+      dad_mission: null,
       best_scores: {},
       essay_works: [],
       essay_favs: [],
@@ -205,6 +207,7 @@ export async function GET(request: Request): Promise<Response> {
         moduleStats: statsRows,
       },
       starRedemptions: Array.isArray(snap.star_redemptions) ? snap.star_redemptions : [],
+      dadMission: snap.dad_mission && typeof snap.dad_mission === 'object' ? snap.dad_mission : null,
       dailyCalendar,
       recentEvents,
       wrongItems,
@@ -218,7 +221,7 @@ export async function GET(request: Request): Promise<Response> {
   }
 }
 
-/** 家长兑换奖励：扣减指定数量星星或一键清零，并递增 stars_epoch 防止旧设备缓存覆盖 */
+/** 家长管理操作：兑换/清零星星 或 远程布置/清除儿子今日小任务 */
 export async function POST(request: Request): Promise<Response> {
   const pin = checkParentPin(request);
   if (pin.required && !pin.ok) {
@@ -228,11 +231,69 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse({ ok: false, configured: false }, 503);
   }
 
-  let body: { action?: string; amount?: number; note?: string };
+  let body: {
+    action?: string;
+    amount?: number;
+    note?: string;
+    title?: string;
+    targetModule?: string;
+    rewardStars?: number;
+  };
   try {
-    body = (await request.json()) as { action?: string; amount?: number; note?: string };
+    body = (await request.json()) as typeof body;
   } catch {
     return jsonResponse({ ok: false, error: 'Invalid JSON' }, 400);
+  }
+
+  // 分支 A：远程布置或清除「爸爸的今日小任务」
+  if (body.action === 'set-mission' || body.action === 'clear-mission') {
+    try {
+      await ensureSchema();
+      const sql = getSql();
+      if (body.action === 'clear-mission') {
+        await sql`
+          INSERT INTO progress_snapshots (profile_id, dad_mission, updated_at)
+          VALUES ('dengdeng', NULL, NOW())
+          ON CONFLICT (profile_id) DO UPDATE SET
+            dad_mission = NULL,
+            updated_at = NOW()
+        `;
+        return jsonResponse({ ok: true, dadMission: null });
+      }
+      const title = String(body.title ?? '').trim().slice(0, 120);
+      if (!title) {
+        return jsonResponse({ ok: false, error: '请填写任务内容' }, 400);
+      }
+      const note = String(body.note ?? '').trim().slice(0, 140);
+      const targetModule = String(body.targetModule ?? '').trim().slice(0, 24);
+      const rewardStars = Math.min(
+        30,
+        Math.max(1, Math.floor(Number(body.rewardStars) || 5)),
+      );
+      const nowIso = new Date().toISOString();
+      const mission: DadMission = {
+        id: `ms-${Date.now()}`,
+        date: getBeijingTodayKey(),
+        title,
+        note,
+        targetModule,
+        rewardStars,
+        completedAt: null,
+        updatedAt: nowIso,
+      };
+      await sql`
+        INSERT INTO progress_snapshots (profile_id, dad_mission, updated_at)
+        VALUES ('dengdeng', ${JSON.stringify(mission)}::jsonb, NOW())
+        ON CONFLICT (profile_id) DO UPDATE SET
+          dad_mission = EXCLUDED.dad_mission,
+          updated_at = NOW()
+      `;
+      metric('parent_dashboard.mission_set', 1);
+      return jsonResponse({ ok: true, dadMission: mission });
+    } catch (err) {
+      console.error('[api/parent POST mission] failed:', err);
+      return jsonResponse({ ok: false, error: '保存任务失败' }, 500);
+    }
   }
 
   const action = body.action === 'reset' ? 'reset' : body.action === 'deduct' ? 'deduct' : null;
