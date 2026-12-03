@@ -209,40 +209,6 @@
   font-size:12px;font-weight:800;color:#475569;background:rgba(255,255,255,.85);
   border:1px solid #cbd5e1;padding:7px 12px;border-radius:999px;
  }
- .role-banner{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
-  max-width:880px;margin:0 auto 12px;padding:8px 13px;border-radius:14px;
-  font-size:12.5px;font-weight:800;line-height:1.45;
- }
- .role-banner.son{
-  background:linear-gradient(135deg,#fff9e8,#f2fcf5);
-  border:1.5px solid #e7e1be;color:#5a4a12;
- }
- .role-banner.dad{
-  background:linear-gradient(135deg,#eef4ff,#e6f0ff);
-  border:1.5px solid #bfd6fb;color:#1d428a;
- }
- .role-banner.mom{
-  background:linear-gradient(135deg,#fff4f8,#fef6e8);
-  border:1.5px solid #f7cde0;color:#9d2458;
- }
- .role-banner.son-on{
-  background:linear-gradient(135deg,#ecfdf5,#e6f9ef);
-  border:1.5px solid #86efac;color:#15803d;
- }
- .role-banner-btns{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
- .role-toggle-btn{
-  flex:none;border:none;border-radius:999px;padding:5px 11px;
-  background:#fff;color:#2b2d42;font-family:inherit;font-size:12px;font-weight:900;
-  box-shadow:0 2px 6px rgba(45,52,84,.10);cursor:pointer;
- }
- .role-toggle-btn:active{transform:scale(.96)}
- .role-switch-btn{
-  flex:none;border:1px solid rgba(43,45,66,.16);border-radius:999px;padding:4px 10px;
-  background:rgba(255,255,255,.78);color:#475569;font-family:inherit;font-size:11.5px;font-weight:800;
-  cursor:pointer;
- }
- .role-switch-btn:active{transform:scale(.96)}
  .menu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
  .toddler-section{margin-top:18px}
  .toddler-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -342,13 +308,38 @@
  }
 
  /* ===== 懒加载登岛过渡 ===== */
- .hero-actions{display:flex;align-items:center;gap:8px;flex:none}
- .lock-btn{
-  width:38px;height:38px;border:none;border-radius:999px;background:#fff;
-  box-shadow:var(--shadow);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  color:#767c8f;transition:transform .12s,color .18s;
+ .hero-actions{display:flex;align-items:center;gap:7px;flex:none}
+ .account-wrap{position:relative;flex:none}
+ .account-btn{
+  height:38px;padding:0 10px;border-radius:999px;background:#fff;
+  border:1.5px solid #e2e8f0;box-shadow:var(--shadow);
+  display:inline-flex;align-items:center;gap:4px;cursor:pointer;
+  font-family:inherit;font-size:12.5px;font-weight:800;color:#334155;
+  white-space:nowrap;transition:transform .12s,border-color .15s;
  }
- .lock-btn:active{transform:scale(.94)}
+ .account-btn:active{transform:scale(.95)}
+ .account-btn.dad{background:#f2f7ff;border-color:#bfd6fb;color:#1d428a}
+ .account-btn.mom{background:#fff5f9;border-color:#f6c8dc;color:#9d2458}
+ .account-btn.son{background:#fffdf4;border-color:#f2df9f;color:#78530c}
+ .account-btn.son-on{background:#ecfdf5;border-color:#86efac;color:#15803d}
+ .acct-ico{font-size:14px;line-height:1}
+ .acct-txt{line-height:1}
+ .acct-lock{font-size:11px;opacity:.7;margin-left:1px}
+ .account-pop{
+  position:absolute;right:0;top:calc(100% + 8px);z-index:90;
+  width:min(250px,78vw);background:#fff;border-radius:18px;padding:12px;
+  border:1.5px solid #e6ecf5;box-shadow:0 14px 36px rgba(30,41,59,.18);
+  display:flex;flex-direction:column;gap:8px;animation:pop .16s ease;
+ }
+ .acct-pop-head{display:flex;flex-direction:column;gap:3px;padding-bottom:6px;border-bottom:1px solid #f1f5f9}
+ .acct-pop-head b{font-size:13.5px;color:#1e293b}
+ .acct-pop-head span{font-size:12px;color:#64748b;line-height:1.45}
+ .acct-pop-btn{
+  width:100%;border:none;border-radius:12px;padding:9px 11px;text-align:left;
+  font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;
+ }
+ .acct-pop-btn.toggle{background:#eff6ff;color:#1d4ed8}
+ .acct-pop-btn.danger{background:#fff1f2;color:#be123c}
  .adult-section{margin-top:16px}
  .adult-section-head{
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
