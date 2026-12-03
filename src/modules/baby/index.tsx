@@ -21,9 +21,10 @@ import {
   type BabyCategoryId,
   type BabyRhyme,
 } from './babyData';
+import { BabyDanceStage } from './BabyDanceStage';
 import './baby.css';
 
-type BabyTab = 'cards' | 'play' | 'piano' | 'radio';
+type BabyTab = 'dance' | 'cards' | 'play' | 'piano' | 'radio';
 type LangMode = 'zh' | 'zh-en' | 'zh-en-ja';
 type PlaySub = 'peekaboo' | 'bubbles';
 type BubbleVoiceMode = 'color-zh' | 'count-zh' | 'color-en';
@@ -185,8 +186,9 @@ function formatMMSS(sec: number): string {
 }
 
 export default function BabyIsland() {
-  const [tab, setTab] = useState<BabyTab>('cards');
+  const [tab, setTab] = useState<BabyTab>('dance');
   const [babyVoiceId, setBabyVoiceId] = useState<string>(() => loadSavedBabyVoiceId());
+  const [parentSettingsOpen, setParentSettingsOpen] = useState<boolean>(false);
 
   // 护眼陪伴计时（默认 10 分钟，可切换 5 / 10 / 0不限）
   const [limitMin, setLimitMin] = useState<number>(10);
@@ -566,101 +568,122 @@ export default function BabyIsland() {
 
   return (
     <div className="baby-root">
-      {/* 🎀 宝宝专属萌音切换条（与哥哥音色完全独立） */}
-      <div className="bb-voice-bar">
-        <span className="bb-voice-badge">🎀 宝宝专属萌音</span>
-        <select
-          className="bb-voice-select"
-          aria-label="选择宝宝启蒙屋声音"
-          value={babyVoiceId}
-          onChange={(e) => handleBabyVoiceChange(e.target.value)}
-        >
-          {BABY_VOICE_PRESETS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="bb-voice-test"
-          onClick={() => {
-            stopAllBabyAudio();
-            speakZh('你好，小宝贝！小猫，喵喵喵。小兔子，蹦蹦跳。', 0.88);
-          }}
-        >
-          🔊 试听
-        </button>
-      </div>
+      {/* 极简模式栏（默认直接进入舞会大舞台，大人设置收进角落按钮防宝宝误触） */}
+      <div className="bb-top-compact">
+        <div className="island-mode-bar bb-mode-bar" role="tablist" aria-label="宝宝启蒙玩法切换">
+          <button
+            type="button"
+            className={`imb-btn${tab === 'dance' ? ' active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'dance'}
+            onClick={() => switchTab('dance')}
+          >
+            💃 舞会
+          </button>
+          <button
+            type="button"
+            className={`imb-btn${tab === 'cards' ? ' active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'cards'}
+            onClick={() => switchTab('cards')}
+          >
+            🖼️ 点读
+          </button>
+          <button
+            type="button"
+            className={`imb-btn${tab === 'play' ? ' active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'play'}
+            onClick={() => switchTab('play')}
+          >
+            🙈 躲猫猫
+          </button>
+          <button
+            type="button"
+            className={`imb-btn${tab === 'piano' ? ' active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'piano'}
+            onClick={() => switchTab('piano')}
+          >
+            🎹 琴键
+          </button>
+          <button
+            type="button"
+            className={`imb-btn${tab === 'radio' ? ' active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'radio'}
+            onClick={() => switchTab('radio')}
+          >
+            🌙 哄睡
+          </button>
+        </div>
 
-      {/* 顶部护眼陪伴守护条 */}
-      <div className="bb-guard-bar">
-        <span className="bb-guard-left">
-          🍼 <strong>宝宝启蒙屋</strong>
-          <span className="bb-guard-age">1-3岁亲子共玩</span>
-        </span>
-        <div className="bb-guard-right">
-          <span className="bb-timer-pill">
-            {limitMin === 0
-              ? '⏰ 不限时'
-              : tab === 'radio'
-                ? '🌙 护眼纯听'
-                : `⏰ ${formatMMSS(remainSec)}`}
+        <div className="bb-parent-mini">
+          <span className="bb-timer-mini">
+            {limitMin === 0 ? '⏰ 不限时' : tab === 'radio' ? '🌙 纯听' : `⏰ ${formatMMSS(remainSec)}`}
           </span>
-          <div className="bb-limit-btns" role="group" aria-label="护眼定时">
-            {[5, 10, 0].map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`bb-mini-btn${limitMin === m ? ' on' : ''}`}
-                onClick={() => setEyeLimit(m)}
-              >
-                {m === 0 ? '不限' : `${m}分`}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            className={`bb-gear-btn${parentSettingsOpen ? ' on' : ''}`}
+            aria-expanded={parentSettingsOpen}
+            onClick={() => setParentSettingsOpen((v) => !v)}
+          >
+            ⚙️ {parentSettingsOpen ? '收起设置' : '家长设置'}
+          </button>
         </div>
       </div>
 
-      {/* 4 大玩法模式条 */}
-      <div className="island-mode-bar bb-mode-bar" role="tablist" aria-label="宝宝启蒙玩法切换">
-        <button
-          type="button"
-          className={`imb-btn${tab === 'cards' ? ' active' : ''}`}
-          role="tab"
-          aria-selected={tab === 'cards'}
-          onClick={() => switchTab('cards')}
-        >
-          🖼️ 点读卡
-        </button>
-        <button
-          type="button"
-          className={`imb-btn${tab === 'play' ? ' active' : ''}`}
-          role="tab"
-          aria-selected={tab === 'play'}
-          onClick={() => switchTab('play')}
-        >
-          🙈 躲猫猫
-        </button>
-        <button
-          type="button"
-          className={`imb-btn${tab === 'piano' ? ' active' : ''}`}
-          role="tab"
-          aria-selected={tab === 'piano'}
-          onClick={() => switchTab('piano')}
-        >
-          🎹 彩虹琴
-        </button>
-        <button
-          type="button"
-          className={`imb-btn${tab === 'radio' ? ' active' : ''}`}
-          role="tab"
-          aria-selected={tab === 'radio'}
-          onClick={() => switchTab('radio')}
-        >
-          🌙 磨耳朵
-        </button>
-      </div>
+      {/* 折叠式家长设置抽屉（声音与护眼定时） */}
+      {parentSettingsOpen && (
+        <div className="bb-settings-drawer">
+          <div className="bb-voice-bar">
+            <span className="bb-voice-badge">🎀 宝宝专属萌音</span>
+            <select
+              className="bb-voice-select"
+              aria-label="选择宝宝启蒙屋声音"
+              value={babyVoiceId}
+              onChange={(e) => handleBabyVoiceChange(e.target.value)}
+            >
+              {BABY_VOICE_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="bb-voice-test"
+              onClick={() => {
+                stopAllBabyAudio();
+                speakZh('你好，小宝贝！小猫，喵喵喵。小兔子，蹦蹦跳。', 0.88);
+              }}
+            >
+              🔊 试听
+            </button>
+          </div>
+
+          <div className="bb-guard-bar">
+            <span className="bb-guard-left">
+              🍼 <strong>护眼定时</strong>
+              <span className="bb-guard-age">1-3岁亲子共玩</span>
+            </span>
+            <div className="bb-guard-right">
+              <div className="bb-limit-btns" role="group" aria-label="护眼定时">
+                {[5, 10, 0].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`bb-mini-btn${limitMin === m ? ' on' : ''}`}
+                    onClick={() => setEyeLimit(m)}
+                  >
+                    {m === 0 ? '不限' : `${m}分`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 护眼休息提醒遮罩 */}
       {restDue && (
@@ -693,6 +716,9 @@ export default function BabyIsland() {
           </div>
         </div>
       )}
+
+      {/* ===================== TAB 0: 💃 宝宝音乐舞会（默认首屏） ===================== */}
+      {!restDue && tab === 'dance' && <BabyDanceStage />}
 
       {/* ===================== TAB 1: 超大点读认知卡 ===================== */}
       {!restDue && tab === 'cards' && (

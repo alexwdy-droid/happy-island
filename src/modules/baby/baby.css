@@ -938,4 +938,417 @@
       padding: 9px 4px;
     }
   }
+
+  /* ===================== 极简顶栏 + 折叠家长设置 ===================== */
+  .bb-top-compact {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 880px;
+    margin: 0 auto 10px;
+  }
+  .bb-top-compact .bb-mode-bar {
+    margin: 0 auto;
+    width: 100%;
+  }
+  .bb-parent-mini {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 4px;
+  }
+  .bb-timer-mini {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #9e6c84;
+  }
+  .bb-gear-btn {
+    border: 1px solid #f0d2e2;
+    background: rgba(255, 255, 255, 0.85);
+    color: #8c526f;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .bb-gear-btn.on {
+    background: #fff0f6;
+    border-color: #f49dc4;
+    color: #be185d;
+  }
+  .bb-settings-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+    animation: pop 0.18s ease;
+  }
+
+  /* ===================== TAB 0: 💃 宝宝音乐舞会 ===================== */
+  .bd-wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .bd-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: 28px;
+    padding: 16px 14px 14px;
+    background:
+      radial-gradient(circle at 20% 15%, #fff0f8 0%, rgba(255, 240, 248, 0) 45%),
+      radial-gradient(circle at 82% 18%, #e8f6ff 0%, rgba(232, 246, 255, 0) 48%),
+      radial-gradient(circle at 50% 95%, #fff5d6 0%, rgba(255, 245, 214, 0) 55%),
+      linear-gradient(160deg, #fffafd, #f8f5ff 55%, #fff9ef);
+    border: 2.5px solid #ffd5e8;
+    box-shadow: 0 14px 36px rgba(255, 118, 174, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: box-shadow 0.18s ease, border-color 0.2s ease;
+  }
+  .bd-stage.beat-a {
+    border-color: var(--stage-accent, #ff85b3);
+    box-shadow: 0 16px 40px rgba(255, 118, 174, 0.26);
+  }
+  .bd-stage.beat-b {
+    border-color: #a8c7ff;
+    box-shadow: 0 14px 34px rgba(100, 180, 255, 0.22);
+  }
+  .bd-lights {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .bd-beam {
+    position: absolute;
+    top: -30%;
+    width: 34%;
+    height: 140%;
+    opacity: 0.16;
+    filter: blur(18px);
+    transform-origin: top center;
+    transition: transform 0.28s ease, opacity 0.22s ease;
+  }
+  .bd-beam.b1 { left: 6%; background: linear-gradient(180deg, #ff7eb6, transparent); transform: rotate(-14deg); }
+  .bd-beam.b2 { left: 33%; background: linear-gradient(180deg, #ffd15c, transparent); }
+  .bd-beam.b3 { right: 6%; background: linear-gradient(180deg, #6ecbff, transparent); transform: rotate(14deg); }
+  .bd-stage.beat-a .bd-beam.b1 { transform: rotate(-6deg); opacity: 0.34; }
+  .bd-stage.beat-a .bd-beam.b3 { transform: rotate(20deg); opacity: 0.2; }
+  .bd-stage.beat-b .bd-beam.b1 { transform: rotate(-20deg); opacity: 0.2; }
+  .bd-stage.beat-b .bd-beam.b2 { opacity: 0.32; }
+  .bd-stage.beat-b .bd-beam.b3 { transform: rotate(6deg); opacity: 0.34; }
+
+  .bd-stage-top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+  }
+  .bd-play-big {
+    border: none;
+    border-radius: 999px;
+    padding: 12px 24px;
+    font-family: inherit;
+    font-size: clamp(16px, 4.4vw, 19px);
+    font-weight: 900;
+    color: #fff;
+    background: linear-gradient(135deg, #ff7ab8, #ff9966);
+    box-shadow: 0 7px 0 #e05a95, 0 12px 24px rgba(255, 122, 184, 0.34);
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .bd-play-big.on {
+    background: linear-gradient(135deg, #4ecdc4, #48a8ff);
+    box-shadow: 0 6px 0 #2b89c4, 0 10px 22px rgba(72, 168, 255, 0.3);
+  }
+  .bd-play-big:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #e05a95;
+  }
+
+  .bd-dancers {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 1fr;
+    align-items: end;
+    gap: 10px;
+    padding: 12px 4px 6px;
+    min-height: 185px;
+  }
+  .bd-dancer {
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+    transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bd-dancer-art {
+    width: clamp(86px, 24vw, 132px);
+    height: clamp(86px, 24vw, 132px);
+    border-radius: 50%;
+    padding: 5px;
+    background: linear-gradient(145deg, #fff, #ffe9f3);
+    border: 3px solid #fff;
+    box-shadow: 0 10px 24px rgba(85, 55, 95, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .bd-dancer.center .bd-dancer-art {
+    width: clamp(108px, 30vw, 162px);
+    height: clamp(108px, 30vw, 162px);
+    border: 4px solid #ffd466;
+    box-shadow: 0 14px 30px rgba(255, 150, 80, 0.24);
+  }
+  .bd-dancer-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+    pointer-events: none;
+  }
+  .bd-dancer-emo {
+    font-size: 56px;
+    line-height: 1;
+  }
+  .bd-dancer-name {
+    font-size: 13px;
+    font-weight: 900;
+    color: #7c3f5d;
+    background: rgba(255, 255, 255, 0.88);
+    padding: 3px 10px;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(124, 63, 93, 0.1);
+  }
+
+  /* 严格踩鼓点跳舞动画 */
+  .bd-stage.beat-a .bd-dancer {
+    transform: translateY(-12px) rotate(-6deg) scale(1.04);
+  }
+  .bd-stage.beat-a .bd-dancer.center {
+    transform: translateY(-18px) rotate(5deg) scale(1.07);
+  }
+  .bd-stage.beat-b .bd-dancer {
+    transform: translateY(2px) rotate(6deg) scale(0.98);
+  }
+  .bd-stage.beat-b .bd-dancer.center {
+    transform: translateY(-4px) rotate(-5deg) scale(1.02);
+  }
+  .bd-dancer.jump {
+    animation: bdBigJump 0.56s cubic-bezier(0.2, 1.4, 0.4, 1) !important;
+  }
+  .bd-dancer.cheer-spin {
+    animation: bdCheerSpin 0.65s ease-in-out;
+  }
+  @keyframes bdBigJump {
+    0% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-34px) scale(1.14) rotate(-8deg); }
+    65% { transform: translateY(-18px) scale(1.08) rotate(8deg); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  @keyframes bdCheerSpin {
+    0% { transform: scale(1) rotate(0deg); }
+    50% { transform: translateY(-24px) scale(1.12) rotate(180deg); }
+    100% { transform: scale(1) rotate(360deg); }
+  }
+
+  .bd-float-notes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .bd-float-notes span {
+    position: absolute;
+    bottom: 18%;
+    font-size: 26px;
+    opacity: 0;
+    animation: bdNoteFloat 2.6s ease-in-out infinite;
+  }
+  .bd-float-notes span:nth-child(1) { left: 10%; animation-delay: 0s; }
+  .bd-float-notes span:nth-child(2) { left: 32%; animation-delay: 0.65s; }
+  .bd-float-notes span:nth-child(3) { right: 28%; animation-delay: 1.2s; }
+  .bd-float-notes span:nth-child(4) { right: 10%; animation-delay: 1.85s; }
+  @keyframes bdNoteFloat {
+    0% { transform: translateY(0) scale(0.7); opacity: 0; }
+    20% { opacity: 0.95; }
+    80% { opacity: 0.85; }
+    100% { transform: translateY(-130px) scale(1.25) rotate(16deg); opacity: 0; }
+  }
+
+  .bd-burst {
+    position: absolute;
+    z-index: 5;
+    font-size: 38px;
+    pointer-events: none;
+    animation: bdBurstPop 0.85s ease-out forwards;
+  }
+  @keyframes bdBurstPop {
+    0% { transform: translate(-50%, 0) scale(0.5); opacity: 1; }
+    45% { transform: translate(-50%, -36px) scale(1.35); opacity: 1; }
+    100% { transform: translate(-50%, -78px) scale(0.95); opacity: 0; }
+  }
+
+  .bd-stage-bar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .bd-mini-pill {
+    border: 1.5px solid #f0cde0;
+    background: rgba(255, 255, 255, 0.9);
+    color: #7c3f5d;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .bd-mini-pill.on {
+    background: #fff0f6;
+    border-color: #ff85b3;
+    color: #be185d;
+  }
+
+  /* 4 个超大零延迟打节拍互动玩具 */
+  .bd-toys {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .bd-toy {
+    border: none;
+    border-radius: 22px;
+    padding: 14px 6px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    color: #fff;
+    transition: transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bd-toy:active {
+    transform: translateY(4px) scale(0.95);
+  }
+  .bd-toy.drum {
+    background: linear-gradient(145deg, #ff8a65, #ff5f6d);
+    box-shadow: 0 7px 0 #d94652;
+  }
+  .bd-toy.clap {
+    background: linear-gradient(145deg, #ffd15c, #ffa03b);
+    box-shadow: 0 7px 0 #d67e1c;
+  }
+  .bd-toy.bell {
+    background: linear-gradient(145deg, #64d2ff, #4c96ff);
+    box-shadow: 0 7px 0 #3172d4;
+  }
+  .bd-toy.party {
+    background: linear-gradient(145deg, #c084fc, #f472b6);
+    box-shadow: 0 7px 0 #b84a94;
+  }
+  .bd-toy-ico {
+    font-size: clamp(30px, 8vw, 40px);
+    line-height: 1;
+  }
+  .bd-toy-lbl {
+    font-size: clamp(12.5px, 3.4vw, 15px);
+    font-weight: 900;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+
+  /* 8 首欢快儿歌大按钮 */
+  .bd-songs-card {
+    background: #fff;
+    border-radius: 24px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .bd-songs-head {
+    font-size: 14px;
+    font-weight: 900;
+    color: #7c3f5d;
+    margin-bottom: 10px;
+  }
+  .bd-song-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  @media (min-width: 680px) {
+    .bd-song-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .bd-song-tile {
+    border: 2px solid #f4ddeb;
+    background: #fffafd;
+    border-radius: 18px;
+    padding: 11px 11px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.12s, border-color 0.15s, background 0.15s;
+  }
+  .bd-song-tile:active {
+    transform: scale(0.96);
+  }
+  .bd-song-tile.on {
+    background: var(--sc, #ff7eb6);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(255, 126, 182, 0.3);
+  }
+  .bd-st-ico {
+    font-size: 28px;
+    line-height: 1;
+    flex: none;
+  }
+  .bd-st-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .bd-st-body b {
+    font-size: 14px;
+    font-weight: 900;
+    color: #3b2736;
+    line-height: 1.25;
+  }
+  .bd-st-body small {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #9e6c84;
+  }
+  .bd-song-tile.on .bd-st-body b,
+  .bd-song-tile.on .bd-st-body small {
+    color: #fff;
+  }
 }
