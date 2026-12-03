@@ -4,7 +4,7 @@ export const templateHtml = `<div class="panel-card">
         <p>按「发音 → 笔顺描红 → 例子 → 词语 → 句子」学完 46 个平/片假名，还能逛日本电车图鉴、听车站广播学日语</p>
       </div>
 
-      <div class="kata-tabs" id="kataModes" role="tablist">
+      <div class="kata-tabs" id="kataModes" role="tablist" hidden>
         <button data-act="kata-mode" data-mode="learn" class="ktab active" role="tab" aria-selected="true">📖 认一认</button>
         <button data-act="kata-mode" data-mode="listen" class="ktab" role="tab" aria-selected="false">👂 听一听</button>
         <button data-act="kata-mode" data-mode="words" class="ktab" role="tab" aria-selected="false">💬 词语短句</button>
