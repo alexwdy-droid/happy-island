@@ -170,7 +170,49 @@ function fitCanvases(clearInk){
 }
 
 function letterFont(size){
-  return "800 " + size + "px 'Baloo 2','Comic Sans MS','Trebuchet MS',sans-serif";
+  return "700 " + size + "px 'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif";
+}
+
+let traceBox = { x: 14, y: 12, w: 0, h: 0 };
+let traceWarnTimer = null;
+
+function isInsideTraceBox(p, pad = 2){
+  if (!traceBox.w || !traceBox.h) return true;
+  return (
+    p.x >= traceBox.x + pad &&
+    p.x <= traceBox.x + traceBox.w - pad &&
+    p.y >= traceBox.y + pad &&
+    p.y <= traceBox.y + traceBox.h - pad
+  );
+}
+
+function clampToTraceBox(p, pad = 2){
+  if (!traceBox.w || !traceBox.h) return p;
+  return {
+    x: Math.max(traceBox.x + pad, Math.min(traceBox.x + traceBox.w - pad, p.x)),
+    y: Math.max(traceBox.y + pad, Math.min(traceBox.y + traceBox.h - pad, p.y)),
+  };
+}
+
+function withTraceBoxClip(fn){
+  ictx.save();
+  if (traceBox.w && traceBox.h){
+    ictx.beginPath();
+    ictx.rect(traceBox.x, traceBox.y, traceBox.w, traceBox.h);
+    ictx.clip();
+  }
+  fn(ictx);
+  ictx.restore();
+}
+
+function flashTraceOutWarn(){
+  const msg = document.getElementById('traceMsg');
+  if (!msg) return;
+  msg.textContent = '✏️ 请在四线三格字母框内描红哦～';
+  clearTimeout(traceWarnTimer);
+  traceWarnTimer = setTimeout(() => {
+    if (msg.textContent === '✏️ 请在四线三格字母框内描红哦～') msg.textContent = '';
+  }, 1500);
 }
 
 function drawBase(){
@@ -193,8 +235,6 @@ function drawBase(){
   bctx.strokeStyle = '#eaf1fc';
   bctx.beginPath(); bctx.moveTo(14, L2); bctx.lineTo(w - 14, L2); bctx.stroke();
   bctx.setLineDash([]);
-
-  if (!state.showGuide) return;
 
   const d = DATA[state.traceIdx];
   bctx.textAlign = 'center';
@@ -221,6 +261,23 @@ function drawBase(){
   const xU = startX + uw / 2;
   const xL = startX + uw + gapPx + lw / 2;
 
+  // 划定四线三格内的字母书写框（左右略留呼吸边距，禁止满屏乱画）
+  const padX = Math.max(18, fs * 0.18);
+  const bx = Math.max(14, startX - padX);
+  const bw = Math.min(w - 28, (uw + gapPx + lw) + padX * 2);
+  const by = Math.max(8, L1 - 10);
+  const bh = Math.min(h - by - 6, (L4 - L1) + 18);
+  traceBox = { x: bx, y: by, w: bw, h: bh };
+
+  bctx.save();
+  bctx.setLineDash([7, 6]);
+  bctx.lineWidth = 1.6;
+  bctx.strokeStyle = 'rgba(184, 197, 220, 0.85)';
+  bctx.strokeRect(bx, by, bw, bh);
+  bctx.restore();
+
+  if (!state.showGuide) return;
+
   bctx.setLineDash([10, 8]);
   bctx.lineWidth = Math.max(3, w * 0.009);
   bctx.strokeStyle = '#b8c5dc';
@@ -240,44 +297,85 @@ function renderTrace(){
   if (views.trace.classList.contains('active')) drawBase();
 }
 
-/* 画笔 */
+/* 画笔（限制在四线三格字母框内，越界自动截断并轻提示） */
 let drawing = false;
+let leftTraceBox = false;
 let lastPt = null;
 function ptFrom(e){
   const r = inkCanvas.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
+function traceLineWidth(e){
+  const baseW = Math.max(8, inkCanvas.getBoundingClientRect().width * 0.032);
+  return e.pointerType === 'pen' ? baseW * 0.8 : baseW;
+}
 inkCanvas.addEventListener('touchmove', e => { e.preventDefault(); }, { passive: false });
 inkCanvas.addEventListener('pointerdown', e => {
+  const p = ptFrom(e);
+  if (!isInsideTraceBox(p, 2)){
+    flashTraceOutWarn();
+    return;
+  }
   e.preventDefault();
   drawing = true;
+  leftTraceBox = false;
   traceHasInk = true;
   const msg = document.getElementById('traceMsg');
   if (msg) msg.textContent = '';
-  lastPt = ptFrom(e);
+  lastPt = p;
   if (inkCanvas.setPointerCapture) { try { inkCanvas.setPointerCapture(e.pointerId); } catch (err) {} }
-  ictx.lineCap = 'round';
-  ictx.lineJoin = 'round';
-  const baseW = Math.max(8, inkCanvas.getBoundingClientRect().width * 0.032);
-  ictx.lineWidth = e.pointerType === 'pen' ? baseW * 0.8 : baseW;
-  ictx.strokeStyle = COLORS[state.traceIdx % 6];
-  ictx.beginPath();
-  ictx.arc(lastPt.x, lastPt.y, ictx.lineWidth / 2, 0, Math.PI * 2);
-  ictx.fillStyle = COLORS[state.traceIdx % 6];
-  ictx.fill();
+  const lw = traceLineWidth(e);
+  withTraceBoxClip((ctx) => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, lw / 2, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS[state.traceIdx % 6];
+    ctx.fill();
+  });
 });
 inkCanvas.addEventListener('pointermove', e => {
   if (!drawing) return;
   e.preventDefault();
   const p = ptFrom(e);
-  ictx.beginPath();
-  ictx.moveTo(lastPt.x, lastPt.y);
-  ictx.lineTo(p.x, p.y);
-  ictx.stroke();
+  if (!isInsideTraceBox(p, 2)){
+    if (!leftTraceBox && lastPt){
+      const edge = clampToTraceBox(p, 2);
+      const lw = traceLineWidth(e);
+      withTraceBoxClip((ctx) => {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = lw;
+        ctx.strokeStyle = COLORS[state.traceIdx % 6];
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(edge.x, edge.y);
+        ctx.stroke();
+      });
+      flashTraceOutWarn();
+    }
+    leftTraceBox = true;
+    lastPt = null;
+    return;
+  }
+  if (leftTraceBox || !lastPt){
+    leftTraceBox = false;
+    lastPt = p;
+    return;
+  }
+  const lw = traceLineWidth(e);
+  withTraceBoxClip((ctx) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = COLORS[state.traceIdx % 6];
+    ctx.beginPath();
+    ctx.moveTo(lastPt.x, lastPt.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  });
   lastPt = p;
 });
 ['pointerup','pointercancel','pointerleave'].forEach(ev => {
-  inkCanvas.addEventListener(ev, () => { drawing = false; lastPt = null; });
+  inkCanvas.addEventListener(ev, () => { drawing = false; leftTraceBox = false; lastPt = null; });
 });
 
 /* ===================== 听一听 ===================== */

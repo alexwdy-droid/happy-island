@@ -585,7 +585,9 @@ function onMathChoose(btn){
     fb.textContent = '😊 正确答案是 ' + q.ans + '。' + (q.tip || '');
     speakZh('正确答案是' + (q.ans === '<' ? '小于号' : q.ans === '>' ? '大于号' : q.ans === '=' ? '等于号' : q.ans), 0.88);
   }
-  scheduleTask(() => { MK.locked = false; MK.idx += 1; renderMathQ(); }, (q.type === 'story' || q.type === 'clock' || q.type === 'unitrem') ? 2100 : 1650);
+  const isLongQ = q.type === 'story' || q.type === 'clock' || q.type === 'unitrem';
+  const nextDelay = val === q.ans ? (isLongQ ? 2100 : 1650) : (isLongQ ? 3800 : 2600);
+  scheduleTask(() => { MK.locked = false; MK.idx += 1; renderMathQ(); }, nextDelay);
 }
 function finishMath(){
   MK.done = true; MK.locked = true;

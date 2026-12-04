@@ -12,11 +12,11 @@
  .stage-letter{
   flex:1;display:flex;align-items:baseline;justify-content:center;gap:8px;position:relative;z-index:1;
  }
- .sl-up{font-family:'Baloo 2','Comic Sans MS',sans-serif;font-weight:800;font-size:clamp(74px,19vw,132px);line-height:.92}
- .sl-low{font-family:'Baloo 2','Comic Sans MS',sans-serif;font-weight:700;font-size:clamp(42px,11vw,78px);opacity:.7}
+ .sl-up{font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;font-weight:700;font-size:clamp(74px,19vw,132px);line-height:.92}
+ .sl-low{font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;font-weight:700;font-size:clamp(42px,11vw,78px);opacity:.72}
  .stage-detail{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:6px;position:relative;z-index:1}
  .stage-detail .emoji{font-size:clamp(34px,8vw,46px);line-height:1}
- .stage-detail .word{font-family:'Baloo 2',sans-serif;font-size:clamp(22px,5.6vw,30px);font-weight:800;letter-spacing:.3px}
+ .stage-detail .word{font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;font-size:clamp(22px,5.6vw,30px);font-weight:700;letter-spacing:.3px}
  .stage-detail .zh{font-size:13px;color:#6a7085}
  .ipa{color:#9aa0b4;font-size:12px}
  .stage-detail .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
@@ -30,7 +30,7 @@
   position:relative;aspect-ratio:1/1;border:none;border-radius:16px;background:#fff;
   box-shadow:0 5px 0 #e7ebf3;cursor:pointer;display:flex;align-items:center;justify-content:center;
   gap:2px;color:var(--c);transition:transform .15s,box-shadow .15s,background .15s;
-  font-family:'Baloo 2','Comic Sans MS',sans-serif;
+  font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;
  }
  .tile .tu{font-size:clamp(21px,5.4vw,27px);font-weight:800;line-height:1}
  .tile .tl{font-size:clamp(13px,3.5vw,17px);font-weight:600;opacity:.55}
@@ -67,7 +67,7 @@
  .options{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
  .option{
   height:clamp(96px, 20vw, 128px);border:none;border-radius:20px;background:#f8faff;cursor:pointer;
-  box-shadow:0 6px 0 #e6eaf2;font-family:'Baloo 2','Comic Sans MS',sans-serif;
+  box-shadow:0 6px 0 #e6eaf2;font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;
   font-size:clamp(30px,8vw,42px);font-weight:800;color:#3b3f55;
   transition:transform .12s,box-shadow .12s,background .2s,color .2s;
  }
@@ -88,7 +88,7 @@
  .match-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
  .mtile{
   height:clamp(66px, 16vw, 104px);border:none;border-radius:16px;background:#f8faff;cursor:pointer;
-  box-shadow:0 5px 0 #e7ebf3;font-family:'Baloo 2','Comic Sans MS',sans-serif;
+  box-shadow:0 5px 0 #e7ebf3;font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;
   font-size:clamp(24px,6.4vw,32px);font-weight:800;color:#3b3f55;
   transition:transform .16s,box-shadow .16s,background .18s,color .18s;
  }
@@ -110,7 +110,7 @@
  .quiz-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#7ee3b0,#4DA8F5);transition:width .4s ease}
  .quiz-stage{text-align:center}
  .quiz-big{
-  font-family:'Baloo 2','Comic Sans MS',sans-serif;font-size:clamp(60px,15vw,92px);
+  font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;font-size:clamp(60px,15vw,92px);
   font-weight:800;line-height:1;margin-bottom:6px;
  }
  .quiz-emoji{font-size:clamp(52px,12vw,68px);line-height:1.15}
@@ -126,7 +126,7 @@
  .wrong-list{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
  .wrong-chip{
   border:none;border-radius:12px;background:#fff2f2;color:#c62f2f;cursor:pointer;
-  font-family:'Baloo 2','Comic Sans MS',sans-serif;font-weight:800;font-size:17px;
+  font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;font-weight:800;font-size:17px;
   padding:8px 12px;box-shadow:0 4px 0 #f3c8c8;
  }
  .quiz-best{font-size:12.5px;color:#9aa0b4;margin-top:12px}
@@ -142,7 +142,7 @@
  .btn-row[hidden]{display:none}
  .write-answer{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px}
  .wa-label{font-size:12px;color:#1f8f63;background:#e9f8f0;padding:5px 12px;border-radius:999px;font-weight:600}
- .wa-letter{font-family:'Baloo 2','Comic Sans MS',sans-serif;font-size:38px;font-weight:800;line-height:1;color:#35C68A}
+ .wa-letter{font-family:'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif;font-size:38px;font-weight:700;line-height:1;color:#35C68A}
  .wa-letter small{font-size:24px;opacity:.6;margin-left:5px}
  .quiz-stage .feedback{padding-top:10px}
 
