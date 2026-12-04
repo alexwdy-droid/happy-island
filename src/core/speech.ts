@@ -116,8 +116,9 @@ export function initSpeechEngine(): void {
     loadVoices();
     window.speechSynthesis.onvoiceschanged = loadVoices;
   }
-  window.addEventListener('pointerdown', unlockSpeech, { passive: true });
-  window.addEventListener('touchstart', unlockSpeech, { passive: true });
+  // iOS / iPadOS WebKit 仅认可 touchend / click 为有效媒体解锁手势，使用捕获阶段确保先于按钮点击逻辑完成解锁
+  window.addEventListener('touchend', unlockSpeech, { passive: true, capture: true });
+  window.addEventListener('click', unlockSpeech, { passive: true, capture: true });
 }
 
 export function showVoiceTip(msg: string, key?: string): void {
