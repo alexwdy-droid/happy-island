@@ -228,9 +228,10 @@ export function KanaQuizPanel() {
 
   const cur = questions[idx] || null;
 
-  // 听音选假名题自动播音两遍
+  // 听音选假名 & 平片假名互认题进入新题时自动播音，强化「音 + 平 + 片」三合一记忆
   useEffect(() => {
-    if (!cur || finished || picked !== null || cur.kind !== 'listen') return;
+    if (!cur || finished || picked !== null) return;
+    if (cur.kind !== 'listen' && cur.kind !== 'pair') return;
     const t = window.setTimeout(() => {
       speakKana(cur.item.kana);
     }, 180);
@@ -545,7 +546,21 @@ export function KanaQuizPanel() {
                   请找出这个{cur.item.script === 'hira' ? '平假名' : '片假名'}对应的
                   <b>{cur.item.script === 'hira' ? '片假名' : '平假名'}</b>
                 </div>
-                <div className="kq-big-kana">{cur.item.kana}</div>
+                <button
+                  type="button"
+                  className="kq-big-kana kq-kana-btn"
+                  aria-label={`朗读 ${cur.item.kana}`}
+                  onClick={() => speakKana(cur.item.kana)}
+                >
+                  {cur.item.kana}
+                </button>
+                <button
+                  type="button"
+                  className="kq-listen-btn"
+                  onClick={() => speakKana(cur.item.kana)}
+                >
+                  🔊 再听一遍读音
+                </button>
               </>
             )}
 
