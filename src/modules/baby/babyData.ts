@@ -174,7 +174,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     bg: '#FFF2E6',
   },
 
-  /* ===================== 2. 水果与美食（10 张） ===================== */
+  /* ===================== 2. 水果与美食（10 张，高频水果牛奶配 AI 绘本水彩插画） ===================== */
   {
     id: 'apple',
     cat: 'food',
@@ -184,6 +184,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Yummy apple',
     ja: 'りんご',
     emoji: '🍎',
+    img: '/images/baby/apple.jpg',
     bg: '#FFECEE',
   },
   {
@@ -195,6 +196,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Sweet banana',
     ja: 'ばなな',
     emoji: '🍌',
+    img: '/images/baby/banana.jpg',
     bg: '#FFF9DF',
   },
   {
@@ -206,6 +208,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Red strawberry',
     ja: 'いちご',
     emoji: '🍓',
+    img: '/images/baby/strawberry.jpg',
     bg: '#FFEBF1',
   },
   {
@@ -217,6 +220,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Juicy watermelon',
     ja: 'すいか',
     emoji: '🍉',
+    img: '/images/baby/watermelon.jpg',
     bg: '#EDFAF0',
   },
   {
@@ -228,6 +232,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Purple grapes',
     ja: 'ぶどう',
     emoji: '🍇',
+    img: '/images/baby/grape.jpg',
     bg: '#F4EEFF',
   },
   {
@@ -239,6 +244,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Warm milk',
     ja: 'ぎゅうにゅう',
     emoji: '🥛',
+    img: '/images/baby/milk.jpg',
     bg: '#EEF7FF',
   },
   {
@@ -286,7 +292,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     bg: '#FFF0E4',
   },
 
-  /* ===================== 3. 常见车车（10 张，含哥哥最爱的新干线联动！） ===================== */
+  /* ===================== 3. 常见车车（10 张，配绘本水彩插画 + 哥哥最爱的新干线联动！） ===================== */
   {
     id: 'car',
     cat: 'vehicles',
@@ -296,6 +302,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Beep, beep',
     ja: 'くるま、ぷっぷー',
     emoji: '🚗',
+    img: '/images/baby/car.jpg',
     bg: '#FFEFEF',
   },
   {
@@ -319,6 +326,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'The bus goes round',
     ja: 'ばす',
     emoji: '🚌',
+    img: '/images/baby/bus.jpg',
     bg: '#FFF7DF',
   },
   {
@@ -330,6 +338,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Choo, choo',
     ja: 'でんしゃ、がたんごとん',
     emoji: '🚂',
+    img: '/images/baby/train.jpg',
     bg: '#EEF4FF',
   },
   {
@@ -341,6 +350,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Fly up high',
     ja: 'ひこうき',
     emoji: '✈️',
+    img: '/images/baby/plane.jpg',
     bg: '#EBF7FF',
   },
   {
@@ -374,6 +384,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Clang, clang',
     ja: 'しょうぼうしゃ、うーうー',
     emoji: '🚒',
+    img: '/images/baby/firetruck.jpg',
     bg: '#FFECE8',
   },
   {
@@ -396,6 +407,7 @@ export const BABY_CARDS: BabyCardItem[] = [
     soundEn: 'Up in the sky',
     ja: 'ききゅう',
     emoji: '🎈',
+    img: '/images/baby/balloon.jpg',
     bg: '#FFF0F7',
   },
 

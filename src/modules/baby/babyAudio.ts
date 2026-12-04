@@ -7,6 +7,14 @@ let ctx: AudioContext | null = null;
 
 function getAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') {
+      nav.audioSession.type = 'playback';
+    }
+  } catch {
+    // ignore
+  }
   if (!ctx) {
     const AC =
       window.AudioContext ||
@@ -20,70 +28,162 @@ function getAudioCtx(): AudioContext | null {
   return ctx;
 }
 
-export type InstrumentKind = 'marimba' | 'musicbox';
+export type InstrumentKind = 'marimba' | 'musicbox' | 'animal';
 
-/** 弹奏单个柔和音符（木琴或八音盒音色） */
+/** 弹奏单个柔和音符（实木马林巴 / 水晶八音盒 / 动物合唱团） */
 export function playBabyNote(
   freq: number,
-  duration = 0.55,
+  duration = 0.58,
   instrument: InstrumentKind = 'marimba',
-  volume = 0.24,
+  volume = 0.25,
 ): void {
   const ac = getAudioCtx();
   if (!ac) return;
   const now = ac.currentTime;
 
   const master = ac.createGain();
-  master.connect(ac.destination);
+  const warmFilter = ac.createBiquadFilter();
+  warmFilter.type = 'lowpass';
+  warmFilter.frequency.setValueAtTime(instrument === 'musicbox' ? 5200 : 3200, now);
+  warmFilter.Q.setValueAtTime(0.7, now);
+
+  master.connect(warmFilter);
+  warmFilter.connect(ac.destination);
   master.gain.setValueAtTime(0.0001, now);
 
   if (instrument === 'musicbox') {
-    // 清脆温暖的八音盒：基频 + 轻柔八度泛音
-    const o1 = ac.createOscillator();
-    const o2 = ac.createOscillator();
+    // 水晶八音盒 / 钢片琴：主音 + 微失谐八度闪烁 + 轻巧三倍泛音
+    const partials: Array<{ ratio: number; detune: number; gain: number; decay: number; type: OscillatorType }> = [
+      { ratio: 1, detune: 0, gain: 1.0, decay: Math.max(0.65, duration * 1.65), type: 'sine' },
+      { ratio: 2, detune: 3.5, gain: 0.24, decay: Math.max(0.42, duration * 1.1), type: 'sine' },
+      { ratio: 2, detune: -3.5, gain: 0.16, decay: Math.max(0.42, duration * 1.1), type: 'triangle' },
+      { ratio: 3.01, detune: 0, gain: 0.08, decay: 0.16, type: 'sine' },
+    ];
+    master.gain.linearRampToValueAtTime(volume * 0.95, now + 0.008);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.7, duration * 1.7));
+
+    partials.forEach((p) => {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = p.type;
+      osc.frequency.setValueAtTime(freq * p.ratio, now);
+      if (p.detune) osc.detune.setValueAtTime(p.detune, now);
+      g.gain.setValueAtTime(p.gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + p.decay);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(now);
+      osc.stop(now + p.decay + 0.05);
+    });
+  } else if (instrument === 'animal') {
+    // 动物合唱团：带柔和滑音与共振峰滤波的萌系“喵~ / 啾~”唱名音色
+    const osc = ac.createOscillator();
+    const osc2 = ac.createOscillator();
+    const formant = ac.createBiquadFilter();
     const g2 = ac.createGain();
-    o1.type = 'sine';
-    o2.type = 'triangle';
-    o1.frequency.setValueAtTime(freq, now);
-    o2.frequency.setValueAtTime(freq * 2, now);
-    g2.gain.setValueAtTime(0.18, now);
-    o1.connect(master);
-    o2.connect(g2);
-    g2.connect(master);
 
-    master.gain.linearRampToValueAtTime(volume, now + 0.014);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.4, duration * 1.45));
+    osc.type = 'triangle';
+    osc2.type = 'sine';
+    // 萌萌的轻上扬再回落滑音
+    osc.frequency.setValueAtTime(freq * 0.91, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.03, now + 0.09);
+    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.2);
 
-    o1.start(now);
-    o2.start(now);
-    o1.stop(now + Math.max(0.45, duration * 1.5));
-    o2.stop(now + Math.max(0.45, duration * 1.5));
+    osc2.frequency.setValueAtTime(freq * 2 * 0.91, now);
+    osc2.frequency.exponentialRampToValueAtTime(freq * 2, now + 0.14);
+    g2.gain.setValueAtTime(0.22, now);
+
+    formant.type = 'bandpass';
+    formant.frequency.setValueAtTime(Math.min(2600, freq * 2.1), now);
+    formant.frequency.exponentialRampToValueAtTime(Math.min(3400, freq * 2.6), now + 0.11);
+    formant.Q.setValueAtTime(2.2, now);
+
+    osc.connect(formant);
+    osc2.connect(g2);
+    g2.connect(formant);
+    formant.connect(master);
+    // 叠加一点基频正弦保持音准清晰
+    const base = ac.createOscillator();
+    const baseG = ac.createGain();
+    base.type = 'sine';
+    base.frequency.setValueAtTime(freq, now);
+    baseG.gain.setValueAtTime(0.45, now);
+    base.connect(baseG);
+    baseG.connect(master);
+
+    const endT = now + Math.max(0.36, duration * 0.85);
+    master.gain.linearRampToValueAtTime(volume * 1.15, now + 0.035);
+    master.gain.exponentialRampToValueAtTime(0.0001, endT);
+
+    osc.start(now);
+    osc2.start(now);
+    base.start(now);
+    osc.stop(endT + 0.04);
+    osc2.stop(endT + 0.04);
+    base.stop(endT + 0.04);
   } else {
-    // 温润圆滑的木琴/马林巴音色
+    // 温润实木马林巴：基频共鸣 + 实木条 4 倍泛音（快衰减）+ 毛毡琴槌轻敲瞬态
     const o1 = ac.createOscillator();
     const o2 = ac.createOscillator();
+    const o3 = ac.createOscillator();
     const g2 = ac.createGain();
+    const g3 = ac.createGain();
+
     o1.type = 'sine';
     o2.type = 'sine';
+    o3.type = 'triangle';
     o1.frequency.setValueAtTime(freq, now);
-    o2.frequency.setValueAtTime(freq * 3, now);
-    g2.gain.setValueAtTime(0.08, now);
+    o2.frequency.setValueAtTime(freq * 4, now);
+    o3.frequency.setValueAtTime(freq * 2, now);
+
+    g2.gain.setValueAtTime(0.22, now);
+    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    g3.gain.setValueAtTime(0.1, now);
+    g3.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
     o1.connect(master);
     o2.connect(g2);
     g2.connect(master);
+    o3.connect(g3);
+    g3.connect(master);
 
-    master.gain.linearRampToValueAtTime(volume * 1.1, now + 0.012);
-    master.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.32, duration));
+    // 极轻的毛毡琴槌敲击瞬态
+    const clickLen = Math.floor(ac.sampleRate * 0.018);
+    const clickBuf = ac.createBuffer(1, clickLen, ac.sampleRate);
+    const ch = clickBuf.getChannelData(0);
+    for (let i = 0; i < clickLen; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (clickLen * 0.22));
+    }
+    const noiseSrc = ac.createBufferSource();
+    noiseSrc.buffer = clickBuf;
+    const bp = ac.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(Math.min(2800, freq * 3), now);
+    bp.Q.setValueAtTime(2.0, now);
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(0.18, now);
+    noiseSrc.connect(bp);
+    bp.connect(ng);
+    ng.connect(master);
+
+    const endT = now + Math.max(0.42, duration * 1.1);
+    master.gain.linearRampToValueAtTime(volume * 1.15, now + 0.007);
+    master.gain.exponentialRampToValueAtTime(0.0001, endT);
 
     o1.start(now);
     o2.start(now);
-    o1.stop(now + Math.max(0.36, duration + 0.05));
-    o2.stop(now + Math.max(0.36, duration + 0.05));
+    o3.start(now);
+    noiseSrc.start(now);
+    o1.stop(endT + 0.05);
+    o2.stop(now + 0.1);
+    o3.stop(now + 0.25);
   }
 }
 
-/** 戳破泡泡的清脆“啵！”音效 */
-export function playBubblePop(): void {
+const BUBBLE_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+/** 戳破泡泡的清脆“啵！”+ 递增五声精灵音阶 */
+export function playBubblePop(comboIdx = 0): void {
   const ac = getAudioCtx();
   if (!ac) return;
   const now = ac.currentTime;
@@ -91,14 +191,23 @@ export function playBubblePop(): void {
   const gain = ac.createGain();
   osc.type = 'sine';
   osc.frequency.setValueAtTime(340, now);
-  osc.frequency.exponentialRampToValueAtTime(920, now + 0.09);
+  osc.frequency.exponentialRampToValueAtTime(980, now + 0.085);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+  gain.gain.linearRampToValueAtTime(0.22, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
   osc.connect(gain);
   gain.connect(ac.destination);
   osc.start(now);
-  osc.stop(now + 0.13);
+  osc.stop(now + 0.12);
+
+  const noteFreq = BUBBLE_SCALE[Math.abs(comboIdx) % BUBBLE_SCALE.length];
+  playBabyNote(noteFreq, 0.26, 'musicbox', 0.16);
+}
+
+/** 躲猫猫草丛抖动时的俏皮偷看小音效 */
+export function playPeekabooWiggle(): void {
+  playBabyNote(587.33, 0.16, 'marimba', 0.16);
+  window.setTimeout(() => playBabyNote(783.99, 0.2, 'marimba', 0.18), 95);
 }
 
 /** 躲猫猫跳出时的欢快三连音 */

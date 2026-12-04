@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setAiVoiceOverride, speakCloudChain, type AiTtsLang, type AiVoiceOverride } from '../../core/aiTts';
+import { confetti } from '../../core/sfx';
 import { speakSeq, speakZh, stopAllSpeech } from '../../core/speech';
 import {
   BABY_SONGS,
   RAINBOW_KEYS,
+  playBabyCheer,
   playBabyNote,
   playBubblePop,
   playPeekabooChime,
+  playPeekabooWiggle,
   startBabySong,
   type BabySong,
   type InstrumentKind,
@@ -14,20 +17,21 @@ import {
 import {
   BABY_CARDS,
   BABY_CATEGORIES,
-  BABY_RHYMES,
   BUBBLE_COLORS,
   PEEKABOO_SPOTS,
   type BabyCardItem,
   type BabyCategoryId,
-  type BabyRhyme,
 } from './babyData';
 import { BabyDanceStage } from './BabyDanceStage';
+import { BabyLullabyRadio } from './BabyLullabyRadio';
 import './baby.css';
 
 type BabyTab = 'dance' | 'cards' | 'play' | 'piano' | 'radio';
 type LangMode = 'zh' | 'zh-en' | 'zh-en-ja';
+type CardViewMode = 'big' | 'find' | 'grid';
 type PlaySub = 'peekaboo' | 'bubbles';
 type BubbleVoiceMode = 'color-zh' | 'count-zh' | 'color-en';
+type PianoMode = 'free' | 'follow';
 
 interface FloatingBubble {
   uid: number;
@@ -36,6 +40,8 @@ interface FloatingBubble {
   duration: number;
   delay: number;
   colorIdx: number;
+  prizeEmoji: string;
+  prizeImg?: string;
 }
 
 interface PopBurst {
@@ -43,9 +49,28 @@ interface PopBurst {
   xPct: number;
   yPct: number;
   label: string;
+  emoji: string;
+}
+
+interface FindRound {
+  target: BabyCardItem;
+  options: BabyCardItem[];
 }
 
 const COUNT_ZH = ['一个', '两个', '三个', '四个', '五个', '六个', '七个', '八个', '九个', '十个'];
+const BUBBLE_PRIZES: Array<{ emoji: string; img?: string }> = [
+  { emoji: '🐱', img: '/images/baby/cat.jpg' },
+  { emoji: '🐰', img: '/images/baby/rabbit.jpg' },
+  { emoji: '🍓', img: '/images/baby/strawberry.jpg' },
+  { emoji: '🐥', img: '/images/baby/duck.jpg' },
+  { emoji: '⭐' },
+  { emoji: '🐻', img: '/images/baby/bear.jpg' },
+  { emoji: '🍉', img: '/images/baby/watermelon.jpg' },
+  { emoji: '🦋' },
+  { emoji: '🎈', img: '/images/baby/balloon.jpg' },
+  { emoji: '🌈' },
+];
+
 const CARDS_BY_ID: Record<string, BabyCardItem> = Object.fromEntries(
   BABY_CARDS.map((c) => [c.id, c]),
 );
@@ -105,21 +130,38 @@ function loadSavedBabyVoiceId(): string {
   return BABY_VOICE_PRESETS[0].id;
 }
 
-/** 干净清晰、所见即所听的宝宝启蒙短句（去掉波浪号与易吞音语气词） */
 function buildBabyCardSpeechZh(item: BabyCardItem): string {
   return `${item.zh}，${item.soundZh}。`;
 }
 
 function makeBubble(uid: number, slot: number): FloatingBubble {
-  const lane = 12 + (slot % 4) * 23 + ((uid * 7) % 10) - 5;
+  const lane = 10 + (slot % 4) * 23 + ((uid * 7) % 10) - 5;
+  const prize = BUBBLE_PRIZES[uid % BUBBLE_PRIZES.length];
   return {
     uid,
-    xPct: Math.max(10, Math.min(86, lane)),
-    size: 74 + ((uid * 13) % 24),
-    duration: 7.5 + ((uid * 17) % 40) / 10,
+    xPct: Math.max(8, Math.min(84, lane)),
+    size: 80 + ((uid * 13) % 24),
+    duration: 7.4 + ((uid * 17) % 38) / 10,
     delay: (slot * 0.7) % 3.2,
     colorIdx: uid % BUBBLE_COLORS.length,
+    prizeEmoji: prize.emoji,
+    prizeImg: prize.img,
   };
+}
+
+function pickFindRound(pool: BabyCardItem[], count: 2 | 3, prevTargetId?: string): FindRound | null {
+  if (pool.length < 2) return null;
+  const illustrated = pool.filter((c) => Boolean(c.img));
+  const preferred = illustrated.length >= count ? illustrated : pool;
+  const shuffled = [...preferred].sort(() => Math.random() - 0.5);
+  let target = shuffled.find((c) => c.id !== prevTargetId) || shuffled[0];
+  const others = shuffled.filter((c) => c.id !== target.id).slice(0, count - 1);
+  if (others.length < count - 1) {
+    const extra = pool.filter((c) => c.id !== target.id && !others.some((o) => o.id === c.id));
+    others.push(...extra.slice(0, count - 1 - others.length));
+  }
+  const options = [target, ...others].sort(() => Math.random() - 0.5);
+  return { target, options };
 }
 
 function renderColorVisual(item: BabyCardItem) {
@@ -195,46 +237,49 @@ export default function BabyIsland() {
   const [remainSec, setRemainSec] = useState<number>(600);
   const [restDue, setRestDue] = useState<boolean>(false);
 
-  // Tab 1: 点读卡状态
+  // Tab 1: 点读卡 + 找一找小游戏
   const [cat, setCat] = useState<BabyCategoryId>('animals');
   const [lang, setLang] = useState<LangMode>('zh');
-  const [gridView, setGridView] = useState<boolean>(false);
+  const [cardView, setCardView] = useState<CardViewMode>('big');
   const [cardIdx, setCardIdx] = useState<number>(0);
   const [bounceId, setBounceId] = useState<string>('');
+  const [cardSpark, setCardSpark] = useState<number>(0);
+  const [findOptCount, setFindOptCount] = useState<2 | 3>(2);
+  const [findRound, setFindRound] = useState<FindRound | null>(null);
+  const [findCelebratedId, setFindCelebratedId] = useState<string>('');
+  const [findNudgeId, setFindNudgeId] = useState<string>('');
+  const [findScore, setFindScore] = useState<number>(0);
+  const swipeStartXRef = useRef<number | null>(null);
 
-  // Tab 2: 躲猫猫 & 戳泡泡状态
+  // Tab 2: 躲猫猫惊喜剧场 & 奇幻泡泡池
   const [playSub, setPlaySub] = useState<PlaySub>('peekaboo');
   const [pkIdx, setPkIdx] = useState<number>(0);
   const [pkRevealed, setPkRevealed] = useState<boolean>(false);
+  const [pkWiggling, setPkWiggling] = useState<boolean>(false);
   const [bubbleMode, setBubbleMode] = useState<BubbleVoiceMode>('color-zh');
   const [bubbles, setBubbles] = useState<FloatingBubble[]>(() =>
     Array.from({ length: 7 }, (_, i) => makeBubble(i + 1, i)),
   );
   const [bursts, setBursts] = useState<PopBurst[]>([]);
   const [popCount, setPopCount] = useState<number>(0);
+  const [bubbleCheerText, setBubbleCheerText] = useState<string>('');
   const bubbleUidRef = useRef<number>(20);
   const burstIdRef = useRef<number>(1);
 
-  // Tab 3: 彩虹琴状态
+  // Tab 3: 童话彩虹琴 & 跟灯弹儿歌
+  const [pianoMode, setPianoMode] = useState<PianoMode>('free');
   const [pentatonic, setPentatonic] = useState<boolean>(true);
   const [instrument, setInstrument] = useState<InstrumentKind>('marimba');
   const [activeKey, setActiveKey] = useState<number>(-1);
   const [playingSongId, setPlayingSongId] = useState<string | null>(null);
   const [notePop, setNotePop] = useState<{ id: number; keyIdx: number } | null>(null);
-
-  // Tab 4: 护眼磨耳朵电台状态
-  const [radioTimerMin, setRadioTimerMin] = useState<number>(10);
-  const [radioRemainSec, setRadioRemainSec] = useState<number>(0);
-  const [radioActiveId, setRadioActiveId] = useState<string | null>(null);
-  const [radioLabel, setRadioLabel] = useState<string>('');
-  const [dimLock, setDimLock] = useState<boolean>(false);
-  const [unlockProgress, setUnlockProgress] = useState<number>(0);
+  const [guideSongId, setGuideSongId] = useState<string>(BABY_SONGS[0].id);
+  const [guideStep, setGuideStep] = useState<number>(0);
+  const [guideFinished, setGuideFinished] = useState<boolean>(false);
 
   const speakGenRef = useRef<number>(0);
   const speakTimersRef = useRef<number[]>([]);
   const songStopRef = useRef<(() => void) | null>(null);
-  const unlockRafRef = useRef<number | null>(null);
-  const unlockStartRef = useRef<number>(0);
 
   const clearSpeakTimers = useCallback(() => {
     speakGenRef.current += 1;
@@ -255,12 +300,9 @@ export default function BabyIsland() {
     clearSpeakTimers();
     stopSongPlayback();
     stopAllSpeech();
-    setRadioActiveId(null);
-    setRadioLabel('');
-    setRadioRemainSec(0);
   }, [clearSpeakTimers, stopSongPlayback]);
 
-  // 进入宝宝启蒙屋启用专属可爱音色，离开时自动恢复哥哥的全局音色
+  // 进入宝宝启蒙屋启用专属可爱音色，离开时自动恢复全局音色
   useEffect(() => {
     const preset = BABY_VOICE_PRESETS.find((p) => p.id === babyVoiceId) || BABY_VOICE_PRESETS[0];
     setAiVoiceOverride(preset.override);
@@ -270,11 +312,10 @@ export default function BabyIsland() {
     return () => {
       setAiVoiceOverride(null);
       stopAllBabyAudio();
-      if (unlockRafRef.current !== null) window.cancelAnimationFrame(unlockRafRef.current);
     };
   }, [stopAllBabyAudio]);
 
-  // 护眼陪伴倒计时（仅在看屏模式生效，进入磨耳朵纯听模式自动暂停屏幕倒计时）
+  // 护眼陪伴倒计时（仅在看屏模式生效，进入哄睡纯听模式自动暂停屏幕倒计时）
   useEffect(() => {
     if (limitMin === 0 || restDue || tab === 'radio') return;
     const id = window.setInterval(() => {
@@ -291,21 +332,6 @@ export default function BabyIsland() {
     return () => window.clearInterval(id);
   }, [limitMin, restDue, tab, stopAllBabyAudio]);
 
-  // 磨耳朵电台定时自动停止
-  useEffect(() => {
-    if (!radioActiveId || radioRemainSec <= 0) return;
-    const id = window.setInterval(() => {
-      setRadioRemainSec((prev) => {
-        if (prev <= 1) {
-          stopAllBabyAudio();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [radioActiveId, radioRemainSec, stopAllBabyAudio]);
-
   const setEyeLimit = (min: number) => {
     setLimitMin(min);
     setRemainSec(min * 60);
@@ -318,7 +344,7 @@ export default function BabyIsland() {
     setTab(next);
   };
 
-  /* ---------- Tab 1: 点读卡逻辑 ---------- */
+  /* ---------- Tab 1: 点读卡 + 找一找逻辑 ---------- */
   const catCards = useMemo(() => BABY_CARDS.filter((c) => c.cat === cat), [cat]);
   const curCard = catCards[cardIdx] || catCards[0];
 
@@ -329,6 +355,7 @@ export default function BabyIsland() {
       stopAllSpeech();
       setBounceId('');
       window.requestAnimationFrame(() => setBounceId(item.id));
+      setCardSpark((s) => s + 1);
       playBabyNote(783.99, 0.25, 'musicbox', 0.14);
 
       const gen = speakGenRef.current;
@@ -341,7 +368,6 @@ export default function BabyIsland() {
       if (lang === 'zh-en-ja') {
         steps.push({ lang: 'ja', text: `${item.ja}。`, rate: 0.86 });
       }
-      // 稍等 120ms 让叮咚提示音落完，再清晰顺次播报（真正播完一句再接下一句，绝不掐断）
       const t = window.setTimeout(() => {
         if (speakGenRef.current !== gen) return;
         speakCloudChain(steps, 360);
@@ -351,18 +377,86 @@ export default function BabyIsland() {
     [clearSpeakTimers, stopSongPlayback, lang],
   );
 
-  /* ---------- Tab 2: 躲猫猫 & 戳泡泡 ---------- */
+  const startFindRound = useCallback(
+    (pool: BabyCardItem[], count: 2 | 3, prevId?: string, autoSpeak = true) => {
+      clearSpeakTimers();
+      stopAllSpeech();
+      const next = pickFindRound(pool, count, prevId);
+      setFindRound(next);
+      setFindCelebratedId('');
+      setFindNudgeId('');
+      if (next && autoSpeak) {
+        playBabyNote(659.25, 0.22, 'musicbox', 0.14);
+        speakZh(`宝宝找一找，${next.target.zh}在哪里呀？`, 0.88);
+      }
+    },
+    [clearSpeakTimers],
+  );
+
+  const handlePickFindOption = (picked: BabyCardItem) => {
+    if (!findRound || findCelebratedId) return;
+    clearSpeakTimers();
+    stopAllSpeech();
+    if (picked.id === findRound.target.id) {
+      setFindCelebratedId(picked.id);
+      setFindScore((s) => s + 1);
+      confetti(36);
+      playBabyCheer();
+      speakZh(`太棒啦！这就是${picked.zh}，${picked.soundZh}！`, 0.88);
+      const gen = speakGenRef.current;
+      const t = window.setTimeout(() => {
+        if (speakGenRef.current !== gen) return;
+        startFindRound(catCards, findOptCount, picked.id, true);
+      }, 2100);
+      speakTimersRef.current.push(t);
+    } else {
+      setFindNudgeId('');
+      window.requestAnimationFrame(() => setFindNudgeId(picked.id));
+      playBabyNote(523.25, 0.22, 'marimba', 0.16);
+      speakZh(`这是${picked.zh}哦，再找找${findRound.target.zh}在哪里呀？`, 0.88);
+    }
+  };
+
+  const handleHeroTouchStart = (e: React.TouchEvent) => {
+    swipeStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleHeroTouchEnd = (e: React.TouchEvent) => {
+    if (swipeStartXRef.current === null || !catCards.length) return;
+    const endX = e.changedTouches[0]?.clientX ?? swipeStartXRef.current;
+    const dx = endX - swipeStartXRef.current;
+    swipeStartXRef.current = null;
+    if (Math.abs(dx) < 48) return;
+    const delta = dx < 0 ? 1 : -1;
+    const next = (cardIdx + delta + catCards.length) % catCards.length;
+    setCardIdx(next);
+    speakCard(catCards[next]);
+  };
+
+  /* ---------- Tab 2: 躲猫猫惊喜剧场 & 奇幻泡泡池 ---------- */
   const curSpot = PEEKABOO_SPOTS[pkIdx % PEEKABOO_SPOTS.length];
   const curSpotAnimal = CARDS_BY_ID[curSpot.animalId] || BABY_CARDS[0];
+
+  const handlePeekabooWiggleClue = () => {
+    clearSpeakTimers();
+    stopAllSpeech();
+    setPkWiggling(false);
+    window.requestAnimationFrame(() => setPkWiggling(true));
+    window.setTimeout(() => setPkWiggling(false), 620);
+    playPeekabooWiggle();
+    speakZh(curSpot.clueZh, 0.88);
+  };
 
   const handlePeekabooTap = () => {
     clearSpeakTimers();
     stopAllSpeech();
     if (!pkRevealed) {
       setPkRevealed(true);
+      confetti(28);
       playPeekabooChime();
       speakZh(curSpot.revealZh, 0.88);
     } else {
+      confetti(16);
       playBabyNote(880, 0.3, 'musicbox', 0.16);
       speakZh(`${curSpotAnimal.zh}，${curSpotAnimal.soundZh}！`, 0.88);
     }
@@ -374,16 +468,20 @@ export default function BabyIsland() {
     const nextIdx = (pkIdx + 1) % PEEKABOO_SPOTS.length;
     setPkIdx(nextIdx);
     setPkRevealed(false);
+    setPkWiggling(false);
+    window.requestAnimationFrame(() => setPkWiggling(true));
+    window.setTimeout(() => setPkWiggling(false), 620);
     const nextSpot = PEEKABOO_SPOTS[nextIdx];
-    playBabyNote(587.33, 0.25, 'marimba', 0.15);
+    playPeekabooWiggle();
     speakZh(nextSpot.clueZh, 0.88);
   };
 
   const handlePopBubble = (b: FloatingBubble, e: React.MouseEvent | React.PointerEvent) => {
     e.stopPropagation();
-    playBubblePop();
     const nextCount = popCount + 1;
     setPopCount(nextCount);
+    playBubblePop(nextCount - 1);
+
     const col = BUBBLE_COLORS[b.colorIdx];
     const countLabel = COUNT_ZH[(nextCount - 1) % COUNT_ZH.length];
     const label =
@@ -400,13 +498,19 @@ export default function BabyIsland() {
     }
 
     const bid = burstIdRef.current++;
-    setBursts((prev) => [...prev.slice(-5), { id: bid, xPct: b.xPct, yPct, label }]);
+    setBursts((prev) => [...prev.slice(-6), { id: bid, xPct: b.xPct, yPct, label, emoji: b.prizeEmoji }]);
     window.setTimeout(() => {
       setBursts((prev) => prev.filter((x) => x.id !== bid));
     }, 950);
 
-    // 清晰简洁语音反馈（不加多余拟声字）
-    if (bubbleMode === 'color-en') {
+    // 每戳满 5 个触发彩纸烟花大惊喜！
+    if (nextCount % 5 === 0) {
+      confetti(40);
+      playBabyCheer();
+      setBubbleCheerText(`🎉 哇！戳破 ${nextCount} 个泡泡啦！`);
+      window.setTimeout(() => setBubbleCheerText(''), 2000);
+      speakZh(`哇！宝宝戳破了${nextCount}个泡泡，太棒啦！`, 0.9);
+    } else if (bubbleMode === 'color-en') {
       speakSeq([{ text: `${col.nameEn}.`, rate: 0.88 }]);
     } else if (bubbleMode === 'count-zh') {
       speakZh(`${countLabel}。`, 0.9);
@@ -414,16 +518,43 @@ export default function BabyIsland() {
       speakZh(`${col.nameZh}。`, 0.9);
     }
 
-    // 生成一个新泡泡接替飘上来
     const nextUid = bubbleUidRef.current++;
     setBubbles((prev) => prev.map((it) => (it.uid === b.uid ? makeBubble(nextUid, nextUid) : it)));
   };
 
-  /* ---------- Tab 3: 彩虹琴 ---------- */
-  const visibleKeys = useMemo(
-    () => (pentatonic ? RAINBOW_KEYS.filter((k) => k.pentatonic) : RAINBOW_KEYS),
-    [pentatonic],
+  /* ---------- Tab 3: 童话彩虹琴 & 跟灯弹儿歌 ---------- */
+  const guideSong = useMemo(
+    () => BABY_SONGS.find((s) => s.id === guideSongId) || BABY_SONGS[0],
+    [guideSongId],
   );
+  const guidePlayableNotes = useMemo(
+    () => guideSong.notes.filter(([k]) => k >= 0),
+    [guideSong],
+  );
+  const guideTargetKey =
+    pianoMode === 'follow' && !guideFinished && guidePlayableNotes[guideStep]
+      ? guidePlayableNotes[guideStep][0]
+      : -1;
+
+  const visibleKeys = useMemo(() => {
+    if (pianoMode === 'follow') return RAINBOW_KEYS;
+    return pentatonic ? RAINBOW_KEYS.filter((k) => k.pentatonic) : RAINBOW_KEYS;
+  }, [pentatonic, pianoMode]);
+
+  const handleSelectGuideSong = (song: BabySong) => {
+    stopSongPlayback();
+    setGuideSongId(song.id);
+    setGuideStep(0);
+    setGuideFinished(false);
+    setPianoMode('follow');
+    if (song.notes.some(([k]) => k === 3 || k === 6)) {
+      setPentatonic(false);
+    }
+    const firstKey = song.notes.find(([k]) => k >= 0)?.[0];
+    if (firstKey !== undefined) {
+      playBabyNote(RAINBOW_KEYS[firstKey].freq, 0.35, instrument, 0.16);
+    }
+  };
 
   const handlePressKey = (keyIdx: number) => {
     if (playingSongId) stopSongPlayback();
@@ -435,6 +566,21 @@ export default function BabyIsland() {
     window.setTimeout(() => {
       setActiveKey((cur) => (cur === keyIdx ? -1 : cur));
     }, 240);
+
+    if (pianoMode === 'follow' && !guideFinished && keyIdx === guideTargetKey) {
+      const nextStep = guideStep + 1;
+      if (nextStep >= guidePlayableNotes.length) {
+        setGuideStep(nextStep);
+        setGuideFinished(true);
+        confetti(46);
+        window.setTimeout(() => {
+          playBabyCheer();
+          speakZh(`哇！宝宝弹完${guideSong.title}啦，小小钢琴家真棒！`, 0.88);
+        }, 260);
+      } else {
+        setGuideStep(nextStep);
+      }
+    }
   };
 
   const handleToggleSong = (song: BabySong) => {
@@ -443,114 +589,23 @@ export default function BabyIsland() {
       return;
     }
     stopAllBabyAudio();
-    // 儿歌可能需要 Fa/Si，如果正在五声音阶模式则自动展开 8 键让亮灯完整可见
     if (pentatonic && song.notes.some(([k]) => k === 3 || k === 6)) {
       setPentatonic(false);
     }
     setPlayingSongId(song.id);
-    songStopRef.current = startBabySong(song, {
-      loop: false,
-      volume: 0.22,
-      onKey: (kIdx) => setActiveKey(kIdx),
-      onEnd: () => {
-        songStopRef.current = null;
-        setPlayingSongId(null);
-        setActiveKey(-1);
-      },
-    });
-  };
-
-  /* ---------- Tab 4: 护眼磨耳朵电台 ---------- */
-  const startRadioTimer = () => {
-    setRadioRemainSec(radioTimerMin > 0 ? radioTimerMin * 60 : 0);
-  };
-
-  const handlePlayRhyme = (rhyme: BabyRhyme) => {
-    if (radioActiveId === rhyme.id) {
-      stopAllBabyAudio();
-      return;
-    }
-    stopAllBabyAudio();
-    setRadioActiveId(rhyme.id);
-    setRadioLabel(`${rhyme.emoji} ${rhyme.title}`);
-    startRadioTimer();
-    if (rhyme.lang === 'zh') {
-      speakZh(rhyme.speakText, 0.84);
-    } else {
-      speakSeq([{ text: rhyme.speakText, rate: 0.82 }]);
-    }
-  };
-
-  const handlePlayAllRhymes = (targetLang: 'zh' | 'en') => {
-    const id = `all-${targetLang}`;
-    if (radioActiveId === id) {
-      stopAllBabyAudio();
-      return;
-    }
-    stopAllBabyAudio();
-    const list = BABY_RHYMES.filter((r) => r.lang === targetLang);
-    setRadioActiveId(id);
-    setRadioLabel(targetLang === 'zh' ? '🇨🇳 中文童谣连播' : '🇺🇸 英文儿歌连播');
-    startRadioTimer();
-
-    const gen = speakGenRef.current;
-    let idx = 0;
-    const playNext = () => {
-      if (speakGenRef.current !== gen) return;
-      const item = list[idx % list.length];
-      setRadioLabel(`${item.emoji} ${item.title}`);
-      if (item.lang === 'zh') {
-        speakZh(item.speakText, 0.84);
-      } else {
-        speakSeq([{ text: item.speakText, rate: 0.82 }]);
-      }
-      const waitMs = Math.max(9000, item.speakText.length * (item.lang === 'zh' ? 280 : 95) + 2500);
-      idx += 1;
-      const t = window.setTimeout(playNext, waitMs);
-      speakTimersRef.current.push(t);
-    };
-    playNext();
-  };
-
-  const handlePlayLullaby = (song: BabySong) => {
-    const id = `lullaby-${song.id}`;
-    if (radioActiveId === id) {
-      stopAllBabyAudio();
-      return;
-    }
-    stopAllBabyAudio();
-    setRadioActiveId(id);
-    setRadioLabel(`🎼 ${song.title}（八音盒循环）`);
-    startRadioTimer();
     songStopRef.current = startBabySong(
-      { ...song, instrument: 'musicbox' },
-      { loop: true, volume: 0.16 },
+      { ...song, instrument },
+      {
+        loop: false,
+        volume: 0.24,
+        onKey: (kIdx) => setActiveKey(kIdx),
+        onEnd: () => {
+          songStopRef.current = null;
+          setPlayingSongId(null);
+          setActiveKey(-1);
+        },
+      },
     );
-  };
-
-  // 护眼暗屏锁：长按 1.6 秒解锁
-  const beginUnlockHold = () => {
-    unlockStartRef.current = performance.now();
-    const tick = (now: number) => {
-      const pct = Math.min(100, ((now - unlockStartRef.current) / 1600) * 100);
-      setUnlockProgress(pct);
-      if (pct >= 100) {
-        setDimLock(false);
-        setUnlockProgress(0);
-        unlockRafRef.current = null;
-        return;
-      }
-      unlockRafRef.current = window.requestAnimationFrame(tick);
-    };
-    unlockRafRef.current = window.requestAnimationFrame(tick);
-  };
-
-  const cancelUnlockHold = () => {
-    if (unlockRafRef.current !== null) {
-      window.cancelAnimationFrame(unlockRafRef.current);
-      unlockRafRef.current = null;
-    }
-    setUnlockProgress(0);
   };
 
   const handleBabyVoiceChange = (nextId: string) => {
@@ -690,7 +745,7 @@ export default function BabyIsland() {
         <div className="panel-card bb-rest-card">
           <img src="/images/baby/bear.jpg" alt="小熊休息" className="bb-rest-img" />
           <h3>🐻 小熊打哈欠啦，保护小眼睛！</h3>
-          <p>宝宝已经玩满 {limitMin} 分钟啦～歇歇眼睛去玩积木，或者切到「🌙 护眼磨耳朵」只听儿歌不看屏！</p>
+          <p>宝宝已经玩满 {limitMin} 分钟啦～歇歇眼睛去玩积木，或者切到「🌙 哄睡摇篮曲」只听不看屏！</p>
           <div className="btn-row">
             <button
               type="button"
@@ -700,7 +755,7 @@ export default function BabyIsland() {
                 setTab('radio');
               }}
             >
-              🌙 切到磨耳朵（不看屏）
+              🌙 切到哄睡电台（不看屏）
             </button>
             <button
               type="button"
@@ -717,10 +772,10 @@ export default function BabyIsland() {
         </div>
       )}
 
-      {/* ===================== TAB 0: 💃 宝宝音乐舞会（默认首屏） ===================== */}
+      {/* ===================== TAB 0: 💃 真人高清唱跳舞会（默认首屏） ===================== */}
       {!restDue && tab === 'dance' && <BabyDanceStage />}
 
-      {/* ===================== TAB 1: 超大点读认知卡 ===================== */}
+      {/* ===================== TAB 1: 🖼️ 绘本点读卡 + 🎯 找一找小游戏 ===================== */}
       {!restDue && tab === 'cards' && (
         <div className="panel-card bb-panel">
           <div className="bb-cat-row">
@@ -735,6 +790,10 @@ export default function BabyIsland() {
                   stopAllSpeech();
                   setCat(c.id);
                   setCardIdx(0);
+                  if (cardView === 'find') {
+                    const nextPool = BABY_CARDS.filter((item) => item.cat === c.id);
+                    startFindRound(nextPool, findOptCount, undefined, true);
+                  }
                 }}
               >
                 <span>{c.emoji}</span>
@@ -744,42 +803,96 @@ export default function BabyIsland() {
           </div>
 
           <div className="bb-sub-toolbar">
-            <div className="bb-lang-pills">
-              {(
-                [
-                  ['zh', '🇨🇳 中文+拟声'],
-                  ['zh-en', '🇺🇸 中英双语'],
-                  ['zh-en-ja', '🇯🇵 中英日三语'],
-                ] as [LangMode, string][]
-              ).map(([m, label]) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`hz-chip${lang === m ? ' on' : ''}`}
-                  onClick={() => setLang(m)}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="bb-card-modes" role="group" aria-label="点读玩法">
+              <button
+                type="button"
+                className={`bb-view-toggle${cardView === 'big' ? ' on' : ''}`}
+                onClick={() => setCardView('big')}
+              >
+                📖 大图点读
+              </button>
+              <button
+                type="button"
+                className={`bb-view-toggle${cardView === 'find' ? ' on' : ''}`}
+                onClick={() => {
+                  setCardView('find');
+                  startFindRound(catCards, findOptCount, undefined, true);
+                }}
+              >
+                🎯 找一找
+              </button>
+              <button
+                type="button"
+                className={`bb-view-toggle${cardView === 'grid' ? ' on' : ''}`}
+                onClick={() => setCardView('grid')}
+              >
+                🧩 全部一览
+              </button>
             </div>
-            <button
-              type="button"
-              className="bb-view-toggle"
-              onClick={() => setGridView((v) => !v)}
-            >
-              {gridView ? '📖 切到大图模式' : '🧩 全部一览'}
-            </button>
+
+            {cardView !== 'find' ? (
+              <div className="bb-lang-pills">
+                {(
+                  [
+                    ['zh', '🇨🇳 中文'],
+                    ['zh-en', '🇺🇸 中英'],
+                    ['zh-en-ja', '🇯🇵 三语'],
+                  ] as [LangMode, string][]
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`hz-chip${lang === m ? ' on' : ''}`}
+                    onClick={() => setLang(m)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="bb-lang-pills">
+                <button
+                  type="button"
+                  className={`hz-chip${findOptCount === 2 ? ' on' : ''}`}
+                  onClick={() => {
+                    setFindOptCount(2);
+                    startFindRound(catCards, 2, undefined, true);
+                  }}
+                >
+                  2 张 · 超简单
+                </button>
+                <button
+                  type="button"
+                  className={`hz-chip${findOptCount === 3 ? ' on' : ''}`}
+                  onClick={() => {
+                    setFindOptCount(3);
+                    startFindRound(catCards, 3, undefined, true);
+                  }}
+                >
+                  3 张 · 进阶
+                </button>
+              </div>
+            )}
           </div>
 
-          {!gridView && curCard ? (
+          {cardView === 'big' && curCard && (
             <div className="bb-big-stage">
               <button
                 type="button"
                 className={`bb-hero-card${bounceId === curCard.id ? ' pop' : ''}`}
                 style={{ background: curCard.bg }}
                 onClick={() => speakCard(curCard)}
+                onTouchStart={handleHeroTouchStart}
+                onTouchEnd={handleHeroTouchEnd}
               >
-                <span className="bb-tap-hint">👆 点一点就会说话哦</span>
+                <span className="bb-tap-hint">👆 点一下说话 · 左右滑切卡</span>
+                {cardSpark > 0 && (
+                  <span key={cardSpark} className="bb-card-sparks" aria-hidden="true">
+                    <span>✨</span>
+                    <span>💖</span>
+                    <span>⭐</span>
+                  </span>
+                )}
                 {curCard.img ? (
                   <div className="bb-img-frame">
                     <img src={curCard.img} alt={curCard.zh} className="bb-card-img" />
@@ -829,7 +942,66 @@ export default function BabyIsland() {
                 </button>
               </div>
             </div>
-          ) : (
+          )}
+
+          {cardView === 'find' && findRound && (
+            <div className="bb-find-wrap">
+              <div className="bb-find-prompt">
+                <div className="bb-find-q">
+                  🎯 宝宝找一找：<strong>「{findRound.target.zh}」</strong>在哪里呀？
+                </div>
+                <div className="bb-find-actions">
+                  <button
+                    type="button"
+                    className="bb-find-say"
+                    onClick={() => speakZh(`宝宝找一找，${findRound.target.zh}在哪里呀？`, 0.88)}
+                  >
+                    🔊 再问一遍
+                  </button>
+                  <button
+                    type="button"
+                    className="bb-find-say ghost"
+                    onClick={() => startFindRound(catCards, findOptCount, findRound.target.id, true)}
+                  >
+                    🔄 换一题
+                  </button>
+                  <span className="bb-find-score">⭐ 已找到 {findScore} 次</span>
+                </div>
+              </div>
+
+              <div className={`bb-find-grid cols-${findRound.options.length}`}>
+                {findRound.options.map((opt) => {
+                  const isWin = findCelebratedId === opt.id;
+                  const isNudge = findNudgeId === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`bb-find-card${isWin ? ' win' : ''}${isNudge ? ' nudge' : ''}`}
+                      style={{ background: opt.bg }}
+                      onClick={() => handlePickFindOption(opt)}
+                    >
+                      {isWin && <span className="bb-find-win-badge">🎉 找到啦！</span>}
+                      {opt.img ? (
+                        <img src={opt.img} alt={opt.zh} className="bb-find-img" />
+                      ) : opt.swatch ? (
+                        <div className="bb-find-shape">{renderColorVisual(opt)}</div>
+                      ) : (
+                        <span className="bb-find-emoji" aria-hidden="true">
+                          {opt.emoji}
+                        </span>
+                      )}
+                      <span className="bb-find-label">
+                        {isWin ? `${opt.zh} · ${opt.soundZh}` : opt.zh}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {cardView === 'grid' && (
             <div className="bb-card-grid">
               {catCards.map((item, i) => (
                 <button
@@ -860,7 +1032,7 @@ export default function BabyIsland() {
         </div>
       )}
 
-      {/* ===================== TAB 2: 躲猫猫 & 戳泡泡 ===================== */}
+      {/* ===================== TAB 2: 🙈 躲猫猫惊喜剧场 & 🫧 奇幻泡泡池 ===================== */}
       {!restDue && tab === 'play' && (
         <div className="panel-card bb-panel">
           <div className="bb-play-switch">
@@ -873,7 +1045,7 @@ export default function BabyIsland() {
                 setPlaySub('peekaboo');
               }}
             >
-              🙈 躲猫猫 Peek-a-Boo
+              🙈 躲猫猫剧场
             </button>
             <button
               type="button"
@@ -884,7 +1056,7 @@ export default function BabyIsland() {
                 setPlaySub('bubbles');
               }}
             >
-              🫧 戳彩色泡泡
+              🫧 奇幻泡泡池
             </button>
           </div>
 
@@ -892,18 +1064,28 @@ export default function BabyIsland() {
             <div className="bb-pk-wrap">
               <button
                 type="button"
-                className={`bb-pk-stage${pkRevealed ? ' revealed' : ' hiding'}`}
+                className={`bb-pk-stage${pkRevealed ? ' revealed' : ' hiding'}${pkWiggling ? ' wiggle' : ''}`}
                 style={{ background: pkRevealed ? curSpotAnimal.bg : curSpot.coverBg }}
                 onClick={handlePeekabooTap}
               >
+                {/* 左右拉开的小幕布装饰 */}
+                <span className={`bb-pk-door left${pkRevealed ? ' open' : ''}`} aria-hidden="true" />
+                <span className={`bb-pk-door right${pkRevealed ? ' open' : ''}`} aria-hidden="true" />
+
                 {!pkRevealed ? (
-                  <>
-                    <div className="bb-pk-cover-emoji">{curSpot.coverEmoji}</div>
+                  <div className="bb-pk-front">
+                    <div className="bb-pk-peek-chip">🐾 好像动了一下，听听是谁在叫？</div>
+                    <div className="bb-pk-cover-wrap">
+                      <span className="bb-pk-cover-emoji">{curSpot.coverEmoji}</span>
+                      <span className="bb-pk-ear-hint" aria-hidden="true">
+                        {curSpotAnimal.emoji}
+                      </span>
+                    </div>
                     <div className="bb-pk-title">谁躲在{curSpot.coverLabel}里面呀？</div>
                     <div className="bb-pk-sub">👆 宝宝拍一拍打开看看！</div>
-                  </>
+                  </div>
                 ) : (
-                  <>
+                  <div className="bb-pk-reveal-box">
                     <div className="bb-pk-badge">🎉 躲猫猫！被你找到啦！</div>
                     <div className="bb-img-frame pk">
                       <img
@@ -914,7 +1096,7 @@ export default function BabyIsland() {
                     </div>
                     <div className="bb-card-zh">{curSpotAnimal.zh}</div>
                     <div className="bb-card-sound">🔊 {curSpotAnimal.soundZh}！</div>
-                  </>
+                  </div>
                 )}
               </button>
 
@@ -923,9 +1105,9 @@ export default function BabyIsland() {
                   <button
                     type="button"
                     className="btn ghost"
-                    onClick={() => speakZh(curSpot.clueZh, 0.88)}
+                    onClick={handlePeekabooWiggleClue}
                   >
-                    🔊 听听是谁在叫
+                    🔊 敲一敲听叫声
                   </button>
                 ) : (
                   <button type="button" className="btn primary" onClick={handleNextPeekaboo}>
@@ -958,10 +1140,11 @@ export default function BabyIsland() {
                     </button>
                   ))}
                 </div>
-                <span className="bb-bub-count">🫧 已戳破 {popCount} 个</span>
+                <span className="bb-bub-count">🫧 已戳破 {popCount} 个（每 5 个放烟花）</span>
               </div>
 
-              <div className="bb-bub-sky" aria-label="泡泡池">
+              <div className="bb-bub-sky" aria-label="奇幻泡泡池">
+                {bubbleCheerText && <div className="bb-bub-cheer">{bubbleCheerText}</div>}
                 {bubbles.map((b) => {
                   const col = BUBBLE_COLORS[b.colorIdx];
                   return (
@@ -981,6 +1164,18 @@ export default function BabyIsland() {
                       onPointerDown={(e) => handlePopBubble(b, e)}
                     >
                       <span className="bb-bubble-shine" />
+                      {b.prizeImg ? (
+                        <img
+                          src={b.prizeImg}
+                          alt=""
+                          className="bb-bubble-prize-img"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <span className="bb-bubble-prize-emo" aria-hidden="true">
+                          {b.prizeEmoji}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -990,44 +1185,108 @@ export default function BabyIsland() {
                     className="bb-burst"
                     style={{ left: `${pt.xPct}%`, top: `${pt.yPct}%` }}
                   >
-                    ✨ {pt.label}
+                    ✨ {pt.emoji} {pt.label}
                   </span>
                 ))}
-                <div className="bb-bub-hint">👆 小手轻轻戳泡泡，会“啵”一声说话哦～</div>
+                <div className="bb-bub-hint">👆 小手戳破彩色泡泡，每满 5 个有烟花惊喜哦～</div>
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* ===================== TAB 3: 彩虹八音盒小琴键 ===================== */}
+      {/* ===================== TAB 3: 🎹 童话彩虹琴 & ✨ 跟灯弹儿歌 ===================== */}
       {!restDue && tab === 'piano' && (
         <div className="panel-card bb-panel">
           <div className="bb-piano-bar">
-            <button
-              type="button"
-              className={`hz-chip${pentatonic ? ' on' : ''}`}
-              onClick={() => setPentatonic((v) => !v)}
-            >
-              {pentatonic ? '✨ 五声音阶（怎么拍都好听）' : '🎼 完整 8 音阶'}
-            </button>
-            <button
-              type="button"
-              className={`hz-chip${instrument === 'musicbox' ? ' on' : ''}`}
-              onClick={() => setInstrument((v) => (v === 'marimba' ? 'musicbox' : 'marimba'))}
-            >
-              {instrument === 'marimba' ? '🪵 木琴音色' : '✨ 八音盒音色'}
-            </button>
+            <div className="bb-piano-group" role="group" aria-label="弹奏模式">
+              <button
+                type="button"
+                className={`hz-chip${pianoMode === 'free' ? ' on' : ''}`}
+                onClick={() => setPianoMode('free')}
+              >
+                🎹 自由拍拍弹
+              </button>
+              <button
+                type="button"
+                className={`hz-chip${pianoMode === 'follow' ? ' on' : ''}`}
+                onClick={() => handleSelectGuideSong(guideSong)}
+              >
+                ✨ 跟灯弹儿歌
+              </button>
+            </div>
+
+            <div className="bb-piano-group" role="group" aria-label="乐器音色">
+              {(
+                [
+                  ['marimba', '🪵 实木木琴'],
+                  ['musicbox', '✨ 水晶八音盒'],
+                  ['animal', '🐾 动物合唱'],
+                ] as [InstrumentKind, string][]
+              ).map(([inst, label]) => (
+                <button
+                  key={inst}
+                  type="button"
+                  className={`hz-chip${instrument === inst ? ' on' : ''}`}
+                  onClick={() => setInstrument(inst)}
+                >
+                  {label}
+                </button>
+              ))}
+              {pianoMode === 'free' && (
+                <button
+                  type="button"
+                  className={`hz-chip${pentatonic ? ' on' : ''}`}
+                  onClick={() => setPentatonic((v) => !v)}
+                >
+                  {pentatonic ? '🌟 五声音阶' : '🎼 8音阶'}
+                </button>
+              )}
+            </div>
           </div>
+
+          {pianoMode === 'follow' && (
+            <div className="bb-guide-banner">
+              <div className="bb-guide-top">
+                <b>
+                  {guideSong.emoji} 正在跟灯弹：《{guideSong.title}》
+                </b>
+                <span>
+                  {guideFinished
+                    ? '🎉 弹完啦！真棒！'
+                    : `跟着亮灯拍一拍 · ${guideStep} / ${guidePlayableNotes.length}`}
+                </span>
+              </div>
+              <div className="bb-guide-track">
+                <i
+                  style={{
+                    width: `${Math.min(100, (guideStep / Math.max(1, guidePlayableNotes.length)) * 100)}%`,
+                  }}
+                />
+              </div>
+              {guideFinished && (
+                <div className="bb-guide-done-row">
+                  <button
+                    type="button"
+                    className="btn primary sm"
+                    onClick={() => handleSelectGuideSong(guideSong)}
+                  >
+                    🔁 再弹一遍
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className={`bb-keys-grid${visibleKeys.length === 6 ? ' six' : ''}`}>
             {visibleKeys.map((k) => {
               const isHit = activeKey === k.idx;
+              const isGuide = guideTargetKey === k.idx;
               return (
                 <button
                   key={k.note}
                   type="button"
-                  className={`bb-key${isHit ? ' hit' : ''}`}
+                  className={`bb-key${isHit ? ' hit' : ''}${isGuide ? ' guide' : ''}`}
                   style={
                     {
                       '--key-bg': k.color,
@@ -1039,9 +1298,14 @@ export default function BabyIsland() {
                     handlePressKey(k.idx);
                   }}
                 >
+                  {isGuide && (
+                    <span className="bb-guide-hand" aria-hidden="true">
+                      👆
+                    </span>
+                  )}
                   {notePop && notePop.keyIdx === k.idx && (
                     <span key={notePop.id} className="bb-note-float">
-                      🎵
+                      {instrument === 'animal' ? '🐾' : '🎵'}
                     </span>
                   )}
                   <span className="bb-key-dot" />
@@ -1052,20 +1316,32 @@ export default function BabyIsland() {
           </div>
 
           <div className="bb-songs-box">
-            <div className="bb-songs-title">🎶 点一首经典儿歌，自动弹给宝宝听（彩虹键会跟着亮哦）：</div>
+            <div className="bb-songs-title">
+              🎶 选一首儿歌：点歌名可「✨ 跟着亮灯自己弹」，点 🔊 可「自动示范弹」
+            </div>
             <div className="bb-songs-list">
               {BABY_SONGS.map((song) => {
-                const isOn = playingSongId === song.id;
+                const isPlaying = playingSongId === song.id;
+                const isGuided = pianoMode === 'follow' && guideSongId === song.id;
                 return (
-                  <button
-                    key={song.id}
-                    type="button"
-                    className={`bb-song-btn${isOn ? ' playing' : ''}`}
-                    onClick={() => handleToggleSong(song)}
-                  >
-                    <span>{isOn ? '⏹️' : song.emoji}</span>
-                    <span>{isOn ? `停止：${song.title}` : song.title}</span>
-                  </button>
+                  <div key={song.id} className={`bb-song-pill${isGuided || isPlaying ? ' active' : ''}`}>
+                    <button
+                      type="button"
+                      className="bb-song-pick"
+                      onClick={() => handleSelectGuideSong(song)}
+                    >
+                      <span>{song.emoji}</span>
+                      <span>{song.title}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`bb-song-demo${isPlaying ? ' playing' : ''}`}
+                      onClick={() => handleToggleSong(song)}
+                      aria-label={isPlaying ? `停止示范 ${song.title}` : `自动示范 ${song.title}`}
+                    >
+                      {isPlaying ? '⏹️' : '🔊'}
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -1073,171 +1349,8 @@ export default function BabyIsland() {
         </div>
       )}
 
-      {/* ===================== TAB 4: 护眼磨耳朵电台 ===================== */}
-      {!restDue && tab === 'radio' && (
-        <div className="panel-card bb-panel bb-radio-panel">
-          <div className="bb-radio-head">
-            <div>
-              <h3>🌙 护眼磨耳朵电台</h3>
-              <p>少看屏幕多听好声音！支持定时自动停，点「护眼暗屏锁」还能放枕边防误触。</p>
-            </div>
-            <button
-              type="button"
-              className="btn primary sm"
-              onClick={() => setDimLock(true)}
-            >
-              🌙 护眼暗屏锁
-            </button>
-          </div>
-
-          <div className="bb-radio-status">
-            <div className="bb-radio-now">
-              {radioActiveId ? (
-                <>
-                  <span className="bb-pulse-dot" />
-                  <span>正在播放：{radioLabel}</span>
-                  {radioRemainSec > 0 && <span className="bb-radio-cd">· {formatMMSS(radioRemainSec)} 后停</span>}
-                </>
-              ) : (
-                <span>🎧 选一首童谣或八音盒摇篮曲开始播放</span>
-              )}
-            </div>
-            {radioActiveId && (
-              <button type="button" className="btn ghost sm" onClick={stopAllBabyAudio}>
-                ⏹️ 停止
-              </button>
-            )}
-          </div>
-
-          <div className="bb-radio-timer-row">
-            <span className="bb-sec-label">⏱️ 定时停止：</span>
-            {[5, 10, 15, 0].map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`hz-chip${radioTimerMin === m ? ' on' : ''}`}
-                onClick={() => {
-                  setRadioTimerMin(m);
-                  if (radioActiveId) setRadioRemainSec(m * 60);
-                }}
-              >
-                {m === 0 ? '不定时' : `${m} 分钟`}
-              </button>
-            ))}
-          </div>
-
-          <div className="bb-radio-sec">
-            <div className="bb-radio-sec-head">
-              <b>🇨🇳 中文宝宝童谣 & 手指谣</b>
-              <button
-                type="button"
-                className={`bb-mini-play${radioActiveId === 'all-zh' ? ' on' : ''}`}
-                onClick={() => handlePlayAllRhymes('zh')}
-              >
-                {radioActiveId === 'all-zh' ? '⏹️ 停止连播' : '▶️ 全部连播'}
-              </button>
-            </div>
-            <div className="bb-rhyme-grid">
-              {BABY_RHYMES.filter((r) => r.lang === 'zh').map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  className={`bb-rhyme-card${radioActiveId === r.id ? ' on' : ''}`}
-                  onClick={() => handlePlayRhyme(r)}
-                >
-                  <div className="bb-rhyme-top">
-                    <span>
-                      {r.emoji} <strong>{r.title}</strong>
-                    </span>
-                    <span className="bb-rhyme-play">{radioActiveId === r.id ? '⏹️' : '🔊'}</span>
-                  </div>
-                  <div className="bb-rhyme-sub">{r.subtitle}</div>
-                  <div className="bb-rhyme-lines">{r.lines.join(' ')}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="bb-radio-sec">
-            <div className="bb-radio-sec-head">
-              <b>🇺🇸 英文磨耳朵经典童谣</b>
-              <button
-                type="button"
-                className={`bb-mini-play${radioActiveId === 'all-en' ? ' on' : ''}`}
-                onClick={() => handlePlayAllRhymes('en')}
-              >
-                {radioActiveId === 'all-en' ? '⏹️ 停止连播' : '▶️ 全部连播'}
-              </button>
-            </div>
-            <div className="bb-rhyme-grid">
-              {BABY_RHYMES.filter((r) => r.lang === 'en').map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  className={`bb-rhyme-card en${radioActiveId === r.id ? ' on' : ''}`}
-                  onClick={() => handlePlayRhyme(r)}
-                >
-                  <div className="bb-rhyme-top">
-                    <span>
-                      {r.emoji} <strong>{r.title}</strong>
-                    </span>
-                    <span className="bb-rhyme-play">{radioActiveId === r.id ? '⏹️' : '🔊'}</span>
-                  </div>
-                  <div className="bb-rhyme-sub">{r.subtitle}</div>
-                  <div className="bb-rhyme-lines">{r.lines[0]}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="bb-radio-sec">
-            <div className="bb-radio-sec-head">
-              <b>🎼 哄睡八音盒（离线柔和循环）</b>
-            </div>
-            <div className="bb-songs-list">
-              {BABY_SONGS.map((song) => {
-                const isOn = radioActiveId === `lullaby-${song.id}`;
-                return (
-                  <button
-                    key={song.id}
-                    type="button"
-                    className={`bb-song-btn${isOn ? ' playing' : ''}`}
-                    onClick={() => handlePlayLullaby(song)}
-                  >
-                    <span>{isOn ? '⏹️' : song.emoji}</span>
-                    <span>{isOn ? `正在循环：${song.title}` : `${song.title}（八音盒）`}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 🌙 全屏护眼暗屏防误触锁 */}
-      {dimLock && (
-        <div className="bb-dim-overlay" role="dialog" aria-label="护眼暗屏模式">
-          <div className="bb-dim-moon">🌙</div>
-          <div className="bb-dim-title">护眼纯听模式</div>
-          <div className="bb-dim-now">
-            {radioActiveId ? radioLabel : '当前未在播放，解锁后可点选儿歌或摇篮曲'}
-          </div>
-          {radioRemainSec > 0 && (
-            <div className="bb-dim-cd">⏱️ {formatMMSS(radioRemainSec)} 后自动停止</div>
-          )}
-          <button
-            type="button"
-            className="bb-dim-unlock"
-            onPointerDown={beginUnlockHold}
-            onPointerUp={cancelUnlockHold}
-            onPointerLeave={cancelUnlockHold}
-            onPointerCancel={cancelUnlockHold}
-          >
-            <span className="bb-dim-fill" style={{ width: `${unlockProgress}%` }} />
-            <span className="bb-dim-unlock-txt">🔓 长按 2 秒解锁亮屏</span>
-          </button>
-        </div>
-      )}
+      {/* ===================== TAB 4: 🌙 真人哄睡摇篮曲 & 晚安故事馆 ===================== */}
+      {!restDue && tab === 'radio' && <BabyLullabyRadio />}
     </div>
   );
 }
