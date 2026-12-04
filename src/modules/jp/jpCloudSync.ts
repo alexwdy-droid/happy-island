@@ -49,7 +49,7 @@ export function markSrsCardDeleted(id: string): Record<string, number> {
 }
 
 export function normalizeCloudVocab(raw: Partial<VocabProgressState> | undefined): VocabProgressState {
-  const validTiers: JlptTier[] = ['N5', 'N4', 'N3', 'N2'];
+  const validTiers: JlptTier[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
   const tier: JlptTier =
     raw?.activeTier && validTiers.includes(raw.activeTier) ? raw.activeTier : 'N5';
   return {
@@ -66,6 +66,7 @@ export function normalizeCloudVocab(raw: Partial<VocabProgressState> | undefined
       N4: Number(raw?.activeUnitByTier?.N4 || 0),
       N3: Number(raw?.activeUnitByTier?.N3 || 0),
       N2: Number(raw?.activeUnitByTier?.N2 || 0),
+      N1: Number(raw?.activeUnitByTier?.N1 || 0),
     },
   };
 }

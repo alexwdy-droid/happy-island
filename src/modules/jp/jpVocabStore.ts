@@ -1,6 +1,6 @@
 import type { SrsQuality } from './jpSrs';
 
-export type JlptTier = 'N5' | 'N4' | 'N3' | 'N2';
+export type JlptTier = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
 export type VocabCategory = 'verb' | 'adj' | 'adverb' | 'katakana' | 'trap' | 'life' | 'noun';
 
 export interface JpVocabEntry {
@@ -45,8 +45,9 @@ export const JLPT_TIERS: Array<{
 }> = [
   { tier: 'N5', emoji: '🌱', label: 'N5 基础', approxCount: 530, desc: '五十音后起步必备 · 生活核心词' },
   { tier: 'N4', emoji: '🚶', label: 'N4 进阶', approxCount: 1467, desc: '日常完整对话 · 动词形容词主力' },
-  { tier: 'N3', emoji: '💼', label: 'N3 职场', approxCount: 1981, desc: '日本工作生活自如 · 中级高频词' },
-  { tier: 'N2', emoji: '🏆', label: 'N2 冲刺', approxCount: 2383, desc: '考过 JLPT N2 核心词库 · 含音调' },
+  { tier: 'N3', emoji: '💼', label: 'N3 职场', approxCount: 1980, desc: '日本工作生活自如 · 中级高频词' },
+  { tier: 'N2', emoji: '🏆', label: 'N2 冲刺', approxCount: 2380, desc: '考过 JLPT N2 核心词库 · 含音调' },
+  { tier: 'N1', emoji: '👑', label: 'N1 巅峰', approxCount: 2863, desc: 'JLPT N1 书面/新闻/商务高阶词库 · 含音调' },
 ];
 
 export const VOCAB_CAT_META: Array<{ id: 'all' | 'featured' | VocabCategory; label: string }> = [
@@ -89,7 +90,7 @@ function defaultProgress(): VocabProgressState {
     streakDays: 0,
     lastStudyDate: '',
     activeTier: 'N5',
-    activeUnitByTier: { N5: 0, N4: 0, N3: 0, N2: 0 },
+    activeUnitByTier: { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 },
   };
 }
 
@@ -109,7 +110,11 @@ export function loadVocabProgress(): VocabProgressState {
       streakDays: typeof p.streakDays === 'number' ? p.streakDays : 0,
       lastStudyDate: typeof p.lastStudyDate === 'string' ? p.lastStudyDate : '',
       activeTier:
-        p.activeTier === 'N5' || p.activeTier === 'N4' || p.activeTier === 'N3' || p.activeTier === 'N2'
+        p.activeTier === 'N5' ||
+        p.activeTier === 'N4' ||
+        p.activeTier === 'N3' ||
+        p.activeTier === 'N2' ||
+        p.activeTier === 'N1'
           ? p.activeTier
           : 'N5',
       activeUnitByTier: {
@@ -117,6 +122,7 @@ export function loadVocabProgress(): VocabProgressState {
         N4: p.activeUnitByTier?.N4 ?? 0,
         N3: p.activeUnitByTier?.N3 ?? 0,
         N2: p.activeUnitByTier?.N2 ?? 0,
+        N1: p.activeUnitByTier?.N1 ?? 0,
       },
     };
   } catch {
@@ -205,7 +211,7 @@ export async function loadVocabTier(tier: JlptTier): Promise<JpVocabEntry[]> {
 
 export async function loadAllVocabTiers(): Promise<JpVocabEntry[]> {
   const lists = await Promise.all(
-    (['N5', 'N4', 'N3', 'N2'] as JlptTier[]).map((t) => loadVocabTier(t)),
+    (['N5', 'N4', 'N3', 'N2', 'N1'] as JlptTier[]).map((t) => loadVocabTier(t)),
   );
   return lists.flat();
 }

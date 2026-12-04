@@ -119,7 +119,7 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
   {
     id: 'jp',
     title: '爸爸的日语馆',
-    subtitle: 'N5起步 → N2冲刺 · 云端同步 · 动词变形 · 迷你模考',
+    subtitle: 'N5起步 → N1巅峰 · 48课 · 9,220词 · 云端同步 · 模考',
     icon: '🗼',
     colors: ['#1E3356', '#2D4E80'],
     section: 'adult',

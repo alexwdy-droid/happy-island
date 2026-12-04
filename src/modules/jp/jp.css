@@ -1092,7 +1092,7 @@
 
   .jp-stage-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     margin-bottom: 11px;
   }
@@ -1781,10 +1781,10 @@
     transform: translateY(1px);
   }
 
-  /* JLPT N5-N2 四级词库与每日背词看板 */
+  /* JLPT N5-N1 五级词库与每日背词看板 */
   .jp-tier-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 7px;
     margin-bottom: 12px;
   }
@@ -1986,7 +1986,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .jp-stage-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .jp-unit-bar {
       flex-wrap: wrap;

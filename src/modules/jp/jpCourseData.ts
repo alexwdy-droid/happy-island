@@ -1,8 +1,9 @@
+import { JP_LESSONS_N1 } from './jpCourseDataN1';
 import { JP_LESSONS_N2 } from './jpCourseDataN2';
 import { JP_LESSONS_N3 } from './jpCourseDataN3';
 
 export type ChunkRole = 'topic' | 'particle' | 'verb' | 'noun' | 'adj' | 'polite';
-export type CourseStage = 'N5N4' | 'N3' | 'N2';
+export type CourseStage = 'N5N4' | 'N3' | 'N2' | 'N1';
 
 export interface LessonChunk {
   jp: string;
@@ -82,6 +83,14 @@ export const COURSE_STAGES: Array<{
     range: '第 25–36 课',
     srsLevel: 'L3',
     desc: '攻克 JLPT N2 必考复合语法、商业阅读支架与职场邮件郑重敬语',
+  },
+  {
+    id: 'N1',
+    emoji: '👑',
+    label: 'Stage 4 · N1 巅峰精通',
+    range: '第 37–48 课',
+    srsLevel: 'L3',
+    desc: '打通 JLPT N1 书面高阶句型、新闻社论逻辑、文语残余与商务谈判外交敬语',
   },
 ];
 
@@ -1133,6 +1142,7 @@ export const JP_ALL_LESSONS: JpLesson[] = [
   ...JP_LESSONS.map((l) => ({ ...l, stage: 'N5N4' as CourseStage })),
   ...JP_LESSONS_N3,
   ...JP_LESSONS_N2,
+  ...JP_LESSONS_N1,
 ];
 
 export function getLessonStage(lesson: JpLesson): CourseStage {

@@ -336,7 +336,7 @@ export default function JpProIsland() {
     const preset = JP_VOICE_PRESETS.find((p) => p.id === nextId) || JP_VOICE_PRESETS[0];
     setAiVoiceOverride(preset.override);
     stopAllSpeech();
-    speakJa('こんにちは。毎日少しずつ練習して、来年N2に合格しましょう！', preset.rate);
+    speakJa('こんにちは。毎日少しずつ練習して、N2からN1まで着実に合格しましょう！', preset.rate);
   };
 
   const matchLevel = useCallback(
@@ -851,13 +851,14 @@ export default function JpProIsland() {
   const curLesson: JpLesson = JP_ALL_LESSONS[courseIdx] || JP_ALL_LESSONS[0];
   const curJlptPack = courseJlptBank ? courseJlptBank[curLesson.id] : undefined;
 
-  // 每节主线课自动挂接大词库中对应的 20 词 JLPT 单元，打通“主线语法骨架 + 6,361 考级词汇量”
+  // 每节主线课自动挂接大词库中对应的 20 词 JLPT 单元，打通“主线语法骨架 + 9,220 考级词汇量”
   const coursePairedMeta = useMemo((): { tier: JlptTier; unitIdx: number } => {
     const n = curLesson.num;
     if (n <= 6) return { tier: 'N5', unitIdx: n - 1 };
     if (n <= 12) return { tier: 'N4', unitIdx: n - 7 };
     if (n <= 24) return { tier: 'N3', unitIdx: n - 13 };
-    return { tier: 'N2', unitIdx: n - 25 };
+    if (n <= 36) return { tier: 'N2', unitIdx: n - 25 };
+    return { tier: 'N1', unitIdx: n - 37 };
   }, [curLesson.num]);
 
   useEffect(() => {
@@ -1282,12 +1283,12 @@ export default function JpProIsland() {
         </button>
       </div>
 
-      {/* ===================== TAB 0: 36 课三阶段完整主线（N5-N4 → N3 → N2） ===================== */}
+      {/* ===================== TAB 0: 48 课四阶段完整主线（N5-N4 → N3 → N2 → N1） ===================== */}
       {tab === 'course' && (
         <div className="panel-card jp-panel">
           <div className="jp-course-top">
             <div>
-              <h2>🧭 36 课进阶主线（五十音 → N4 → N3 → N2）</h2>
+              <h2>🧭 48 课进阶主线（五十音 → N4 → N3 → N2 → N1）</h2>
               <p>
                 每课 4 步闭环：<b>1 分钟积木 → 6 个本课词 → 逐词拆解对话 → 3 题验收</b>。
                 {curStageMeta.desc}
@@ -1639,7 +1640,7 @@ export default function JpProIsland() {
                               📚 本课配套 {coursePairedMeta.tier} 考级扩充词（Unit {coursePairedMeta.unitIdx + 1} · {coursePairedWords.length} 词）
                             </div>
                             <div className="jp-paired-sub">
-                              全库共 6,361 词（N5 530 + N4 1,467 + N3 1,981 + N2 2,383 · 已累计学 {totalVocabLearned} 词）
+                              全库共 9,220 词（N5 530 + N4 1,467 + N3 1,980 + N2 2,380 + N1 2,863 · 已累计学 {totalVocabLearned} 词）
                             </div>
                           </div>
                           <div className="jp-line-tools">
@@ -1983,7 +1984,7 @@ export default function JpProIsland() {
                             switchTab('exam');
                           }}
                         >
-                          🏆 36 课全通关！去 🎯 N2 阶梯提分实战 ▶
+                          👑 48 课全通关（N5→N1）！去 🎯 考级提分实战 ▶
                         </button>
                       )}
                     </div>
@@ -2014,7 +2015,7 @@ export default function JpProIsland() {
             <h2>🏙️ 日本生活 & 职场场景句矿</h2>
             <p>
               {level === 'ALL'
-                ? '覆盖 N5 起步 → N3 进阶 → N2 冲刺全部 12 个在日高频场景，支持假名开关、双语体对照与盲听。'
+                ? '覆盖 N5 起步 → N3 进阶 → N2 冲刺 → N1 巅峰全部 15 个在日高频场景，支持假名开关、双语体对照与盲听。'
                 : JP_LEVEL_META[level].desc}
             </p>
           </div>
@@ -2229,17 +2230,17 @@ export default function JpProIsland() {
         </div>
       )}
 
-      {/* ===================== TAB 2: JLPT N5-N2 全量分级词库（6,361 词 + 每日背词闭环） ===================== */}
+      {/* ===================== TAB 2: JLPT N5-N1 全量分级词库（9,220 词 + 每日背词闭环） ===================== */}
       {tab === 'vocab' && (
         <div className="panel-card jp-panel">
           <div className="jp-head">
-            <h2>📚 JLPT N5 → N2 分级核心词库（共 6,361 词）</h2>
+            <h2>📚 JLPT N5 → N1 分级核心词库（共 9,220 词）</h2>
             <p>
-              内置完整 <b>N5(530) / N4(1,467) / N3(1,981) / N2(2,383)</b> 带音调分级词库，按中国人最容易卡壳的动词/副词/外来语优先排序，自动断点记忆并同步到艾宾浩斯复习。
+              内置完整 <b>N5(530) / N4(1,467) / N3(1,980) / N2(2,380) / N1(2,863)</b> 带音调分级词库，按中国人最容易卡壳的动词/副词/外来语优先排序，自动断点记忆并同步到艾宾浩斯复习。
             </p>
           </div>
 
-          {/* 四级 JLPT 真实等级切换 */}
+          {/* 五级 JLPT 真实等级切换 */}
           <div className="jp-tier-grid" role="tablist" aria-label="JLPT 词汇等级">
             {JLPT_TIERS.map((t) => (
               <button
@@ -2598,23 +2599,23 @@ export default function JpProIsland() {
             />
           )}
 
-          {/* 2D: 跨 N5-N2 全库 6,361 词秒查 */}
+          {/* 2D: 跨 N5-N1 全库 9,220 词秒查 */}
           {vocabMode === 'search' && (
             <div className="jp-search-box">
               <input
                 type="search"
                 className="jp-input"
-                placeholder="输入日语汉字、假名或中文查词（例如：届ける / たまに / 习惯）"
+                placeholder="输入日语汉字、假名或中文查词（例如：届ける / 踏まえる / 习惯）"
                 value={vocabQuery}
                 onChange={(e) => setVocabQuery(e.target.value)}
               />
-              {searchLoading && <div className="jp-vocab-loading">⏳ 正在载入 N5–N2 全量 6,361 词索引…</div>}
+              {searchLoading && <div className="jp-vocab-loading">⏳ 正在载入 N5–N1 全量 9,220 词索引…</div>}
               {!searchLoading && vocabQuery.trim() && searchResults.length === 0 && (
                 <div className="jp-vocab-loading">未找到包含「{vocabQuery}」的词条，试试换个关键词。</div>
               )}
               {!vocabQuery.trim() && (
                 <div className="jp-step-tip">
-                  💡 在日本街头、超市或公司看到生词？直接输入汉字/假名/中文，秒查全部 <b>6,361 个 N5–N2 核心词</b>，并可一键收进 🧠 复习！
+                  💡 在日本街头、超市或公司看到生词？直接输入汉字/假名/中文，秒查全部 <b>9,220 个 N5–N1 核心词</b>，并可一键收进 🧠 复习！
                 </div>
               )}
               {searchResults.length > 0 && (
@@ -2796,7 +2797,7 @@ export default function JpProIsland() {
         <div className="panel-card jp-panel">
           <div className="jp-head">
             <h2>🎯 JLPT 考级提分 · 专项快刷 + 迷你模考</h2>
-            <p>涵盖汉字读音、语法对比、听力应答、动词 6 形变形与 N5~N2 12 分钟限时模考，错题自动云端同步复习本。</p>
+            <p>涵盖汉字读音、语法对比、听力应答、动词 6 形变形与 N5~N1 12 分钟限时模考，错题自动云端同步复习本。</p>
           </div>
 
           {examSub !== 'verb' && examSub !== 'mock' && levelFilterStrip}

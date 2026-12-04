@@ -50,6 +50,7 @@ const TIERS: Array<{ tier: JlptTier; label: string; desc: string; level: JpLevel
   { tier: 'N4', label: 'JLPT N4', desc: '进阶巩固 · 动词活用/可能被动/复合表达', level: 'L1' },
   { tier: 'N3', label: 'JLPT N3', desc: '日本生活职场 · 中级词汇/接续/语境辨析', level: 'L2' },
   { tier: 'N2', label: 'JLPT N2', desc: '考级冲刺 · 书面语法/高阶敬语/易混词义', level: 'L3' },
+  { tier: 'N1', label: 'JLPT N1', desc: '巅峰精通 · 高阶书面/外交敬语/深度辨析', level: 'L3' },
 ];
 
 const MOCK_DURATION_SEC = 12 * 60;
@@ -213,7 +214,11 @@ async function generateMockPaper(tier: JlptTier): Promise<MockQuestion[]> {
   }
 
   const needGrammar = 5 - pickedBank.length;
-  const matchedGrammar = GRAMMAR_POINTS.filter((g) => g.level === jpLevel);
+  const exactTierGrammar = GRAMMAR_POINTS.filter((g) => g.jlpt === tier);
+  const matchedGrammar =
+    exactTierGrammar.length >= needGrammar
+      ? exactTierGrammar
+      : GRAMMAR_POINTS.filter((g) => g.level === jpLevel);
   const grammarPool = matchedGrammar.length >= needGrammar ? matchedGrammar : GRAMMAR_POINTS;
   for (const g of shuffle(grammarPool).slice(0, needGrammar)) {
     questions.push({
@@ -238,7 +243,16 @@ async function generateMockPaper(tier: JlptTier): Promise<MockQuestion[]> {
   }
 
   // 4. 听力即时应答：3 题（7 + 8 + 8 = 23 分，全卷合计 100 分）
-  const matchedListen = LISTEN_DRILLS.filter((l) => l.level === jpLevel);
+  const exactTierListen =
+    tier === 'N1'
+      ? LISTEN_DRILLS.filter((l) => l.id.startsWith('ls-n1-'))
+      : tier === 'N2'
+        ? LISTEN_DRILLS.filter((l) => l.id.startsWith('ls-l3-'))
+        : [];
+  const matchedListen =
+    exactTierListen.length >= 3
+      ? exactTierListen
+      : LISTEN_DRILLS.filter((l) => l.level === jpLevel);
   const listenPool = matchedListen.length >= 3 ? matchedListen : LISTEN_DRILLS;
   shuffle(listenPool)
     .slice(0, 3)

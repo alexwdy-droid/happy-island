@@ -7,7 +7,7 @@ export interface DrillWordItem {
   word: string;
   reading: string;
   zh: string;
-  jlpt: 'N5' | 'N4' | 'N3' | 'N2';
+  jlpt: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
   pos?: string;
   accent?: string;
   tip?: string;

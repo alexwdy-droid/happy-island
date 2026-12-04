@@ -4,7 +4,7 @@ import { ensureSchema, getSql, isDbConfigured, jsonResponse } from './_lib/db.js
 
 interface VocabProgressRecordPayload {
   status: 'learning' | 'mastered';
-  jlpt: 'N5' | 'N4' | 'N3' | 'N2';
+  jlpt: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
   updatedAt: string;
 }
 
@@ -42,7 +42,7 @@ interface JpSyncPayload {
   deletedSrsMap?: Record<string, number>;
 }
 
-const VALID_TIERS = new Set(['N5', 'N4', 'N3', 'N2']);
+const VALID_TIERS = new Set(['N5', 'N4', 'N3', 'N2', 'N1']);
 
 function sanitizeStringArray(arr: unknown, maxLen: number, maxStr = 64): string[] {
   if (!Array.isArray(arr)) return [];
@@ -73,12 +73,14 @@ function sanitizeLearnedMap(raw: unknown): Record<string, VocabProgressRecordPay
   const out: Record<string, VocabProgressRecordPayload> = {};
   let count = 0;
   for (const [id, val] of Object.entries(raw as Record<string, unknown>)) {
-    if (count >= 7000) break;
+    if (count >= 12000) break;
     const key = String(id || '').trim().slice(0, 64);
     if (!key || !val || typeof val !== 'object') continue;
     const rec = val as Partial<VocabProgressRecordPayload>;
     const jlpt =
-      rec.jlpt && VALID_TIERS.has(rec.jlpt) ? (rec.jlpt as 'N5' | 'N4' | 'N3' | 'N2') : 'N5';
+      rec.jlpt && VALID_TIERS.has(rec.jlpt)
+        ? (rec.jlpt as 'N5' | 'N4' | 'N3' | 'N2' | 'N1')
+        : 'N5';
     out[key] = {
       status: rec.status === 'mastered' ? 'mastered' : 'learning',
       jlpt,
@@ -109,6 +111,7 @@ function sanitizeVocabProgress(raw: unknown): Required<VocabProgressPayload> {
     N4: Math.max(0, Math.floor(Number(rawUnits.N4) || 0)),
     N3: Math.max(0, Math.floor(Number(rawUnits.N3) || 0)),
     N2: Math.max(0, Math.floor(Number(rawUnits.N2) || 0)),
+    N1: Math.max(0, Math.floor(Number(rawUnits.N1) || 0)),
   };
   return {
     learned,
@@ -197,6 +200,7 @@ function mergeVocabProgress(
     N4: Math.max(existing.activeUnitByTier.N4 || 0, incoming.activeUnitByTier.N4 || 0),
     N3: Math.max(existing.activeUnitByTier.N3 || 0, incoming.activeUnitByTier.N3 || 0),
     N2: Math.max(existing.activeUnitByTier.N2 || 0, incoming.activeUnitByTier.N2 || 0),
+    N1: Math.max(existing.activeUnitByTier.N1 || 0, incoming.activeUnitByTier.N1 || 0),
   };
 
   return {

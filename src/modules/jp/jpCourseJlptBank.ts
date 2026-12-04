@@ -15,7 +15,7 @@ export interface JlptExamExample {
 }
 
 export interface JlptLessonPack {
-  jlptTag: 'JLPT N5' | 'JLPT N4' | 'JLPT N3' | 'JLPT N2';
+  jlptTag: 'JLPT N5' | 'JLPT N4' | 'JLPT N3' | 'JLPT N2' | 'JLPT N1';
   examples: JlptExamExample[];
   examCheck: LessonCheck & {
     kind: '文法填空' | '助词辨析' | '★ 排序题' | '语境辨析';
@@ -27,7 +27,7 @@ export type CourseJlptBank = Record<string, JlptLessonPack>;
 let cachedBank: CourseJlptBank | null = null;
 let inflight: Promise<CourseJlptBank> | null = null;
 
-/** 按需加载 36 课 × 5 句 = 180 句 JLPT 考场例句与 36 道仿真压轴题（PWA 离线缓存） */
+/** 按需加载 48 课 × 5 句 = 240 句 JLPT 考场例句与 48 道仿真压轴题（PWA 离线缓存） */
 export async function loadCourseJlptBank(): Promise<CourseJlptBank> {
   if (cachedBank) return cachedBank;
   if (inflight) return inflight;
