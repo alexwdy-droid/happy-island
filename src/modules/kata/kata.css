@@ -1,6 +1,7 @@
 @layer modules {
  /* ===== 日语片假名 ===== */
  .kata-tabs{display:flex;gap:6px;background:#fff;border-radius:999px;padding:5px;box-shadow:var(--shadow);margin:0 0 14px}
+ .kata-tabs[hidden]{display:none}
  .ktab{
   flex:1;border:none;background:transparent;padding:10px 4px;border-radius:13px;
   font-family:inherit;font-size:clamp(12px,3.3vw,15px);font-weight:700;color:var(--muted);
