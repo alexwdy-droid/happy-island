@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { prefetchAiAudio } from '../../core/aiTts';
 import { shuffle } from '../../core/dom';
 import { beep, confetti } from '../../core/sfx';
 import { speakSeq, stopAllSpeech } from '../../core/speech';
@@ -94,22 +95,17 @@ export function WordMeaningQuiz() {
     speakSeq([{ text: word, rate: 0.88 }]);
   }, []);
 
+  const prefetchWord = useCallback((q: QuizQuestion | undefined) => {
+    if (!q) return;
+    const w = q.entry.w.trim();
+    if (w) prefetchAiAudio('en', /[.!?]$/.test(w) ? w : `${w}.`, 0.88);
+  }, []);
+
   const speakSentence = useCallback((sent: string) => {
     speakSeq([{ text: sent, rate: 0.85 }]);
   }, []);
 
   const cur = questions[idx] || null;
-
-  // 进入新题时自动朗读英文（看英文选中文 & 听音选意思）
-  useEffect(() => {
-    if (!cur || finished || picked !== null) return;
-    if (mode === 'en2zh' || mode === 'listen') {
-      const timer = window.setTimeout(() => {
-        speakWord(cur.entry.w);
-      }, 160);
-      return () => window.clearTimeout(timer);
-    }
-  }, [cur, idx, finished, picked, mode, speakWord]);
 
   useEffect(() => {
     return () => stopAllSpeech();
@@ -133,6 +129,10 @@ export function WordMeaningQuiz() {
     setWrongs([]);
     setFinished(false);
     setStarsEarned(0);
+    if (qs[0] && (mode === 'en2zh' || mode === 'listen')) {
+      speakWord(qs[0].entry.w);
+    }
+    prefetchWord(qs[1]);
   };
 
   const handleChoose = (optIdx: number) => {
@@ -167,8 +167,14 @@ export function WordMeaningQuiz() {
   const handleNext = () => {
     stopAllSpeech();
     if (idx + 1 < questions.length) {
-      setIdx((i) => i + 1);
+      const nextIdx = idx + 1;
+      const nextQ = questions[nextIdx];
+      setIdx(nextIdx);
       setPicked(null);
+      if (nextQ && (mode === 'en2zh' || mode === 'listen')) {
+        speakWord(nextQ.entry.w);
+      }
+      prefetchWord(questions[nextIdx + 1]);
       return;
     }
     // 结算

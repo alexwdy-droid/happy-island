@@ -2,6 +2,7 @@ import {
   getSpeechGen,
   registerCloudTtsBridge,
   registerSpeechStopper,
+  registerUnlockHook,
   showVoiceTip,
   speakJaPartsLocal,
   speakSeqLocal,
@@ -92,15 +93,96 @@ export interface TtsStatus {
 
 const ENABLED_KEY = 'hi-ai-tts-on';
 const CACHE_NAME = 'island-ai-tts-v7';
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 let cachedStatus: TtsStatus | null = null;
 let statusPromise: Promise<TtsStatus> | null = null;
+let sharedAudio: HTMLAudioElement | null = null;
+let sharedAudioUnlocked = false;
 let activeAudio: HTMLAudioElement | null = null;
+let ttsAudioCtx: AudioContext | null = null;
+let activeWebSource: AudioBufferSourceNode | null = null;
 let inflightAbort: AbortController | null = null;
 let hooksRegistered = false;
 const memBlobCache = new Map<string, string>();
+const inflightFetchMap = new Map<string, Promise<FetchAudioRes>>();
 let loadingToastEl: HTMLDivElement | null = null;
 let activeVoiceOverride: AiVoiceOverride | null = null;
+
+function ensureSharedAudio(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedAudio) {
+    sharedAudio = new Audio();
+    sharedAudio.setAttribute('playsinline', '');
+    sharedAudio.preload = 'auto';
+  }
+  return sharedAudio;
+}
+
+function ensureTtsAudioCtx(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!ttsAudioCtx) {
+    const AC =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return null;
+    ttsAudioCtx = new AC();
+  }
+  if (ttsAudioCtx.state === 'suspended') {
+    void ttsAudioCtx.resume().catch(() => {});
+  }
+  return ttsAudioCtx;
+}
+
+/** 首次用户触屏时解锁共享 Audio 与 Web Audio，消除 iOS Safari 异步播音拦截 */
+function unlockCloudAudioOnce(): void {
+  ensureTtsAudioCtx();
+  if (sharedAudioUnlocked) return;
+  const audio = ensureSharedAudio();
+  if (!audio || activeAudio === audio) return;
+  sharedAudioUnlocked = true;
+  try {
+    audio.src = SILENT_WAV;
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (activeAudio !== audio) {
+          audio.pause();
+          audio.currentTime = 0;
+        }
+      }).catch(() => {
+        sharedAudioUnlocked = false;
+      });
+    }
+  } catch {
+    sharedAudioUnlocked = false;
+  }
+}
+
+/** 在用户点击同步调用栈内立刻预热共享 Audio（供紧随其后的异步 fetch 音频直接播放） */
+function primeSharedAudioForClick(): void {
+  ensureTtsAudioCtx();
+  if (sharedAudioUnlocked) return;
+  const audio = ensureSharedAudio();
+  if (!audio || activeAudio === audio) return;
+  try {
+    audio.src = SILENT_WAV;
+    const p = audio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        sharedAudioUnlocked = true;
+        if (activeAudio !== audio) {
+          audio.pause();
+        }
+      }).catch(() => {
+        // ignore if called outside gesture; Web Audio fallback handles playback
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
 
 /** 为独立模块（如宝宝启蒙屋）设置临时专属音色与音调，离开模块传 null 即刻恢复哥哥的全局设置 */
 export function setAiVoiceOverride(override: AiVoiceOverride | null): void {
@@ -260,6 +342,16 @@ export function stopAiTts(): void {
     }
     inflightAbort = null;
   }
+  if (activeWebSource) {
+    const src = activeWebSource;
+    activeWebSource = null;
+    src.onended = null;
+    try {
+      src.stop();
+    } catch {
+      // ignore
+    }
+  }
   if (activeAudio) {
     const a = activeAudio;
     activeAudio = null;
@@ -278,6 +370,7 @@ function registerHooksOnce(): void {
   if (hooksRegistered) return;
   hooksRegistered = true;
   registerSpeechStopper(stopAiTts);
+  registerUnlockHook(unlockCloudAudioOnce);
 }
 
 type FetchAudioRes = { ok: true; url: string } | { ok: false; status: number };
@@ -287,7 +380,7 @@ async function getOrFetchAudioUrl(
   voice: string,
   lang: AiTtsLang,
   provider: AiTtsProvider,
-  signal: AbortSignal,
+  _signal: AbortSignal | undefined,
   rate?: number,
   pitch?: number,
 ): Promise<FetchAudioRes> {
@@ -297,87 +390,160 @@ async function getOrFetchAudioUrl(
   const inMem = memBlobCache.get(key);
   if (inMem) return { ok: true, url: inMem };
 
-  const cacheReqUrl = `/__tts_cache__/${encodeURIComponent(provider || 'ai')}/${encodeURIComponent(lang)}/${encodeURIComponent(voice)}/${encodeURIComponent(`${rateTag}_${pitchTag}`)}/${encodeURIComponent(text)}`;
-  try {
-    if ('caches' in window) {
-      const cache = await window.caches.open(CACHE_NAME);
-      const hit = await cache.match(cacheReqUrl);
-      if (hit) {
-        const blob = await hit.blob();
-        const url = URL.createObjectURL(blob);
-        memBlobCache.set(key, url);
-        return { ok: true, url };
-      }
-    }
-  } catch {
-    // ignore
-  }
+  const existing = inflightFetchMap.get(key);
+  if (existing) return existing;
 
-  const res = await fetch('/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
-    signal,
-    body: JSON.stringify({
-      text,
-      voice,
-      lang,
-      rate,
-      ...(typeof pitch === 'number' && pitch !== 0 ? { pitch } : {}),
-    }),
-  });
-
-  if (!res.ok) return { ok: false, status: res.status };
-  const isFallback = res.headers.get('X-TTS-Fallback') === '1';
-  const blob = await res.blob();
-  if (!blob.size) return { ok: false, status: 502 };
-
-  const objUrl = URL.createObjectURL(blob);
-  if (!isFallback) {
+  const task: Promise<FetchAudioRes> = (async () => {
+    const cacheReqUrl = `/__tts_cache__/${encodeURIComponent(provider || 'ai')}/${encodeURIComponent(lang)}/${encodeURIComponent(voice)}/${encodeURIComponent(`${rateTag}_${pitchTag}`)}/${encodeURIComponent(text)}`;
     try {
       if ('caches' in window) {
         const cache = await window.caches.open(CACHE_NAME);
-        await cache.put(cacheReqUrl, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } }));
+        const hit = await cache.match(cacheReqUrl);
+        if (hit) {
+          const blob = await hit.blob();
+          const url = URL.createObjectURL(blob);
+          memBlobCache.set(key, url);
+          return { ok: true, url };
+        }
       }
     } catch {
       // ignore
     }
-    memBlobCache.set(key, objUrl);
+
+    const res = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        text,
+        voice,
+        lang,
+        rate,
+        ...(typeof pitch === 'number' && pitch !== 0 ? { pitch } : {}),
+      }),
+    });
+
+    if (!res.ok) return { ok: false, status: res.status };
+    const isFallback = res.headers.get('X-TTS-Fallback') === '1';
+    const blob = await res.blob();
+    if (!blob.size) return { ok: false, status: 502 };
+
+    const objUrl = URL.createObjectURL(blob);
+    if (!isFallback) {
+      try {
+        if ('caches' in window) {
+          const cache = await window.caches.open(CACHE_NAME);
+          await cache.put(
+            cacheReqUrl,
+            new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } }),
+          );
+        }
+      } catch {
+        // ignore
+      }
+      memBlobCache.set(key, objUrl);
+    }
+    return { ok: true, url: objUrl };
+  })();
+
+  inflightFetchMap.set(key, task);
+  try {
+    return await task;
+  } finally {
+    if (inflightFetchMap.get(key) === task) {
+      inflightFetchMap.delete(key);
+    }
   }
-  return { ok: true, url: objUrl };
 }
 
-function playFreshAudio(url: string, gen: number): Promise<'ended' | 'aborted' | 'error'> {
-  return new Promise((resolve) => {
+/** Web Audio 解码直播兜底：当 iOS Safari 拒绝异步 <audio>.play() 时无感接管播放 */
+async function playViaWebAudio(url: string, gen: number): Promise<'ended' | 'aborted' | 'error'> {
+  const ac = ensureTtsAudioCtx();
+  if (!ac) return 'error';
+  try {
+    if (ac.state === 'suspended') {
+      await ac.resume();
+    }
+    const resp = await fetch(url);
+    const buf = await resp.arrayBuffer();
+    if (gen !== getSpeechGen()) return 'aborted';
+    const decoded = await ac.decodeAudioData(buf.slice(0));
+    if (gen !== getSpeechGen()) return 'aborted';
+
+    return await new Promise<'ended' | 'aborted' | 'error'>((resolve) => {
+      if (gen !== getSpeechGen()) {
+        resolve('aborted');
+        return;
+      }
+      if (activeWebSource) {
+        const old = activeWebSource;
+        activeWebSource = null;
+        old.onended = null;
+        try {
+          old.stop();
+        } catch {
+          // ignore
+        }
+      }
+      const source = ac.createBufferSource();
+      source.buffer = decoded;
+      source.connect(ac.destination);
+      activeWebSource = source;
+      source.onended = () => {
+        if (activeWebSource === source) activeWebSource = null;
+        resolve(gen !== getSpeechGen() ? 'aborted' : 'ended');
+      };
+      source.start(0);
+    });
+  } catch {
+    return gen !== getSpeechGen() ? 'aborted' : 'error';
+  }
+}
+
+async function playFreshAudio(url: string, gen: number): Promise<'ended' | 'aborted' | 'error'> {
+  if (gen !== getSpeechGen()) return 'aborted';
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+  if (activeWebSource) {
+    const oldSrc = activeWebSource;
+    activeWebSource = null;
+    oldSrc.onended = null;
+    try {
+      oldSrc.stop();
+    } catch {
+      // ignore
+    }
+  }
+
+  const audio = ensureSharedAudio();
+  if (!audio) {
+    return playViaWebAudio(url, gen);
+  }
+
+  const htmlStatus = await new Promise<'ended' | 'aborted' | 'blocked' | 'error'>((resolve) => {
     if (gen !== getSpeechGen()) {
       resolve('aborted');
       return;
     }
-    if ('speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
-    if (activeAudio) {
-      const old = activeAudio;
-      activeAudio = null;
-      old.onended = null;
-      old.onerror = null;
-      try {
-        old.pause();
-      } catch {
-        // ignore
-      }
+    audio.onended = null;
+    audio.onerror = null;
+    try {
+      audio.pause();
+    } catch {
+      // ignore
     }
 
-    const audio = new Audio(url);
-    audio.setAttribute('playsinline', '');
+    audio.src = url;
+    audio.currentTime = 0;
     activeAudio = audio;
 
     let settled = false;
-    const done = (status: 'ended' | 'aborted' | 'error') => {
+    const done = (status: 'ended' | 'aborted' | 'blocked' | 'error') => {
       if (settled) return;
       settled = true;
       if (activeAudio === audio) activeAudio = null;
@@ -394,10 +560,18 @@ function playFreshAudio(url: string, gen: number): Promise<'ended' | 'aborted' |
       p.catch((err: unknown) => {
         const name = (err as { name?: string } | null)?.name;
         if (name === 'AbortError' || gen !== getSpeechGen()) done('aborted');
+        else if (name === 'NotAllowedError') done('blocked');
         else done('error');
       });
     }
   });
+
+  if (htmlStatus === 'ended' || htmlStatus === 'aborted') {
+    return htmlStatus;
+  }
+  if (gen !== getSpeechGen()) return 'aborted';
+  // iOS Safari 拒绝异步 <audio>.play() 时，直接走 Web Audio 解码播云端 MP3，保证 100% 首击即响
+  return playViaWebAudio(url, gen);
 }
 
 function canUseGlobalCloud(): boolean {
@@ -419,6 +593,7 @@ function speakCloudSingle(
 
   registerHooksOnce();
   stopAllSpeech();
+  primeSharedAudioForClick();
   const gen = getSpeechGen();
 
   void (async () => {
@@ -443,7 +618,7 @@ function speakCloudSingle(
     if (!memBlobCache.has(key)) {
       toastTimer = window.setTimeout(() => {
         if (gen === getSpeechGen()) showLoadingToast(lang);
-      }, 450);
+      }, 700);
     }
 
     try {
@@ -511,6 +686,7 @@ export function speakCloudChain(
 
   registerHooksOnce();
   stopAllSpeech();
+  primeSharedAudioForClick();
   const gen = getSpeechGen();
 
   void (async () => {
@@ -586,6 +762,7 @@ function speakCloudSeq(
 
   registerHooksOnce();
   stopAllSpeech();
+  primeSharedAudioForClick();
   const gen = getSpeechGen();
 
   void (async () => {
@@ -731,6 +908,26 @@ export function speakRichJaParts(
   } else {
     speakJaPartsLocal(parts, rate, tried, prevGen, opts);
   }
+}
+
+/** 后台静默预热指定文本的云端音频缓存（不打断当前播音，不弹加载提示） */
+export function prefetchAiAudio(lang: AiTtsLang, text: string, rate?: number): void {
+  const clean = String(text || '').trim();
+  if (!clean || !canUseGlobalCloud() || clean.length > 500) return;
+  if (cachedStatus && (!cachedStatus.configured || cachedStatus.provider === 'gemini')) return;
+  void (async () => {
+    const st = await getAiTtsStatus();
+    if (!st.configured || st.provider === 'gemini') return;
+    const voice =
+      st.provider === 'google' && activeVoiceOverride?.voices[lang]
+        ? activeVoiceOverride.voices[lang]
+        : getAiVoice(st.provider, lang);
+    const pitch = st.provider === 'google' ? activeVoiceOverride?.pitch : undefined;
+    const effRate = lang === 'ja' ? Math.max(0.85, rate || 0.9) : rate || 0.92;
+    await getOrFetchAudioUrl(clean, voice, lang, st.provider, undefined, effRate, pitch).catch(
+      () => undefined,
+    );
+  })();
 }
 
 /** 启动时挂载全站统一语音桥接，并后台预热云端状态 */

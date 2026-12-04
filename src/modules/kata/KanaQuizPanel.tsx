@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { speakRichJaParts } from '../../core/aiTts';
+import { prefetchAiAudio, speakRichJaParts } from '../../core/aiTts';
 import { shuffle } from '../../core/dom';
 import { beep, confetti } from '../../core/sfx';
 import { stopAllSpeech } from '../../core/speech';
@@ -222,21 +222,17 @@ export function KanaQuizPanel() {
     speakRichJaParts([kana, kana], 0.8);
   }, []);
 
+  const prefetchKana = useCallback((q: KanaQuestion | undefined) => {
+    if (!q) return;
+    const k = q.item.kana;
+    prefetchAiAudio('ja', `${k}。 ${k}。`, 0.8);
+  }, []);
+
   const speakWord = useCallback((word: string) => {
     speakRichJaParts([word], 0.82);
   }, []);
 
   const cur = questions[idx] || null;
-
-  // 听音选假名 & 平片假名互认题进入新题时自动播音，强化「音 + 平 + 片」三合一记忆
-  useEffect(() => {
-    if (!cur || finished || picked !== null) return;
-    if (cur.kind !== 'listen' && cur.kind !== 'pair') return;
-    const t = window.setTimeout(() => {
-      speakKana(cur.item.kana);
-    }, 180);
-    return () => window.clearTimeout(t);
-  }, [cur, idx, finished, picked, speakKana]);
 
   useEffect(() => {
     return () => stopAllSpeech();
@@ -266,6 +262,12 @@ export function KanaQuizPanel() {
     setWrongs([]);
     setFinished(false);
     setStarsEarned(0);
+
+    // 在点击「开始测试」的同步手势栈内立刻发音 + 预取下一题（彻底避免 iOS 自动播音拦截）
+    if (qs[0] && (qs[0].kind === 'listen' || qs[0].kind === 'pair')) {
+      speakKana(qs[0].item.kana);
+    }
+    prefetchKana(qs[1]);
   };
 
   const handleChoose = (optIdx: number) => {
@@ -309,8 +311,14 @@ export function KanaQuizPanel() {
   const handleNext = () => {
     stopAllSpeech();
     if (idx + 1 < questions.length) {
-      setIdx((i) => i + 1);
+      const nextIdx = idx + 1;
+      const nextQ = questions[nextIdx];
+      setIdx(nextIdx);
       setPicked(null);
+      if (nextQ && (nextQ.kind === 'listen' || nextQ.kind === 'pair')) {
+        speakKana(nextQ.item.kana);
+      }
+      prefetchKana(questions[nextIdx + 1]);
       return;
     }
     const total = questions.length;
