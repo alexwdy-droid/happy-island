@@ -347,7 +347,9 @@ export default function ShimajiroCinemaIsland() {
               title={activeVideo.titleZh}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
               allowFullScreen
-              referrerPolicy="no-referrer"
+              referrerPolicy={
+                activeVideo.platform === 'youtube' ? 'strict-origin-when-cross-origin' : 'no-referrer'
+              }
             />
           ) : (
             <button

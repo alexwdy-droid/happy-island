@@ -729,7 +729,7 @@ export function getEmbedUrl(v: ShimajiroVideo): string {
     const cidPart = v.cid ? `&cid=${v.cid}` : '';
     return `https://player.bilibili.com/player.html?bvid=${v.videoId}${cidPart}&page=1&danmaku=0&high_quality=1&autoplay=0`;
   }
-  return `https://www.youtube-nocookie.com/embed/${v.videoId}?rel=0&modestbranding=1&playsinline=1&hl=ja&autoplay=1`;
+  return `https://www.youtube.com/embed/${v.videoId}?rel=0&playsinline=1&hl=ja&autoplay=1`;
 }
 
 export function getWatchUrl(v: ShimajiroVideo): string {
