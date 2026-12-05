@@ -170,7 +170,7 @@ function fitCanvases(clearInk){
 }
 
 function letterFont(size){
-  return "700 " + size + "px 'Arial Rounded MT Bold','PingFang SC','Helvetica Neue',Arial,sans-serif";
+  return "700 " + size + "px 'Andika','Century Gothic','PingFang SC','Helvetica Neue',Arial,sans-serif";
 }
 
 let traceBox = { x: 14, y: 12, w: 0, h: 0 };
@@ -278,13 +278,17 @@ function drawBase(){
 
   if (!state.showGuide) return;
 
-  bctx.setLineDash([10, 8]);
-  bctx.lineWidth = Math.max(3, w * 0.009);
-  bctx.strokeStyle = '#b8c5dc';
-  bctx.strokeText(d.u, xU, L3);
-  bctx.strokeStyle = '#c8b6e6';
-  bctx.strokeText(d.l, xL, L3);
-  bctx.setLineDash([]);
+  // 使用正规字帖单层实心浅色临摹底字，彻底消除 strokeText 双边虚线造成的重影
+  bctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
+  bctx.fillText(d.u, xU, L3);
+  bctx.fillStyle = 'rgba(167, 139, 250, 0.32)';
+  bctx.fillText(d.l, xL, L3);
+}
+
+if (document.fonts && document.fonts.ready){
+  document.fonts.ready.then(() => {
+    if (views.trace && views.trace.classList.contains('active')) drawBase();
+  });
 }
 
 function renderTrace(){
