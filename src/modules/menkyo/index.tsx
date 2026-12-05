@@ -263,7 +263,7 @@ export default function MenkyoModule() {
     setLastExamResult(rec);
     setExamPhase('result');
     if (passed) confetti();
-    else beep(false);
+    else beep('no');
   }, [examAnswers, examPaper, examPhase, examStartedAt, updateState]);
 
   useEffect(() => {
@@ -305,7 +305,7 @@ export default function MenkyoModule() {
     if (!q || practiceChoice !== null) return;
     setPracticeChoice(choice);
     const ok = choice === q.ans;
-    beep(ok);
+    beep(ok ? 'ok' : 'no');
     updateState((prev) => recordPracticeAnswer(prev, q.id, ok));
   };
 
@@ -336,7 +336,7 @@ export default function MenkyoModule() {
     if (!q || wrongChoice !== null) return;
     setWrongChoice(choice);
     const ok = choice === q.ans;
-    beep(ok);
+    beep(ok ? 'ok' : 'no');
     updateState((prev) => recordPracticeAnswer(prev, q.id, ok));
   };
 

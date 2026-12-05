@@ -47,7 +47,8 @@ export interface MenkyoCategoryMeta {
   desc: string;
 }
 
-export const MENKYO_CATEGORIES: MenkyoCategoryMeta[] = [
+/** 全部规划中的分类（含尚未编写题库的分类） */
+export const MENKYO_ALL_CATEGORIES: MenkyoCategoryMeta[] = [
   { id: 'basic', icon: '🪪', title: '驾驶者心得与基本义务', desc: '免许携带・饮酒・手机・安全带・儿童座椅・车辆点检・装载' },
   { id: 'signal', icon: '🚦', title: '信号与手势信号', desc: '信号灯各色含义・闪烁・箭头・警察手势・停止位置' },
   { id: 'sign', icon: '🛑', title: '标志与标线', desc: '规制/指示/警戒标志・辅助标志・路面标示・黄线白线' },
@@ -61,3 +62,11 @@ export const MENKYO_CATEGORIES: MenkyoCategoryMeta[] = [
   { id: 'highway', icon: '🛤️', title: '高速公路', desc: '最高/最低速度・合流・路肩・故障处置・牵引' },
   { id: 'emergency', icon: '🚑', title: '紧急车辆・事故・违法责任', desc: '紧急车让行・公交优先・事故处置・违法点数・保险' },
 ];
+
+/** 已上线题库的分类；其余分类题库编写完成后加入此列表即可开放 */
+export const MENKYO_READY_CAT_IDS: MenkyoCatId[] = ['basic', 'signal', 'speed', 'overtake', 'pedestrian'];
+
+/** 当前对用户展示 / 参与组卷的分类 */
+export const MENKYO_CATEGORIES: MenkyoCategoryMeta[] = MENKYO_ALL_CATEGORIES.filter((c) =>
+  MENKYO_READY_CAT_IDS.includes(c.id),
+);

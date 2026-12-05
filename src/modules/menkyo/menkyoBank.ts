@@ -2,33 +2,21 @@ import type { MenkyoCatId, MenkyoQuestion } from './menkyoTypes';
 import { MENKYO_CATEGORIES } from './menkyoTypes';
 import { Q_BASIC } from './data/basic';
 import { Q_SIGNAL } from './data/signal';
-import { Q_SIGN } from './data/sign';
-import { Q_LANE } from './data/lane';
 import { Q_SPEED } from './data/speed';
 import { Q_OVERTAKE } from './data/overtake';
-import { Q_INTERSECTION } from './data/intersection';
 import { Q_PEDESTRIAN } from './data/pedestrian';
-import { Q_PARKING } from './data/parking';
-import { Q_HAZARD } from './data/hazard';
-import { Q_HIGHWAY } from './data/highway';
-import { Q_EMERGENCY } from './data/emergency';
 
-const BY_CAT: Record<MenkyoCatId, MenkyoQuestion[]> = {
+// sign / lane / intersection / parking / hazard / highway / emergency 题库待补充，
+// 补充后在此注册并加入 menkyoTypes.ts 的 MENKYO_READY_CAT_IDS。
+const BY_CAT: Partial<Record<MenkyoCatId, MenkyoQuestion[]>> = {
   basic: Q_BASIC,
   signal: Q_SIGNAL,
-  sign: Q_SIGN,
-  lane: Q_LANE,
   speed: Q_SPEED,
   overtake: Q_OVERTAKE,
-  intersection: Q_INTERSECTION,
   pedestrian: Q_PEDESTRIAN,
-  parking: Q_PARKING,
-  hazard: Q_HAZARD,
-  highway: Q_HIGHWAY,
-  emergency: Q_EMERGENCY,
 };
 
-export const MENKYO_BANK: MenkyoQuestion[] = MENKYO_CATEGORIES.flatMap((c) => BY_CAT[c.id]);
+export const MENKYO_BANK: MenkyoQuestion[] = MENKYO_CATEGORIES.flatMap((c) => BY_CAT[c.id] ?? []);
 
 export const MENKYO_BY_ID: Record<string, MenkyoQuestion> = Object.fromEntries(
   MENKYO_BANK.map((q) => [q.id, q]),
@@ -60,7 +48,7 @@ export function buildExamPaper(size = EXAM_SIZE): MenkyoQuestion[] {
   const total = MENKYO_BANK.length;
   if (total <= size) return shuffleArr(MENKYO_BANK);
   const quotas = MENKYO_CATEGORIES.map((c) => {
-    const n = BY_CAT[c.id].length;
+    const n = (BY_CAT[c.id] ?? []).length;
     return { id: c.id, n, quota: Math.max(2, Math.floor((n / total) * size)) };
   });
   let sum = quotas.reduce((s, q) => s + q.quota, 0);
@@ -88,7 +76,7 @@ export function buildExamPaper(size = EXAM_SIZE): MenkyoQuestion[] {
   }
   const picked: MenkyoQuestion[] = [];
   for (const q of quotas) {
-    picked.push(...shuffleArr(BY_CAT[q.id]).slice(0, q.quota));
+    picked.push(...shuffleArr(BY_CAT[q.id] ?? []).slice(0, q.quota));
   }
   return shuffleArr(picked);
 }
