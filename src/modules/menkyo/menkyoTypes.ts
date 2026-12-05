@@ -63,8 +63,21 @@ export const MENKYO_ALL_CATEGORIES: MenkyoCategoryMeta[] = [
   { id: 'emergency', icon: '🚑', title: '紧急车辆・事故・违法责任', desc: '紧急车让行・公交优先・事故处置・违法点数・保险' },
 ];
 
-/** 已上线题库的分类；其余分类题库编写完成后加入此列表即可开放 */
-export const MENKYO_READY_CAT_IDS: MenkyoCatId[] = ['basic', 'signal', 'speed', 'overtake', 'pedestrian'];
+/** 已上线题库的分类（全部 12 类已补齐） */
+export const MENKYO_READY_CAT_IDS: MenkyoCatId[] = [
+  'basic',
+  'signal',
+  'sign',
+  'lane',
+  'speed',
+  'overtake',
+  'intersection',
+  'pedestrian',
+  'parking',
+  'hazard',
+  'highway',
+  'emergency',
+];
 
 /** 当前对用户展示 / 参与组卷的分类 */
 export const MENKYO_CATEGORIES: MenkyoCategoryMeta[] = MENKYO_ALL_CATEGORIES.filter((c) =>
