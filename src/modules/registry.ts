@@ -125,6 +125,15 @@ export const ISLAND_MODULES: IslandModuleMeta[] = [
     section: 'adult',
     component: lazy(() => import('./jp')),
   },
+  {
+    id: 'menkyo',
+    title: '外免切替 学科练习',
+    subtitle: '50题新规 · ○×模拟考 · 日语朗读 · 陷阱速记 · 云同步',
+    icon: '🚗',
+    colors: ['#0F3D3E', '#1F6F72'],
+    section: 'adult',
+    component: lazy(() => import('./menkyo')),
+  },
 ];
 
 export const ISLAND_BY_ID: Record<string, IslandModuleMeta> = Object.fromEntries(

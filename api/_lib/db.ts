@@ -25,8 +25,8 @@ export interface DadMission {
   updatedAt: string;
 }
 
-/** 不纳入家长看板的模块（爸爸的日语馆、妹妹启蒙屋与巧虎动画影院） */
-export const EXCLUDED_PARENT_MODULES: string[] = ['jp', 'baby', 'shimajiro'];
+/** 不纳入家长看板的模块（爸爸的日语馆、爸爸外免切替、妹妹启蒙屋与巧虎动画影院） */
+export const EXCLUDED_PARENT_MODULES: string[] = ['jp', 'menkyo', 'baby', 'shimajiro'];
 
 export function isExcludedParentModule(mod: string): boolean {
   return EXCLUDED_PARENT_MODULES.includes(mod);
@@ -133,6 +133,16 @@ export async function ensureSchema(): Promise<void> {
           wrongs JSONB NOT NULL DEFAULT '[]'::jsonb,
           deleted_wrong_map JSONB NOT NULL DEFAULT '{}'::jsonb,
           daily_state JSONB NOT NULL DEFAULT '{}'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS dad_menkyo_state (
+          profile_id TEXT PRIMARY KEY,
+          stats JSONB NOT NULL DEFAULT '{}'::jsonb,
+          wrongs JSONB NOT NULL DEFAULT '{}'::jsonb,
+          flagged JSONB NOT NULL DEFAULT '[]'::jsonb,
+          exams JSONB NOT NULL DEFAULT '[]'::jsonb,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
