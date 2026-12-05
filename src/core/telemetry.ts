@@ -57,7 +57,7 @@ const MISSION_CACHE_KEY = 'hi-dad-mission-v1';
 const MAX_QUEUE = 60;
 
 /** 非儿子小学学习模块（爸爸的日语馆、妹妹启蒙屋与巧虎动画影院），不纳入家长看板统计 */
-export const EXCLUDED_PARENT_MODULES = new Set(['jp', 'baby', 'shimajiro']);
+export const EXCLUDED_PARENT_MODULES = new Set(['jp', 'menkyo', 'baby', 'shimajiro']);
 
 export function isSonTrackedModule(module: string): boolean {
   return Boolean(module) && !EXCLUDED_PARENT_MODULES.has(module);
