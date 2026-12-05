@@ -61,6 +61,7 @@ import {
   type VocabCategory,
   type VocabProgressState,
 } from './jpVocabStore';
+import { JpDateCounterTrainer } from './JpDateCounterTrainer';
 import './jp.css';
 
 type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs';
@@ -69,7 +70,7 @@ type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
 type VocabMode = 'study' | 'unit' | 'quiz' | 'search';
 type VocabCatFilter = 'all' | 'featured' | VocabCategory;
-type ExamSub = 'kanji' | 'grammar' | 'listen' | 'verb' | 'mock';
+type ExamSub = 'kanji' | 'grammar' | 'listen' | 'verb' | 'mock' | 'date';
 
 const JP_COURSE_DONE_KEY = 'hi_jp_course_done_v1';
 
@@ -2800,7 +2801,7 @@ export default function JpProIsland() {
             <p>涵盖汉字读音、语法对比、听力应答、动词 6 形变形与 N5~N1 12 分钟限时模考，错题自动云端同步复习本。</p>
           </div>
 
-          {examSub !== 'verb' && examSub !== 'mock' && levelFilterStrip}
+          {examSub !== 'verb' && examSub !== 'mock' && examSub !== 'date' && levelFilterStrip}
 
           <div className="jp-exam-tabs">
             <button
@@ -2822,6 +2823,16 @@ export default function JpProIsland() {
               }}
             >
               ⚡ 动词变形快刷
+            </button>
+            <button
+              type="button"
+              className={`jp-scaf-btn${examSub === 'date' ? ' on' : ''}`}
+              onClick={() => {
+                stopAllSpeech();
+                setExamSub('date');
+              }}
+            >
+              📅 日期与数量
             </button>
             <button
               type="button"
@@ -3184,6 +3195,18 @@ export default function JpProIsland() {
                   }
                   return next;
                 });
+              }}
+            />
+          )}
+
+          {/* 3F: 日期（月/日/星期）与数量/助数词音变专训 */}
+          {examSub === 'date' && (
+            <JpDateCounterTrainer
+              onSpeak={(txt) => sayJa(txt)}
+              onStopSpeech={stopAllSpeech}
+              srsIdSet={srsIdSet}
+              onAddSrs={(item) => {
+                setSrsCards((prev) => upsertSrsCard(prev, item));
               }}
             />
           )}

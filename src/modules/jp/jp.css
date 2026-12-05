@@ -2868,4 +2868,167 @@
     color: #475569;
     line-height: 1.55;
   }
+
+  /* ===================== 日期与数量专训 ===================== */
+  .jp-dc-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .jp-dc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .jp-dc-mode-pills,
+  .jp-dc-topics,
+  .jp-dc-counter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .jp-dc-sec-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .jp-dc-sec {
+    background: #f8fbff;
+    border: 1.5px solid #dbe7f7;
+    border-radius: 18px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-dc-sec-head {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 14px;
+    color: #1e3557;
+  }
+  .jp-dc-sec-head small {
+    font-size: 12px;
+    color: #546b8c;
+    line-height: 1.45;
+  }
+  .jp-dc-sec-head small.jp-dc-rule {
+    color: #b45309;
+    font-weight: 700;
+  }
+  .jp-dc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px;
+  }
+  .jp-dc-card {
+    position: relative;
+    border: 1.5px solid #dce6f5;
+    background: #fff;
+    border-radius: 14px;
+    padding: 10px 8px 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: center;
+    transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .jp-dc-card:active {
+    transform: scale(0.96);
+  }
+  .jp-dc-card:hover {
+    border-color: #60a5fa;
+    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.1);
+  }
+  .jp-dc-card.trap {
+    border-color: #fda4af;
+    background: linear-gradient(160deg, #fff5f7, #ffffff 70%);
+  }
+  .jp-dc-trap {
+    font-size: 10px;
+    font-weight: 900;
+    color: #be123c;
+    background: #ffe4e6;
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .jp-dc-jp {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', 'Noto Sans SC', sans-serif;
+    font-size: 18px;
+    font-weight: 900;
+    color: #172a49;
+  }
+  .jp-dc-kana {
+    font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 800;
+    color: #2563eb;
+  }
+  .jp-dc-card.trap .jp-dc-kana {
+    color: #be123c;
+  }
+  .jp-dc-zh {
+    font-size: 11.5px;
+    color: #64748b;
+  }
+  .jp-dc-combo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: linear-gradient(135deg, #eff6ff, #f5f3ff);
+    border: 1.5px solid #c7d2fe;
+    border-radius: 18px;
+    padding: 12px 14px;
+  }
+  .jp-dc-combo-tag {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #4f46e5;
+  }
+  .jp-dc-combo-val {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .jp-dc-combo-val b {
+    font-size: 22px;
+    color: #1e293b;
+  }
+  .jp-dc-combo-val span {
+    font-size: 15px;
+    font-weight: 800;
+    color: #be123c;
+  }
+  .jp-dc-result {
+    text-align: center;
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .jp-dc-res-emo {
+    font-size: 46px;
+    line-height: 1;
+  }
+  .jp-dc-result h3 {
+    margin: 0;
+    font-size: 20px;
+    color: #172a49;
+  }
+  .jp-dc-result p {
+    margin: 0 0 6px;
+    font-size: 13.5px;
+    color: #526785;
+  }
 }
