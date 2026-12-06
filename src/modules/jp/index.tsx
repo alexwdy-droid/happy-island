@@ -62,9 +62,10 @@ import {
   type VocabProgressState,
 } from './jpVocabStore';
 import { JpDateCounterTrainer } from './JpDateCounterTrainer';
+import { JpRoadmapPanel } from './JpRoadmapPanel';
 import './jp.css';
 
-type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs';
+type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs' | 'roadmap';
 type CourseStep = 1 | 2 | 3 | 4;
 type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
@@ -1290,6 +1291,15 @@ export default function JpProIsland() {
           onClick={() => switchTab('srs')}
         >
           🧠 复习({dueCards.length})
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'roadmap' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'roadmap'}
+          onClick={() => switchTab('roadmap')}
+        >
+          🗺️ 罗盘
         </button>
       </div>
 
@@ -3445,6 +3455,9 @@ export default function JpProIsland() {
           )}
         </div>
       )}
+
+      {/* ===================== TAB 6: 学习罗盘 / 知识地图 (N5 → N2/N1 Roadmap) ===================== */}
+      {tab === 'roadmap' && <JpRoadmapPanel onJumpTab={(next) => switchTab(next)} />}
     </div>
   );
 }

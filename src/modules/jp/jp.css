@@ -3031,4 +3031,580 @@
     font-size: 13.5px;
     color: #526785;
   }
+
+  /* ===================== 学习罗盘 / 知识地图 (Roadmap) ===================== */
+  .jp-rm-root {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .jp-rm-hero {
+    background: linear-gradient(135deg, #172a49 0%, #24406e 60%, #2d538a 100%);
+    color: #fff;
+    border-radius: 20px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 8px 22px rgba(23, 42, 73, 0.16);
+  }
+  .jp-rm-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .jp-rm-eyebrow {
+    font-size: 12px;
+    font-weight: 800;
+    color: #93c5fd;
+    letter-spacing: 0.02em;
+    margin-bottom: 4px;
+  }
+  .jp-rm-title {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.3;
+    color: #fff;
+  }
+  .jp-rm-sub {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.86);
+    max-width: 440px;
+  }
+  .jp-rm-countdown {
+    flex: none;
+    background: rgba(255, 255, 255, 0.13);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 16px;
+    padding: 10px 14px;
+    text-align: center;
+    min-width: 122px;
+  }
+  .jp-rm-cd-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fde68a;
+  }
+  .jp-rm-cd-days {
+    display: block;
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1.25;
+    color: #fff;
+    margin: 2px 0;
+  }
+  .jp-rm-cd-weeks {
+    display: block;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.8);
+  }
+  .jp-rm-overall {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .jp-rm-overall-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.9);
+  }
+  .jp-rm-bar-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+  }
+  .jp-rm-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #34d399, #60a5fa, #fbbf24);
+    transition: width 0.25s ease;
+  }
+  .jp-rm-focus-box {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    padding: 10px 12px;
+  }
+  .jp-rm-focus-head {
+    font-size: 12px;
+    font-weight: 800;
+    color: #fde68a;
+    margin-bottom: 8px;
+  }
+  .jp-rm-focus-empty {
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.78);
+  }
+  .jp-rm-focus-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .jp-rm-focus-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(15, 23, 42, 0.28);
+    border-radius: 12px;
+    padding: 8px 10px;
+    flex-wrap: wrap;
+  }
+  .jp-rm-status-chip {
+    flex: none;
+    border: none;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    background: #fff;
+    color: #1e293b;
+  }
+  .jp-rm-status-chip.is-learning {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+  .jp-rm-status-chip.is-mastered {
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .jp-rm-focus-text {
+    flex: 1 1 200px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .jp-rm-focus-text strong {
+    font-size: 13.5px;
+    color: #fff;
+  }
+  .jp-rm-focus-text span {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.8);
+    line-height: 1.4;
+  }
+  .jp-rm-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-rm-sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-rm-sec-head h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #172a49;
+  }
+  .jp-rm-sec-hint {
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  /* 五阶地铁线路图 */
+  .jp-rm-metro {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 600px) {
+    .jp-rm-metro {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .jp-rm-node {
+    position: relative;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    border-radius: 16px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .jp-rm-node:hover {
+    transform: translateY(-1px);
+  }
+  .jp-rm-node.is-done {
+    background: #f0fdf4;
+    border-color: #86efac;
+  }
+  .jp-rm-node.is-current {
+    background: #eff6ff;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+  }
+  .jp-rm-node.is-selected {
+    border-width: 2px;
+    border-color: #1e3a8a;
+    box-shadow: 0 6px 16px rgba(30, 58, 138, 0.16);
+  }
+  .jp-rm-node-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 900;
+    background: #e2e8f0;
+    color: #475569;
+  }
+  .jp-rm-node.is-done .jp-rm-node-dot {
+    background: #22c55e;
+    color: #fff;
+  }
+  .jp-rm-node.is-current .jp-rm-node-dot {
+    background: #2563eb;
+    color: #fff;
+  }
+  .jp-rm-node.is-goal .jp-rm-node-dot {
+    background: #f59e0b;
+    color: #fff;
+  }
+  .jp-rm-node-id {
+    font-size: 14px;
+    font-weight: 900;
+    color: #172a49;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .jp-rm-goal-tag {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 800;
+    background: #fef3c7;
+    color: #b45309;
+    padding: 1px 5px;
+    border-radius: 999px;
+  }
+  .jp-rm-node-title {
+    font-size: 11.5px;
+    color: #475569;
+    line-height: 1.25;
+  }
+  .jp-rm-node-pct {
+    font-size: 11px;
+    font-weight: 800;
+    color: #1d4ed8;
+  }
+
+  /* 选中阶段横幅与四大支柱 */
+  .jp-rm-stage-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #f1f5f9;
+    border-radius: 14px;
+    padding: 12px 14px;
+  }
+  .jp-rm-stage-banner h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #172a49;
+  }
+  .jp-rm-stage-banner p {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: #475569;
+  }
+  .jp-rm-stage-badge {
+    flex: none;
+    background: #1e3356;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 5px 11px;
+    border-radius: 999px;
+  }
+  .jp-rm-pillars {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .jp-rm-pillar-card {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+    overflow: hidden;
+  }
+  .jp-rm-pillar-card.is-quest {
+    border-color: #fde68a;
+    background: #fffbeb;
+  }
+  .jp-rm-pillar-head {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    text-align: left;
+  }
+  .jp-rm-pillar-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .jp-rm-pillar-ico {
+    font-size: 20px;
+  }
+  .jp-rm-pillar-title strong {
+    display: block;
+    font-size: 14.5px;
+    color: #172a49;
+  }
+  .jp-rm-pillar-title small {
+    display: block;
+    font-size: 11.5px;
+    color: #64748b;
+  }
+  .jp-rm-pillar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .jp-rm-pillar-count {
+    font-size: 12px;
+    font-weight: 800;
+    color: #1d4ed8;
+    background: #eff6ff;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .jp-rm-chevron {
+    color: #64748b;
+    font-size: 14px;
+  }
+  .jp-rm-skill-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 12px 12px;
+  }
+  .jp-rm-skill {
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 12px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .jp-rm-skill.is-learning {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+  }
+  .jp-rm-skill.is-mastered {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+  .jp-rm-skill-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-rm-status-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: #334155;
+  }
+  .jp-rm-status-btn.is-learning {
+    border-color: #60a5fa;
+    color: #1d4ed8;
+  }
+  .jp-rm-status-btn.is-mastered {
+    border-color: #4ade80;
+    color: #15803d;
+  }
+  .jp-rm-skill-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .jp-rm-pin-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .jp-rm-pin-btn.active {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #b45309;
+  }
+  .jp-rm-mini-link {
+    border: none;
+    background: #2563eb;
+    color: #fff;
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .jp-rm-skill-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .jp-rm-skill-concept {
+    font-size: 13px;
+    color: #475569;
+    line-height: 1.5;
+  }
+  .jp-rm-examples {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 2px;
+  }
+  .jp-rm-example-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: #1e293b;
+  }
+  .jp-rm-speak-btn {
+    flex: none;
+    border: none;
+    background: #eff6ff;
+    border-radius: 999px;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  /* 底部：防迷失知识归类器（输入框/下拉框字号 16px 适配 iOS Safari） */
+  .jp-rm-classifier {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 14px;
+  }
+  .jp-rm-filter-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .jp-rm-search-input {
+    flex: 1 1 220px;
+    min-width: 0;
+    font-size: 16px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1.5px solid #cbd5e1;
+    background: #fff;
+    color: #0f172a;
+  }
+  .jp-rm-select {
+    flex: 0 1 auto;
+    font-size: 16px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1.5px solid #cbd5e1;
+    background: #fff;
+    color: #0f172a;
+  }
+  .jp-rm-results {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .jp-rm-empty {
+    font-size: 13px;
+    color: #64748b;
+    padding: 8px 4px;
+  }
+  .jp-rm-result-card {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .jp-rm-result-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .jp-rm-tag-stage {
+    font-size: 11.5px;
+    font-weight: 800;
+    background: #dbeafe;
+    color: #1d4ed8;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .jp-rm-tag-pillar {
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: #334155;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .jp-rm-result-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .jp-rm-result-advice {
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.45;
+  }
 }
