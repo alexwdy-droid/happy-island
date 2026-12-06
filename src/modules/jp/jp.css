@@ -4025,11 +4025,37 @@
   border: 1.5px solid #fde68a;
 }
 
-.jp-ab-zh-block h3,
-.jp-ab-kp-block h3 {
-  margin: 0 0 6px;
+.jp-ab-study-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.jp-ab-study-head h3,
+.jp-ab-kp-block h4 {
+  margin: 0;
   font-size: 0.96rem;
   color: #854d0e;
+}
+
+.jp-ab-kp-block h4 {
+  margin-bottom: 6px;
+}
+
+.jp-ab-study-close {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #fcd34d;
+  background: #fff;
+  color: #92400e;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jp-ab-study-close:hover {
+  background: #fef3c7;
 }
 
 .jp-ab-zh-block p {

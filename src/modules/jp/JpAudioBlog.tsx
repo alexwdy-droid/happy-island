@@ -446,6 +446,39 @@ export function JpAudioBlog() {
         </div>
       </div>
 
+      {/* 中文译文与重点词汇卡（紧贴控制栏下方，点击立即可见） */}
+      {sourceMode === 'preset' && showZh && (
+        <div className="jp-ab-study-card">
+          <div className="jp-ab-study-head">
+            <h3>📖 中文大意与重点词汇</h3>
+            <button
+              type="button"
+              className="jp-ab-study-close"
+              onClick={() => setShowZh(false)}
+            >
+              收起 ✕
+            </button>
+          </div>
+          <div className="jp-ab-zh-block">
+            <p>{currentArticle.zh}</p>
+          </div>
+          {currentArticle.keyPoints.length > 0 && (
+            <div className="jp-ab-kp-block">
+              <h4>✨ 重点词汇与表达</h4>
+              <div className="jp-ab-kp-grid">
+                {currentArticle.keyPoints.map((kp) => (
+                  <div key={kp.term} className="jp-ab-kp-item">
+                    <div className="jp-ab-kp-term">{kp.term}</div>
+                    <div className="jp-ab-kp-reading">{kp.reading}</div>
+                    <div className="jp-ab-kp-meaning">{kp.meaning}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 当前文章标题与进度状态栏 */}
       <div className="dt-meta-bar jp-ab-status-bar">
         <span className="jp-ab-now-title">
@@ -489,30 +522,6 @@ export function JpAudioBlog() {
           })
         )}
       </div>
-
-      {/* 中文译文与重点词汇卡（仅预置文章且开启时显示） */}
-      {sourceMode === 'preset' && showZh && (
-        <div className="jp-ab-study-card">
-          <div className="jp-ab-zh-block">
-            <h3>📖 中文大意</h3>
-            <p>{currentArticle.zh}</p>
-          </div>
-          {currentArticle.keyPoints.length > 0 && (
-            <div className="jp-ab-kp-block">
-              <h3>✨ 重点词汇与表达</h3>
-              <div className="jp-ab-kp-grid">
-                {currentArticle.keyPoints.map((kp) => (
-                  <div key={kp.term} className="jp-ab-kp-item">
-                    <div className="jp-ab-kp-term">{kp.term}</div>
-                    <div className="jp-ab-kp-reading">{kp.reading}</div>
-                    <div className="jp-ab-kp-meaning">{kp.meaning}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }
