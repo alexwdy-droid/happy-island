@@ -148,23 +148,23 @@ export function HomeScreen({ onSelectModule }: HomeScreenProps) {
             <span>🗼 爸爸进阶专区</span>
             <span className="adult-section-hint">可收藏 /jp 到手机主屏一键直达</span>
           </div>
-          {adultModules.map((mod) => (
-            <button
-              key={mod.id}
-              type="button"
-              className="adult-card"
-              data-module={mod.id}
-              style={{ '--c1': mod.colors[0], '--c2': mod.colors[1] } as CSSProperties}
-              onClick={() => onSelectModule(mod.id)}
-            >
-              <span className="ac-icon">{mod.icon}</span>
-              <span className="ac-body">
-                <span className="ac-title">{mod.title}</span>
-                <span className="ac-sub">{mod.subtitle}</span>
-              </span>
-              <span className="ac-arrow">进入 →</span>
-            </button>
-          ))}
+          <div className="adult-grid">
+            {adultModules.map((mod) => (
+              <button
+                key={mod.id}
+                type="button"
+                className="menu-card adult-card"
+                data-module={mod.id}
+                style={{ '--c1': mod.colors[0], '--c2': mod.colors[1] } as CSSProperties}
+                onClick={() => onSelectModule(mod.id)}
+              >
+                <span className="mc-icon">{mod.icon}</span>
+                <span className="mc-title">{mod.title}</span>
+                <span className="mc-sub">{mod.subtitle}</span>
+                <span className="mc-arrow">→</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
