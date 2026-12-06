@@ -1249,15 +1249,6 @@ export default function JpProIsland() {
         </button>
         <button
           type="button"
-          className={`imb-btn${tab === 'roadmap' ? ' active' : ''}`}
-          role="tab"
-          aria-selected={tab === 'roadmap'}
-          onClick={() => switchTab('roadmap')}
-        >
-          🗺️ 罗盘
-        </button>
-        <button
-          type="button"
           className={`imb-btn${tab === 'scenes' ? ' active' : ''}`}
           role="tab"
           aria-selected={tab === 'scenes'}
@@ -1300,6 +1291,15 @@ export default function JpProIsland() {
           onClick={() => switchTab('srs')}
         >
           🧠 复习({dueCards.length})
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'roadmap' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'roadmap'}
+          onClick={() => switchTab('roadmap')}
+        >
+          🗺️ 罗盘
         </button>
       </div>
 
