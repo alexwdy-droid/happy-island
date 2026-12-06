@@ -402,10 +402,23 @@ export function JpVocabDrill({
                 </button>
               )
             ) : curQ.kind === 'zh2jp' ? (
-              <div className="jp-drill-zh-prompt">
-                <div className="jp-drill-zh-main">{curQ.item.zh}</div>
-                {curQ.item.pos && <div className="jp-drill-zh-pos">{curQ.item.pos} · {curQ.item.jlpt}</div>}
-              </div>
+              <button
+                type="button"
+                className="jp-vocab-word-btn"
+                onClick={() => sayJa(speechTextForItem(curQ.item))}
+              >
+                <span className="jp-drill-zh-main">{curQ.item.zh}</span>
+                {curQ.item.pos && (
+                  <span className="jp-drill-zh-pos">
+                    {curQ.item.pos} · {curQ.item.jlpt}
+                  </span>
+                )}
+                <span className="jp-vocab-audio-hint">
+                  {pickedKey === null
+                    ? '🔊 听发音提示'
+                    : `🔊 ${curQ.item.word}（${curQ.item.reading}）· 点击听发音`}
+                </span>
+              </button>
             ) : (
               <button
                 type="button"
@@ -456,10 +469,20 @@ export function JpVocabDrill({
           {/* 即时解析 */}
           {pickedKey !== null && (
             <div className="jp-explain-card">
-              <div className="jp-explain-head">
-                {pickedKey === curQ.answerKey
-                  ? `✅ 答对了！${curQ.item.word}（${curQ.item.reading}）＝ ${curQ.item.zh}`
-                  : `❌ 正确答案：${curQ.item.word}（${curQ.item.reading}）＝ ${curQ.item.zh}（已自动加入 🧠 复习本）`}
+              <div className="jp-explain-head" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="jp-mini-say"
+                  aria-label="听单词发音"
+                  onClick={() => sayJa(speechTextForItem(curQ.item))}
+                >
+                  🔊
+                </button>
+                <span>
+                  {pickedKey === curQ.answerKey
+                    ? `✅ 答对了！${curQ.item.word}（${curQ.item.reading}）＝ ${curQ.item.zh}`
+                    : `❌ 正确答案：${curQ.item.word}（${curQ.item.reading}）＝ ${curQ.item.zh}（已自动加入 🧠 复习本）`}
+                </span>
               </div>
               {curQ.item.tip && <div className="jp-explain-tip">💡 {curQ.item.tip}</div>}
               {curQ.item.exampleRuby && (
