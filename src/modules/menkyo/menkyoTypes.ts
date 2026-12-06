@@ -37,6 +37,8 @@ export interface MenkyoQuestion {
   diff?: boolean;
   /** 可选：《教則》对应章节，如「第3章第2節」 */
   ref?: string;
+  /** 可选：手动指定配图 ID（未指定时自动按题干关键词匹配） */
+  visual?: string;
 }
 
 export interface MenkyoCategoryMeta {

@@ -25,6 +25,7 @@ import {
 } from './menkyoStore';
 import { CN_JP_DIFFS, MENKYO_TRAP_PATTERNS } from './menkyoTraps';
 import { MENKYO_CATEGORIES, type MenkyoCatId, type MenkyoQuestion } from './menkyoTypes';
+import { MenkyoVisualCard } from './MenkyoVisual';
 import './menkyo.css';
 
 type MenkyoTab = 'practice' | 'exam' | 'wrong' | 'traps';
@@ -123,6 +124,8 @@ export default function MenkyoModule() {
   const [tab, setTab] = useState<MenkyoTab>('practice');
   const [voiceId, setVoiceId] = useState<string>(loadSavedVoice);
   const [showZh, setShowZh] = useState<boolean>(true);
+  const [showVisual, setShowVisual] = useState<boolean>(true);
+  const [examShowVisual, setExamShowVisual] = useState<boolean>(false);
   const [autoRead, setAutoRead] = useState<boolean>(false);
 
   const [state, setState] = useState<MenkyoState>(loadMenkyoState);
@@ -445,13 +448,26 @@ export default function MenkyoModule() {
                   : '💻 本地预览'}
           </button>
         </div>
-        <button
-          type="button"
-          className={`mk-lang-toggle${showZh ? ' on' : ''}`}
-          onClick={() => setShowZh((v) => !v)}
-        >
-          {showZh ? '日中对照' : '纯日语考场'}
-        </button>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`mk-lang-toggle${(tab === 'exam' ? examShowVisual : showVisual) ? ' on' : ''}`}
+            onClick={() => {
+              if (tab === 'exam') setExamShowVisual((v) => !v);
+              else setShowVisual((v) => !v);
+            }}
+            title="做题时显示交通标志/标线/场景示意图"
+          >
+            {(tab === 'exam' ? examShowVisual : showVisual) ? '🖼️ 配图:开' : '🖼️ 配图:关'}
+          </button>
+          <button
+            type="button"
+            className={`mk-lang-toggle${showZh ? ' on' : ''}`}
+            onClick={() => setShowZh((v) => !v)}
+          >
+            {showZh ? '日中对照' : '纯日语考场'}
+          </button>
+        </div>
       </div>
 
       {/* 4 大模式切换 */}
@@ -575,6 +591,7 @@ export default function MenkyoModule() {
                 {(showZh || practiceChoice !== null) && (
                   <p className="mk-q-zh">{curPractice.zh}</p>
                 )}
+                {showVisual && <MenkyoVisualCard question={curPractice} />}
                 <div className="mk-q-actions-row">
                   <button
                     type="button"
@@ -724,6 +741,7 @@ export default function MenkyoModule() {
                 </div>
                 <p className="mk-q-ja">{curExamQ.ja}</p>
                 {showZh && <p className="mk-q-zh">{curExamQ.zh}</p>}
+                {examShowVisual && <MenkyoVisualCard question={curExamQ} />}
                 <div className="mk-q-actions-row">
                   <button
                     type="button"
@@ -928,6 +946,7 @@ export default function MenkyoModule() {
                   {renderJaWithTrap(curWrong.ja, curWrong.trap, wrongChoice !== null)}
                 </p>
                 {(showZh || wrongChoice !== null) && <p className="mk-q-zh">{curWrong.zh}</p>}
+                {showVisual && <MenkyoVisualCard question={curWrong} />}
                 <div className="mk-q-actions-row">
                   <button
                     type="button"
