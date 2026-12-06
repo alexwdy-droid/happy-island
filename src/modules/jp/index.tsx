@@ -70,7 +70,7 @@ type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs' | 'roadmap
 type CourseStep = 1 | 2 | 3 | 4;
 type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
-type VocabMode = 'study' | 'unit' | 'quiz' | 'search';
+type VocabMode = 'study' | 'unit' | 'alltable' | 'quiz' | 'search';
 type VocabCatFilter = 'all' | 'featured' | VocabCategory;
 type ExamSub = 'kanji' | 'grammar' | 'listen' | 'verb' | 'mock' | 'date';
 
@@ -278,11 +278,98 @@ export default function JpProIsland() {
   const [vocabQuery, setVocabQuery] = useState<string>('');
   const [allVocabPool, setAllVocabPool] = useState<JpVocabEntry[] | null>(null);
   const [searchLoading, setSearchLoading] = useState<boolean>(false);
+  const [allTableScope, setAllTableScope] = useState<'N5' | 'N4' | 'N5N4' | 'ACTIVE'>('N5');
+  const [allTableStatus, setAllTableStatus] = useState<'all' | 'unseen' | 'learning' | 'mastered'>('all');
+  const [allTableFilter, setAllTableFilter] = useState<string>('');
+  const [allTablePage, setAllTablePage] = useState<number>(0);
+  const [quizScope, setQuizScope] = useState<'unit' | 'N5' | 'N4' | 'N5N4' | 'ALL'>('unit');
+  const [quizOnlyUnmastered, setQuizOnlyUnmastered] = useState<boolean>(false);
 
   // Tab 3: 开口回译
   const [speakIdx, setSpeakIdx] = useState<number>(0);
   const [speakFlipped, setSpeakFlipped] = useState<boolean>(false);
   const [speakShowRuby, setSpeakShowRuby] = useState<boolean>(true);
+  const [courseRoleplay, setCourseRoleplay] = useState<boolean>(false);
+  const [roleplayRevealed, setRoleplayRevealed] = useState<Record<string, boolean>>({});
+  const [asrListening, setAsrListening] = useState<boolean>(false);
+  const [asrText, setAsrText] = useState<string>('');
+  const [asrFeedback, setAsrFeedback] = useState<string>('');
+
+  const startJaAsr = useCallback((targetRuby: string) => {
+    const w = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((ev: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: ((ev: { error?: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+    };
+    const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Rec) {
+      setAsrFeedback('当前浏览器不支持日语语音识别，请直接大声跟读并点击下方自评。');
+      return;
+    }
+    try {
+      stopAllSpeech();
+      const rec = new Rec();
+      rec.lang = 'ja-JP';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setAsrListening(true);
+      setAsrText('');
+      setAsrFeedback('🎙️ 正在聆听，请开口说日语…');
+      rec.onresult = (ev) => {
+        const spoken = ev.results?.[0]?.[0]?.transcript?.trim() || '';
+        setAsrText(spoken);
+        const norm = (s: string) =>
+          stripRuby(s)
+            .replace(/[。、！？!?,.\s「」『』（）()]/g, '')
+            .trim();
+        const target = norm(targetRuby);
+        const got = norm(spoken);
+        if (!got) {
+          setAsrFeedback('没有听清，请靠近麦克风再试一次。');
+          return;
+        }
+        let hit = 0;
+        for (const ch of got) {
+          if (target.includes(ch)) hit++;
+        }
+        const ratio = target.length > 0 ? Math.round((hit / Math.max(target.length, got.length)) * 100) : 0;
+        if (got === target || ratio >= 80) {
+          beep('ok');
+          setAsrFeedback(`🎉 发音很棒！（匹配度约 ${Math.min(100, ratio)}%）`);
+        } else if (ratio >= 45) {
+          setAsrFeedback(`👍 已经接近了（匹配度约 ${ratio}%），可以再听原声跟读一遍。`);
+        } else {
+          setAsrFeedback(`💡 识别为「${spoken}」，建议先听 0.8x 慢速原声再跟读。`);
+        }
+      };
+      rec.onerror = () => {
+        setAsrListening(false);
+        setAsrFeedback('未能获取麦克风权限或识别中断，请检查权限或直接翻卡自评。');
+      };
+      rec.onend = () => {
+        setAsrListening(false);
+      };
+      rec.start();
+    } catch {
+      setAsrListening(false);
+      setAsrFeedback('语音识别启动失败，请直接开口跟读并自评。');
+    }
+  }, []);
 
   // Tab 3: N2 阶梯提分
   const [examSub, setExamSub] = useState<ExamSub>('kanji');
@@ -503,7 +590,11 @@ export default function JpProIsland() {
   }, [tab, activeTier]);
 
   useEffect(() => {
-    if (tab !== 'vocab' || vocabMode !== 'search' || allVocabPool !== null) return;
+    const needAllPool =
+      vocabMode === 'search' ||
+      vocabMode === 'alltable' ||
+      (vocabMode === 'quiz' && quizScope !== 'unit');
+    if (tab !== 'vocab' || !needAllPool || allVocabPool !== null) return;
     let cancelled = false;
     setSearchLoading(true);
     loadAllVocabTiers()
@@ -519,7 +610,32 @@ export default function JpProIsland() {
     return () => {
       cancelled = true;
     };
-  }, [tab, vocabMode, allVocabPool]);
+  }, [tab, vocabMode, quizScope, allVocabPool]);
+
+  const allTableWords = useMemo(() => {
+    const base =
+      allTableScope === 'ACTIVE'
+        ? vocabTierList
+        : allVocabPool
+          ? allVocabPool.filter((w) => {
+              if (allTableScope === 'N5') return w.jlpt === 'N5';
+              if (allTableScope === 'N4') return w.jlpt === 'N4';
+              return w.jlpt === 'N5' || w.jlpt === 'N4';
+            })
+          : vocabTierList;
+    const kw = allTableFilter.trim().toLowerCase();
+    return base.filter((w) => {
+      const rec = vocabProgress.learned[w.id];
+      const st = !rec ? 'unseen' : rec.status;
+      if (allTableStatus !== 'all' && st !== allTableStatus) return false;
+      if (!kw) return true;
+      return (
+        w.word.toLowerCase().includes(kw) ||
+        (w.reading || '').toLowerCase().includes(kw) ||
+        w.zh.toLowerCase().includes(kw)
+      );
+    });
+  }, [allTableScope, allTableStatus, allTableFilter, allVocabPool, vocabTierList, vocabProgress.learned]);
 
   const vocabFilteredByCat = useMemo(() => {
     if (vocabCat === 'all') return vocabTierList;
@@ -533,6 +649,35 @@ export default function JpProIsland() {
     () => vocabFilteredByCat.slice(safeUnit * UNIT_SIZE, (safeUnit + 1) * UNIT_SIZE),
     [vocabFilteredByCat, safeUnit],
   );
+
+  const quizPoolData = useMemo(() => {
+    let raw: JpVocabEntry[];
+    let title: string;
+    if (quizScope === 'unit') {
+      raw = currentUnitWords;
+      title = `${activeTier} · Unit ${safeUnit + 1} 词汇互动考`;
+    } else if (quizScope === 'N5') {
+      raw = (allVocabPool || vocabTierList).filter((w) => w.jlpt === 'N5');
+      title = '全部 N5 词汇综合互动考';
+    } else if (quizScope === 'N4') {
+      raw = (allVocabPool || vocabTierList).filter((w) => w.jlpt === 'N4');
+      title = '全部 N4 词汇综合互动考';
+    } else if (quizScope === 'N5N4') {
+      raw = (allVocabPool || vocabTierList).filter((w) => w.jlpt === 'N5' || w.jlpt === 'N4');
+      title = '全部 N5 + N4 词汇综合互动考';
+    } else {
+      raw = allVocabPool || vocabTierList;
+      title = '全词库（N5–N1）综合互动考';
+    }
+    const filtered = quizOnlyUnmastered
+      ? raw.filter((w) => vocabProgress.learned[w.id]?.status !== 'mastered')
+      : raw;
+    return {
+      title: quizOnlyUnmastered ? `${title}（仅未掌握）` : title,
+      words: filtered.length > 0 ? filtered : raw,
+      distractorPool: raw.length >= 4 ? raw : vocabTierList,
+    };
+  }, [quizScope, quizOnlyUnmastered, currentUnitWords, activeTier, safeUnit, allVocabPool, vocabTierList, vocabProgress.learned]);
 
   // 智能背词队列：优先排本单元尚未掌握的新词，永不刷新回到第 1 词
   const studyQueue = useMemo(() => {
@@ -1429,8 +1574,32 @@ export default function JpProIsland() {
 
                 <div className="jp-course-explain">{curLesson.grammarExplain}</div>
 
+                {curLesson.usageNotes && curLesson.usageNotes.length > 0 && (
+                  <div className="jp-enrich-box jp-enrich-usage">
+                    <div className="jp-enrich-title">📌 接续规则与场景要点</div>
+                    <ul className="jp-enrich-list">
+                      {curLesson.usageNotes.map((note, idx) => (
+                        <li key={idx}>{note}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {curLesson.commonMistakes && curLesson.commonMistakes.length > 0 && (
+                  <div className="jp-enrich-box jp-enrich-mistake">
+                    <div className="jp-enrich-title">⚠️ 高频易错对比（避坑指南）</div>
+                    <ul className="jp-enrich-list">
+                      {curLesson.commonMistakes.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 <div className="jp-mini-ex-list">
-                  <div className="jp-mini-ex-title">🔊 2 句超短热身例句（点一下听东京发音）：</div>
+                  <div className="jp-mini-ex-title">
+                    🔊 {curLesson.miniExamples.length} 句核心例句（覆盖肯定/否定/变形，点一下听东京发音）：
+                  </div>
                   {curLesson.miniExamples.map((ex, i) => (
                     <button
                       key={i}
@@ -1440,6 +1609,7 @@ export default function JpProIsland() {
                     >
                       <div className="jp-mini-ex-jp">
                         🔊 <RubyText text={ex.jpRuby} showFurigana={courseShowKana} />
+                        {ex.tag && <span className="jp-ex-tag">{ex.tag}</span>}
                       </div>
                       <div className="jp-mini-ex-zh">{ex.zh}</div>
                     </button>
@@ -1802,6 +1972,16 @@ export default function JpProIsland() {
                     >
                       {courseShowKana ? '🅰️ 显示假名：开' : '漢 隐藏假名'}
                     </button>
+                    <button
+                      type="button"
+                      className={`jp-scaf-btn${courseRoleplay ? ' on' : ''}`}
+                      onClick={() => {
+                        setCourseRoleplay((v) => !v);
+                        setRoleplayRevealed({});
+                      }}
+                    >
+                      {courseRoleplay ? '🎭 角色扮演：遮盖我方台词' : '🎭 角色扮演：关'}
+                    </button>
                   </div>
                 </div>
 
@@ -1852,25 +2032,43 @@ export default function JpProIsland() {
                           </div>
                         </div>
 
-                        <div className="jp-chunk-list">
-                          {sent.chunks.map((ch, cIdx) => (
+                        {courseRoleplay && sent.speaker === '我' && !roleplayRevealed[cardId] ? (
+                          <div className="jp-roleplay-cover">
+                            <div className="jp-cd-zh">🗣️ 轮到你开口说：{sent.zh}</div>
                             <button
-                              key={cIdx}
                               type="button"
-                              className={`jp-chunk role-${ch.role}`}
-                              onClick={() => sayJa(ch.jp)}
-                              title={`点击听「${ch.jp}」发音（${CHUNK_ROLE_LABEL[ch.role]}）`}
+                              className="btn primary sm"
+                              onClick={() => {
+                                setRoleplayRevealed((prev) => ({ ...prev, [cardId]: true }));
+                                sayJa(sent.jpPlain);
+                              }}
                             >
-                              {courseShowKana && ch.kana && (
-                                <span className="jp-chunk-kana">{ch.kana}</span>
-                              )}
-                              <span className="jp-chunk-jp">{ch.jp}</span>
-                              <span className="jp-chunk-zh">{ch.zh}</span>
+                              👀 揭晓我的台词 & 听原声
                             </button>
-                          ))}
-                        </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="jp-chunk-list">
+                              {sent.chunks.map((ch, cIdx) => (
+                                <button
+                                  key={cIdx}
+                                  type="button"
+                                  className={`jp-chunk role-${ch.role}`}
+                                  onClick={() => sayJa(ch.jp)}
+                                  title={`点击听「${ch.jp}」发音（${CHUNK_ROLE_LABEL[ch.role]}）`}
+                                >
+                                  {courseShowKana && ch.kana && (
+                                    <span className="jp-chunk-kana">{ch.kana}</span>
+                                  )}
+                                  <span className="jp-chunk-jp">{ch.jp}</span>
+                                  <span className="jp-chunk-zh">{ch.zh}</span>
+                                </button>
+                              ))}
+                            </div>
 
-                        <div className="jp-cd-zh">💬 {sent.zh}</div>
+                            <div className="jp-cd-zh">💬 {sent.zh}</div>
+                          </>
+                        )}
                       </div>
                     );
                   })}
@@ -2330,12 +2528,13 @@ export default function JpProIsland() {
             </div>
           </div>
 
-          {/* 4 种背词模式 */}
+          {/* 5 种背词模式 */}
           <div className="jp-exam-tabs">
             {(
               [
                 ['study', '⚡ 每日新词'],
                 ['unit', '🧩 单元词表'],
+                ['alltable', '📖 全词表总览'],
                 ['quiz', '🎯 词汇互动考'],
                 ['search', '🔎 全库查词'],
               ] as [VocabMode, string][]
@@ -2355,8 +2554,8 @@ export default function JpProIsland() {
             ))}
           </div>
 
-          {/* 词类筛选 + 单元直达（查词模式外显示） */}
-          {vocabMode !== 'search' && (
+          {/* 词类筛选 + 单元直达（查词/全词表模式外显示） */}
+          {vocabMode !== 'search' && vocabMode !== 'alltable' && (
             <>
               <div className="jp-scene-chips">
                 {VOCAB_CAT_META.map((c) => (
@@ -2621,17 +2820,204 @@ export default function JpProIsland() {
             </div>
           )}
 
-          {/* 2C: 词汇互动特训考（4 种题型 + 单元/全级抽考 + 错题反复重刷） */}
-          {!vocabLoading && !vocabError && vocabMode === 'quiz' && currentUnitWords.length > 0 && (
-            <JpVocabDrill
-              title={`${activeTier} · Unit ${safeUnit + 1} 词汇互动考`}
-              words={currentUnitWords}
-              distractorPool={vocabTierList}
-              allowFullTierScope
-              fullTierLabel={`${activeTier} 全级(${vocabTierList.length}词)随机抽考`}
-              sayJa={sayJa}
-              onWordResult={handleDrillWordResult}
-            />
+          {/* 2B-2: 全词表总览（一次看清 N5 / N4 / N5+N4 全部词语） */}
+          {vocabMode === 'alltable' && (
+            <div className="jp-alltable-wrap">
+              <div className="jp-alltable-bar">
+                <div className="jp-alltable-scopes">
+                  {(
+                    [
+                      ['N5', '全部 N5'],
+                      ['N4', '全部 N4'],
+                      ['N5N4', 'N5 + N4 合并'],
+                      ['ACTIVE', `当前(${activeTier})`],
+                    ] as Array<['N5' | 'N4' | 'N5N4' | 'ACTIVE', string]>
+                  ).map(([sc, lbl]) => (
+                    <button
+                      key={sc}
+                      type="button"
+                      className={`jp-scaf-btn${allTableScope === sc ? ' on' : ''}`}
+                      onClick={() => {
+                        setAllTableScope(sc);
+                        setAllTablePage(0);
+                      }}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <div className="jp-alltable-scopes">
+                  {(
+                    [
+                      ['all', '全部状态'],
+                      ['unseen', '未学'],
+                      ['learning', '学习中'],
+                      ['mastered', '已掌握'],
+                    ] as Array<['all' | 'unseen' | 'learning' | 'mastered', string]>
+                  ).map(([st, lbl]) => (
+                    <button
+                      key={st}
+                      type="button"
+                      className={`jp-goal-pill${allTableStatus === st ? ' on' : ''}`}
+                      onClick={() => {
+                        setAllTableStatus(st);
+                        setAllTablePage(0);
+                      }}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="search"
+                  className="jp-input"
+                  placeholder="在当前词表内筛选（汉字 / 假名 / 中文）"
+                  value={allTableFilter}
+                  onChange={(e) => {
+                    setAllTableFilter(e.target.value);
+                    setAllTablePage(0);
+                  }}
+                />
+              </div>
+
+              {searchLoading && allTableScope !== 'ACTIVE' && !allVocabPool ? (
+                <div className="jp-vocab-loading">⏳ 正在载入全量词表…</div>
+              ) : (
+                <>
+                  {(() => {
+                    const pageSize = 60;
+                    const totalPages = Math.max(1, Math.ceil(allTableWords.length / pageSize));
+                    const safePage = Math.min(allTablePage, totalPages - 1);
+                    const slice = allTableWords.slice(safePage * pageSize, (safePage + 1) * pageSize);
+                    return (
+                      <>
+                        <div className="jp-alltable-meta">
+                          <span>
+                            共 <b>{allTableWords.length}</b> 词 · 第 {safePage + 1} / {totalPages} 页
+                          </span>
+                          <div className="jp-alltable-pager">
+                            <button
+                              type="button"
+                              className="jp-scaf-btn"
+                              disabled={safePage <= 0}
+                              onClick={() => setAllTablePage((p) => Math.max(0, p - 1))}
+                            >
+                              ‹ 上一页
+                            </button>
+                            <button
+                              type="button"
+                              className="jp-scaf-btn"
+                              disabled={safePage >= totalPages - 1}
+                              onClick={() => setAllTablePage((p) => Math.min(totalPages - 1, p + 1))}
+                            >
+                              下一页 ›
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="jp-alltable-list">
+                          {slice.map((v) => {
+                            const rec = vocabProgress.learned[v.id];
+                            const saved = srsIdSet.has(v.id);
+                            return (
+                              <div key={v.id} className="jp-alltable-row">
+                                <button
+                                  type="button"
+                                  className="jp-alltable-word"
+                                  onClick={() => sayJa(v.reading || v.word)}
+                                  title="点击听发音"
+                                >
+                                  <span className="jp-at-jp">🔊 {v.word}</span>
+                                  {v.reading && v.reading !== v.word && (
+                                    <span className="jp-at-kana">{v.reading}</span>
+                                  )}
+                                </button>
+                                <div className="jp-at-zh">{v.zh}</div>
+                                <div className="jp-at-meta">
+                                  <span className="jp-at-tier">{v.jlpt}</span>
+                                  <span
+                                    className={`jp-at-st${rec?.status === 'mastered' ? ' is-ok' : rec ? ' is-ing' : ''}`}
+                                  >
+                                    {rec?.status === 'mastered' ? '已掌握' : rec ? '学习中' : '未学'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className={`jp-mini-srs${saved ? ' on' : ''}`}
+                                    onClick={() =>
+                                      toggleSaveSrs({
+                                        id: v.id,
+                                        level: jlptToJpLevel(v.jlpt),
+                                        kind: 'kanji',
+                                        jpRuby:
+                                          v.reading && v.reading !== v.word
+                                            ? `{${v.word}|${v.reading}}`
+                                            : v.word,
+                                        zh: v.zh,
+                                        note: v.tip || `${v.jlpt} 核心词`,
+                                      })
+                                    }
+                                  >
+                                    {saved ? '已入复习' : '+复习'}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    );
+                  })()}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* 2C: 词汇互动特训考（支持本单元 / 全部 N5 / 全部 N4 / N5+N4 / 全词库跨级抽考） */}
+          {!vocabLoading && !vocabError && vocabMode === 'quiz' && (
+            <>
+              <div className="jp-quiz-scope-bar">
+                <span className="jp-qsb-label">🎯 抽考范围：</span>
+                {(
+                  [
+                    ['unit', `当前单元(${currentUnitWords.length}词)`],
+                    ['N5', '全部 N5'],
+                    ['N4', '全部 N4'],
+                    ['N5N4', 'N5 + N4 全部'],
+                    ['ALL', '全词库(N5–N1)'],
+                  ] as Array<['unit' | 'N5' | 'N4' | 'N5N4' | 'ALL', string]>
+                ).map(([sc, lbl]) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    className={`jp-scaf-btn${quizScope === sc ? ' on' : ''}`}
+                    onClick={() => setQuizScope(sc)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`jp-goal-pill${quizOnlyUnmastered ? ' on' : ''}`}
+                  onClick={() => setQuizOnlyUnmastered((v) => !v)}
+                >
+                  {quizOnlyUnmastered ? '✅ 仅考未掌握' : '○ 仅考未掌握'}
+                </button>
+              </div>
+              {searchLoading && quizScope !== 'unit' && !allVocabPool ? (
+                <div className="jp-vocab-loading">⏳ 正在载入跨级词库…</div>
+              ) : quizPoolData.words.length > 0 ? (
+                <JpVocabDrill
+                  key={`${quizScope}-${quizOnlyUnmastered ? 'u' : 'a'}-${activeTier}-${safeUnit}`}
+                  title={quizPoolData.title}
+                  words={quizPoolData.words}
+                  distractorPool={quizPoolData.distractorPool}
+                  allowFullTierScope={quizScope === 'unit'}
+                  fullTierLabel={`${activeTier} 全级(${vocabTierList.length}词)随机抽考`}
+                  sayJa={sayJa}
+                  onWordResult={handleDrillWordResult}
+                />
+              ) : null}
+            </>
           )}
 
           {/* 2D: 跨 N5-N1 全库 9,220 词秒查 */}
@@ -2747,7 +3133,22 @@ export default function JpProIsland() {
                 </button>
                 <div className="jp-fc-btns">
                   <button type="button" className="btn ghost sm" onClick={() => sayJa(curSpeak.jpRuby)}>
-                    🔊 再听一遍跟读
+                    🔊 常速跟读
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => speakJa(stripRuby(curSpeak.jpRuby), 0.78)}
+                  >
+                    🐢 0.8x 慢速跟读
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn sm ${asrListening ? 'primary' : 'ghost'}`}
+                    disabled={asrListening}
+                    onClick={() => startJaAsr(curSpeak.jpRuby)}
+                  >
+                    {asrListening ? '🎙️ 聆听中…' : '🎙️ 开口语音自检'}
                   </button>
                   {curSpeak.casualRuby && (
                     <button
@@ -2759,6 +3160,16 @@ export default function JpProIsland() {
                     </button>
                   )}
                 </div>
+                {(asrText || asrFeedback) && (
+                  <div className="jp-asr-box">
+                    {asrText && (
+                      <div className="jp-asr-heard">
+                        你刚才说：<b>{asrText}</b>
+                      </div>
+                    )}
+                    {asrFeedback && <div className="jp-asr-fb">{asrFeedback}</div>}
+                  </div>
+                )}
                 {curSpeak.casualRuby && (
                   <div className="jp-line-alt">
                     <span className="jp-alt-tag">口语简化</span>
@@ -3471,7 +3882,19 @@ export default function JpProIsland() {
       )}
 
       {/* ===================== TAB 6: 学习罗盘 / 知识地图 (N5 → N2/N1 Roadmap) ===================== */}
-      {tab === 'roadmap' && <JpRoadmapPanel onJumpTab={(next) => switchTab(next)} />}
+      {tab === 'roadmap' && (
+        <JpRoadmapPanel
+          onJumpTab={(next) => switchTab(next)}
+          completedLessonIds={completedLessons}
+          onJumpLesson={(lessonId) => {
+            const idx = JP_ALL_LESSONS.findIndex((l) => l.id === lessonId);
+            if (idx >= 0) {
+              selectLesson(idx);
+              switchTab('course');
+            }
+          }}
+        />
+      )}
 
       {/* ===================== TAB 7: 听读博客 (Audio Blog / 磨耳阅读) ===================== */}
       {tab === 'audioblog' && <JpAudioBlog />}

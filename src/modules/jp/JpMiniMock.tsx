@@ -8,6 +8,28 @@ import { buildVerbQuestion, JP_VERB_BANK, VERB_FORM_META, type VerbFormKey } fro
 import { loadVocabTier, type JlptTier, type JpVocabEntry } from './jpVocabStore';
 
 type MockSection = '文字词汇' | '动词变形' | '语法与排序' | '听力应答';
+type MockDifficulty = 'bridge' | 'standard' | 'strict';
+
+const DIFFICULTY_META: Record<
+  MockDifficulty,
+  { label: string; desc: string; durationSec: number }
+> = {
+  bridge: {
+    label: '🌱 L1 过渡辅助',
+    desc: '20 分钟宽松限时 · 显示考点提示 + 可听题干朗读（主线课衔接推荐）',
+    durationSec: 20 * 60,
+  },
+  standard: {
+    label: '🎯 L2 进阶实战',
+    desc: '12 分钟标准限时 · 保留基本题干提示，模拟常规考级节奏',
+    durationSec: 12 * 60,
+  },
+  strict: {
+    label: '🔥 L3 考场原味',
+    desc: '10 分钟紧迫限时 · 隐藏非听力题辅助提示，贴近真实 JLPT 考场',
+    durationSec: 10 * 60,
+  },
+};
 
 interface MockQuestion {
   id: string;
@@ -285,6 +307,7 @@ async function generateMockPaper(tier: JlptTier): Promise<MockQuestion[]> {
 
 export function JpMiniMock({ onSpeak, onStopSpeech, onAddSrsBatch }: JpMiniMockProps) {
   const [tier, setTier] = useState<JlptTier>('N5');
+  const [difficulty, setDifficulty] = useState<MockDifficulty>('bridge');
   const [phase, setPhase] = useState<'lobby' | 'taking' | 'result'>('lobby');
   const [loading, setLoading] = useState(false);
 
@@ -335,7 +358,7 @@ export function JpMiniMock({ onSpeak, onStopSpeech, onAddSrsBatch }: JpMiniMockP
       setQuestions(paper);
       setAnswers({});
       setCurIdx(0);
-      setRemainSec(MOCK_DURATION_SEC);
+      setRemainSec(DIFFICULTY_META[difficulty].durationSec);
       setAutoSubmitted(false);
       setSrsImported(false);
       setPhase('taking');
@@ -415,9 +438,26 @@ export function JpMiniMock({ onSpeak, onStopSpeech, onAddSrsBatch }: JpMiniMockP
           ))}
         </div>
 
+        <div className="jp-mk-diff-box">
+          <div className="jp-mk-diff-title">📶 选择难度阶梯（平滑过渡 JLPT）：</div>
+          <div className="jp-mk-diff-grid">
+            {(Object.keys(DIFFICULTY_META) as MockDifficulty[]).map((dk) => (
+              <button
+                key={dk}
+                type="button"
+                className={`jp-mk-diff-card${difficulty === dk ? ' on' : ''}`}
+                onClick={() => setDifficulty(dk)}
+              >
+                <div className="jp-mk-diff-name">{DIFFICULTY_META[dk].label}</div>
+                <div className="jp-mk-diff-desc">{DIFFICULTY_META[dk].desc}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="jp-mk-spec">
           <span>📋 共 15 题（100 分）</span>
-          <span>⏱ 限时 12 分钟</span>
+          <span>⏱ 限时 {Math.round(DIFFICULTY_META[difficulty].durationSec / 60)} 分钟</span>
           <span>✅ ≥60 分合格 · ≥85 分稳过</span>
         </div>
 
@@ -492,7 +532,22 @@ export function JpMiniMock({ onSpeak, onStopSpeech, onAddSrsBatch }: JpMiniMockP
               <span className="jp-mk-listen-tip">可重复点击听清语气，交卷后可查看听力原文与解析</span>
             </div>
           ) : (
-            cur.subPrompt && <div className="jp-mk-qsub">{cur.subPrompt}</div>
+            <>
+              {difficulty !== 'strict' && cur.subPrompt && (
+                <div className="jp-mk-qsub">{cur.subPrompt}</div>
+              )}
+              {difficulty === 'bridge' && cur.audioText && (
+                <div className="jp-mk-bridge-tools">
+                  <button
+                    type="button"
+                    className="jp-scaf-btn"
+                    onClick={() => onSpeak(cur.audioText!)}
+                  >
+                    🔊 听题干/词条读音（L1 过渡辅助）
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
 

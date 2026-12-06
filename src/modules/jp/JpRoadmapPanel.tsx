@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { beep } from '../../core/sfx';
 import { speakJa } from '../../core/speech';
+import { JP_ALL_LESSONS, getLessonStage, type CourseStage } from './jpCourseData';
+import { stripRuby } from './jpSrs';
 import {
   DEFAULT_ROADMAP_STAGES,
   getStageStats,
@@ -21,6 +23,8 @@ import {
 
 interface JpRoadmapPanelProps {
   onJumpTab?: (tab: RoadmapJumpTab) => void;
+  onJumpLesson?: (lessonId: string) => void;
+  completedLessonIds?: string[];
   speechRate?: number;
 }
 
@@ -51,12 +55,29 @@ function calcCountdown(targetDateStr: string): { days: number; weeks: number } {
   return { days, weeks };
 }
 
-export function JpRoadmapPanel({ onJumpTab, speechRate = 0.94 }: JpRoadmapPanelProps) {
+export function JpRoadmapPanel({
+  onJumpTab,
+  onJumpLesson,
+  completedLessonIds = [],
+  speechRate = 0.94,
+}: JpRoadmapPanelProps) {
   const [state, setState] = useState<RoadmapStorageState>(() => loadRoadmapState());
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStage, setFilterStage] = useState<JlptStageId | 'ALL'>('ALL');
   const [filterPillar, setFilterPillar] = useState<PillarCategory | 'ALL'>('ALL');
   const [collapsedPillars, setCollapsedPillars] = useState<Record<string, boolean>>({});
+  const [formulaStage, setFormulaStage] = useState<CourseStage | 'ALL'>('N5N4');
+  const [formulaOnlyDone, setFormulaOnlyDone] = useState(false);
+  const [formulaExpanded, setFormulaExpanded] = useState(true);
+
+  const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
+  const formulaLessons = useMemo(() => {
+    return JP_ALL_LESSONS.filter((l) => {
+      if (formulaStage !== 'ALL' && getLessonStage(l) !== formulaStage) return false;
+      if (formulaOnlyDone && !completedSet.has(l.id)) return false;
+      return true;
+    });
+  }, [formulaStage, formulaOnlyDone, completedSet]);
 
   const updateState = (updater: (prev: RoadmapStorageState) => RoadmapStorageState) => {
     setState((prev) => {
@@ -269,6 +290,97 @@ export function JpRoadmapPanel({ onJumpTab, speechRate = 0.94 }: JpRoadmapPanelP
             </div>
           )}
         </div>
+      </div>
+
+      {/* 1.5 句型公式速查与复盘（把主线课公式串成一张地图） */}
+      <div className="jp-rm-section jp-rm-formula-sec">
+        <div className="jp-rm-sec-head">
+          <h3>📐 主线课句型公式速查与复盘</h3>
+          <button
+            type="button"
+            className="jp-rm-mini-link"
+            onClick={() => setFormulaExpanded((v) => !v)}
+          >
+            {formulaExpanded ? '收起 ▲' : '展开 ▼'}
+          </button>
+        </div>
+        {formulaExpanded && (
+          <>
+            <div className="jp-rm-formula-bar">
+              {(
+                [
+                  { id: 'N5N4', label: 'N5-N4 (1-12课)' },
+                  { id: 'N3', label: 'N3 (13-24课)' },
+                  { id: 'N2', label: 'N2 (25-36课)' },
+                  { id: 'N1', label: 'N1 (37-48课)' },
+                  { id: 'ALL', label: '全部 48 课' },
+                ] as Array<{ id: CourseStage | 'ALL'; label: string }>
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`jp-rm-f-chip${formulaStage === tab.id ? ' is-active' : ''}`}
+                  onClick={() => setFormulaStage(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`jp-rm-f-chip${formulaOnlyDone ? ' is-active' : ''}`}
+                onClick={() => setFormulaOnlyDone((v) => !v)}
+              >
+                {formulaOnlyDone ? '✅ 仅看已学' : '○ 仅看已学'}（{completedLessonIds.length}）
+              </button>
+            </div>
+            {formulaLessons.length === 0 ? (
+              <div className="jp-rm-focus-empty">
+                当前筛选下暂无课程，取消「仅看已学」即可查看全部句型公式。
+              </div>
+            ) : (
+              <div className="jp-rm-formula-grid">
+                {formulaLessons.map((lesson) => {
+                  const isDone = completedSet.has(lesson.id);
+                  const firstEx = lesson.miniExamples[0];
+                  return (
+                    <div
+                      key={lesson.id}
+                      className={`jp-rm-formula-card${isDone ? ' is-done' : ''}`}
+                    >
+                      <div className="jp-rm-fc-head">
+                        <span className="jp-rm-fc-num">
+                          {lesson.emoji} 第 {lesson.num} 课{isDone ? ' · ✅已学' : ''}
+                        </span>
+                        {onJumpLesson && (
+                          <button
+                            type="button"
+                            className="jp-rm-mini-link"
+                            onClick={() => onJumpLesson(lesson.id)}
+                          >
+                            回本课复习 →
+                          </button>
+                        )}
+                      </div>
+                      <div className="jp-rm-fc-title">{lesson.title}</div>
+                      <div className="jp-rm-fc-formula">{lesson.formula}</div>
+                      {firstEx && (
+                        <button
+                          type="button"
+                          className="jp-rm-fc-ex"
+                          onClick={() => speakJa(stripRuby(firstEx.jpRuby), speechRate)}
+                          title="点击听例句发音"
+                        >
+                          <span>🔊 {stripRuby(firstEx.jpRuby)}</span>
+                          <small>{firstEx.zh}</small>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* 2. 中部：五阶地铁线路图 */}

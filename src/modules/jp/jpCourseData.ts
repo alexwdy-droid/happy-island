@@ -1,6 +1,7 @@
 import { JP_LESSONS_N1 } from './jpCourseDataN1';
 import { JP_LESSONS_N2 } from './jpCourseDataN2';
 import { JP_LESSONS_N3 } from './jpCourseDataN3';
+import { N5N4_LESSON_ENRICH } from './jpCourseN5N4Enrich';
 
 export type ChunkRole = 'topic' | 'particle' | 'verb' | 'noun' | 'adj' | 'polite';
 export type CourseStage = 'N5N4' | 'N3' | 'N2' | 'N1';
@@ -45,10 +46,13 @@ export interface JpLesson {
   subtitle: string;
   formula: string;
   grammarExplain: string;
-  miniExamples: Array<{ jpRuby: string; zh: string }>;
+  usageNotes?: string[];
+  commonMistakes?: string[];
+  miniExamples: Array<{ jpRuby: string; zh: string; tag?: string }>;
   words: LessonWord[];
   dialogue: LessonSentence[];
   checks: LessonCheck[];
+  jlptBridgeChecks?: LessonCheck[];
   nextTip: string;
 }
 
@@ -1139,7 +1143,19 @@ export const JP_LESSONS: JpLesson[] = [
 ];
 
 export const JP_ALL_LESSONS: JpLesson[] = [
-  ...JP_LESSONS.map((l) => ({ ...l, stage: 'N5N4' as CourseStage })),
+  ...JP_LESSONS.map((l) => {
+    const enrich = N5N4_LESSON_ENRICH[l.id];
+    if (!enrich) return { ...l, stage: 'N5N4' as CourseStage };
+    return {
+      ...l,
+      stage: 'N5N4' as CourseStage,
+      usageNotes: enrich.usageNotes,
+      commonMistakes: enrich.commonMistakes,
+      miniExamples: [...l.miniExamples, ...enrich.extraExamples],
+      jlptBridgeChecks: enrich.jlptBridgeChecks,
+      checks: [...l.checks, ...enrich.jlptBridgeChecks],
+    };
+  }),
   ...JP_LESSONS_N3,
   ...JP_LESSONS_N2,
   ...JP_LESSONS_N1,
