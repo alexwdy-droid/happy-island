@@ -146,6 +146,20 @@ export async function ensureSchema(): Promise<void> {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS family_activity_logs (
+          id BIGSERIAL PRIMARY KEY,
+          role TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          module TEXT NOT NULL,
+          action TEXT NOT NULL,
+          title TEXT NOT NULL
+        )
+      `;
+      await sql`
+        CREATE INDEX IF NOT EXISTS idx_family_activity_role_created
+        ON family_activity_logs (role, created_at DESC)
+      `;
     })().catch((err) => {
       schemaReadyPromise = null;
       throw err;

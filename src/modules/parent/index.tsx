@@ -54,6 +54,39 @@ interface ModuleStat {
   stars: number;
 }
 
+interface FamilyActivityRecent {
+  createdAt: string;
+  module: string;
+  action: string;
+  title: string;
+}
+
+interface FamilyRoleCard {
+  totalEvents: number;
+  activeDays: number;
+  lastActiveAt: string | null;
+  topModules: Array<{ module: string; count: number }>;
+  recent: FamilyActivityRecent[];
+}
+
+interface DadFamilyCard extends FamilyRoleCard {
+  jp: {
+    courseDone: number;
+    vocabTotal: number;
+    vocabMastered: number;
+    streakDays: number;
+    srsCount: number;
+    updatedAt: string | null;
+  };
+  menkyo: {
+    totalAnswered: number;
+    accuracy: number;
+    examCount: number;
+    examPassed: number;
+    updatedAt: string | null;
+  };
+}
+
 interface ParentData {
   configured: boolean;
   requiresPin?: boolean;
@@ -82,6 +115,10 @@ interface ParentData {
   wrongItems?: WrongItem[];
   essayWorks?: EssayWork[];
   essayFavs?: EssayFav[];
+  familyCards?: {
+    dad: DadFamilyCard;
+    mom: FamilyRoleCard;
+  };
 }
 
 const MISSION_PRESETS = [
@@ -145,6 +182,11 @@ const MODULE_LABELS: Record<string, string> = {
   math: '🔢 数学',
   exam: '📝 考试天地',
   kata: '🗾 日语入门',
+  jp: '🗼 日语馆',
+  menkyo: '🚗 外免切替',
+  baby: '🧸 启蒙屋',
+  shimajiro: '🐯 巧虎影院',
+  parent: '📊 家长看板',
 };
 
 const SON_WRONG_FILTERS = ['all', 'exam', 'math', 'hanzi', 'pinyin', 'poetry', 'word', 'letters', 'essay', 'kata'] as const;
@@ -169,6 +211,24 @@ const BEST_LABELS: Record<string, string> = {
   'kata-best': '🗾 日语听音选假名（满分10）',
   'es-quiz-best': '✍️ 作文修辞病句（满分10）',
 };
+
+function fmtTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d);
+  const m = parts.find((p) => p.type === 'month')?.value || '';
+  const day = parts.find((p) => p.type === 'day')?.value || '';
+  const h = parts.find((p) => p.type === 'hour')?.value || '';
+  const min = parts.find((p) => p.type === 'minute')?.value || '';
+  return `${m}-${day} ${h}:${min}`;
+}
 
 function formatDualTime(iso: string): string {
   const d = new Date(iso);
@@ -519,8 +579,8 @@ export default function ParentDashboard() {
       <div className="panel-card pd-wrap">
         <div className="pd-head">
           <div>
-            <h2>📊 家长看板 & 学习日历</h2>
-            <p className="pd-sub">仅统计儿子的小学学习模块（已自动排除爸爸日语馆与妹妹启蒙屋）</p>
+            <h2>📊 家长看板 & 家庭学习记录</h2>
+            <p className="pd-sub">顶部并列展示等等、爸爸、妈妈的使用与学习进展，下方为等等的详细学习日历与错题本</p>
           </div>
           {!needPin && (
             <button type="button" className="btn ghost" onClick={() => void fetchData()} disabled={loading}>
@@ -589,6 +649,151 @@ export default function ParentDashboard() {
           </div>
         ) : data?.summary ? (
           <>
+            {/* 三列并列：等等 / 爸爸 / 妈妈 家庭记录总览卡片 */}
+            <div className="pd-family-grid">
+              {/* 1. 等等的记录 */}
+              <div className="pd-fam-card is-son">
+                <div className="pd-fam-head">
+                  <span className="pd-fam-name">👦 等等的记录</span>
+                  <span className="pd-fam-time">
+                    {data.recentEvents?.[0]?.created_at
+                      ? `最近 ${fmtTime(data.recentEvents[0].created_at)}`
+                      : data.summary.updatedAt
+                        ? `更新 ${fmtTime(data.summary.updatedAt)}`
+                        : '暂无记录'}
+                  </span>
+                </div>
+                <div className="pd-fam-metrics">
+                  <div>
+                    <b>⭐ {data.summary.stars}</b>
+                    <span>累计星星</span>
+                  </div>
+                  <div>
+                    <b>{data.summary.todayStudyCount ?? data.summary.todayCount}</b>
+                    <span>今日学习</span>
+                  </div>
+                  <div>
+                    <b>{data.summary.totalActiveDays} 天</b>
+                    <span>累计活跃</span>
+                  </div>
+                </div>
+                <div className="pd-fam-recent">
+                  {data.recentEvents?.[0] ? (
+                    <div className="pd-fam-row">
+                      <span className="pd-fam-mod">
+                        {MODULE_LABELS[data.recentEvents[0].module] || data.recentEvents[0].module}
+                      </span>
+                      <span className="pd-fam-txt">{data.recentEvents[0].title}</span>
+                    </div>
+                  ) : (
+                    <div className="pd-fam-empty">今天还没有新的学习记录</div>
+                  )}
+                </div>
+              </div>
+
+              {/* 2. 爸爸的记录 */}
+              <div className="pd-fam-card is-dad">
+                <div className="pd-fam-head">
+                  <span className="pd-fam-name">👨 爸爸的记录</span>
+                  <span className="pd-fam-time">
+                    {data.familyCards?.dad.lastActiveAt
+                      ? `最近 ${fmtTime(data.familyCards.dad.lastActiveAt)}`
+                      : '暂无记录'}
+                  </span>
+                </div>
+                <div className="pd-fam-metrics">
+                  <div>
+                    <b>{data.familyCards?.dad.jp.courseDone ?? 0} 课</b>
+                    <span>日语已学</span>
+                  </div>
+                  <div>
+                    <b>{data.familyCards?.dad.jp.vocabMastered ?? 0}/{data.familyCards?.dad.jp.vocabTotal ?? 0}</b>
+                    <span>掌握/背词</span>
+                  </div>
+                  <div>
+                    <b>{data.familyCards?.dad.menkyo.totalAnswered ?? 0} 题</b>
+                    <span>
+                      外免{data.familyCards?.dad.menkyo.totalAnswered ? ` ${data.familyCards.dad.menkyo.accuracy}%` : ''}
+                    </span>
+                  </div>
+                </div>
+                <div className="pd-fam-tags">
+                  {(data.familyCards?.dad.jp.streakDays ?? 0) > 0 && (
+                    <span className="pd-fam-tag">🔥 日语连学 {data.familyCards?.dad.jp.streakDays} 天</span>
+                  )}
+                  {(data.familyCards?.dad.menkyo.examCount ?? 0) > 0 && (
+                    <span className="pd-fam-tag">
+                      🚗 模拟考 {data.familyCards?.dad.menkyo.examPassed}/{data.familyCards?.dad.menkyo.examCount} 通过
+                    </span>
+                  )}
+                  {(data.familyCards?.dad.activeDays ?? 0) > 0 && (
+                    <span className="pd-fam-tag">📅 活跃 {data.familyCards?.dad.activeDays} 天</span>
+                  )}
+                </div>
+                <div className="pd-fam-recent">
+                  {data.familyCards?.dad.recent?.length ? (
+                    data.familyCards.dad.recent.slice(0, 2).map((item, i) => (
+                      <div key={`dad-${i}`} className="pd-fam-row">
+                        <span className="pd-fam-mod">{MODULE_LABELS[item.module] || item.module}</span>
+                        <span className="pd-fam-txt">{item.title}</span>
+                        <span className="pd-fam-ts">{fmtTime(item.createdAt)}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="pd-fam-empty">使用爸爸口令登录后自动记录动态</div>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. 妈妈的记录 */}
+              <div className="pd-fam-card is-mom">
+                <div className="pd-fam-head">
+                  <span className="pd-fam-name">👩 妈妈的记录</span>
+                  <span className="pd-fam-time">
+                    {data.familyCards?.mom.lastActiveAt
+                      ? `最近 ${fmtTime(data.familyCards.mom.lastActiveAt)}`
+                      : '暂无记录'}
+                  </span>
+                </div>
+                <div className="pd-fam-metrics">
+                  <div>
+                    <b>{data.familyCards?.mom.activeDays ?? 0} 天</b>
+                    <span>活跃天数</span>
+                  </div>
+                  <div>
+                    <b>{data.familyCards?.mom.totalEvents ?? 0} 次</b>
+                    <span>使用记录</span>
+                  </div>
+                  <div>
+                    <b>{data.familyCards?.mom.topModules?.length ?? 0} 个</b>
+                    <span>常逛板块</span>
+                  </div>
+                </div>
+                {data.familyCards?.mom.topModules?.length ? (
+                  <div className="pd-fam-tags">
+                    {data.familyCards.mom.topModules.slice(0, 3).map((m) => (
+                      <span key={m.module} className="pd-fam-tag">
+                        {MODULE_LABELS[m.module] || m.module} ×{m.count}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="pd-fam-recent">
+                  {data.familyCards?.mom.recent?.length ? (
+                    data.familyCards.mom.recent.slice(0, 2).map((item, i) => (
+                      <div key={`mom-${i}`} className="pd-fam-row">
+                        <span className="pd-fam-mod">{MODULE_LABELS[item.module] || item.module}</span>
+                        <span className="pd-fam-txt">{item.title}</span>
+                        <span className="pd-fam-ts">{fmtTime(item.createdAt)}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="pd-fam-empty">使用妈妈口令登录后自动记录使用时间与进展</div>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <div className="pd-kpis">
               <div className="pd-kpi">
                 <div className="pd-kpi-val gold">⭐ {data.summary.stars}</div>

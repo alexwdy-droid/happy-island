@@ -134,6 +134,11 @@ export async function GET(request: Request): Promise<Response> {
       allTimeRows,
       todayRows,
       calendarRows,
+      dadJpRows,
+      dadMenkyoRows,
+      familySummaryRows,
+      familyModuleRows,
+      familyRecentRows,
     ] = await Promise.all([
       sql`
         SELECT stars, stars_epoch, star_redemptions, dad_mission, best_scores, essay_works, essay_favs, updated_at
@@ -166,6 +171,47 @@ export async function GET(request: Request): Promise<Response> {
           AND DATE(created_at AT TIME ZONE 'Asia/Shanghai') = DATE(NOW() AT TIME ZONE 'Asia/Shanghai')
       `,
       dailyCalendarQuery,
+      sql`
+        SELECT course_done, vocab_progress, srs_cards, updated_at
+        FROM dad_jp_state
+        WHERE profile_id = 'dad'
+        LIMIT 1
+      `,
+      sql`
+        SELECT stats, exams, updated_at
+        FROM dad_menkyo_state
+        WHERE profile_id = 'dad'
+        LIMIT 1
+      `,
+      sql`
+        SELECT
+          role,
+          COUNT(*)::int AS total_events,
+          COUNT(DISTINCT DATE(created_at AT TIME ZONE 'Asia/Shanghai'))::int AS active_days,
+          MAX(created_at) AS last_active_at
+        FROM family_activity_logs
+        WHERE role IN ('dad', 'mom')
+        GROUP BY role
+      `,
+      sql`
+        SELECT role, module, COUNT(*)::int AS count
+        FROM family_activity_logs
+        WHERE role IN ('dad', 'mom')
+        GROUP BY role, module
+        ORDER BY role, count DESC
+      `,
+      sql`
+        SELECT role, created_at, module, action, title
+        FROM (
+          SELECT
+            role, created_at, module, action, title,
+            ROW_NUMBER() OVER (PARTITION BY role ORDER BY created_at DESC) AS rn
+          FROM family_activity_logs
+          WHERE role IN ('dad', 'mom')
+        ) t
+        WHERE rn <= 3
+        ORDER BY role, created_at DESC
+      `,
     ]);
 
     const snap = snapshotRows[0] || {
@@ -189,6 +235,90 @@ export async function GET(request: Request): Promise<Response> {
       stars: Number(row.stars || 0),
       modules: Array.isArray(row.modules) ? row.modules.map((m: unknown) => String(m)) : [],
     }));
+
+    // 组装爸爸与妈妈的轻量记录卡片
+    const dadJpRow = dadJpRows[0];
+    const jpCourseDone = Array.isArray(dadJpRow?.course_done) ? dadJpRow.course_done.length : 0;
+    const jpVocabObj =
+      dadJpRow?.vocab_progress && typeof dadJpRow.vocab_progress === 'object'
+        ? (dadJpRow.vocab_progress as Record<string, unknown>)
+        : {};
+    const jpLearnedMap =
+      jpVocabObj.learned && typeof jpVocabObj.learned === 'object'
+        ? (jpVocabObj.learned as Record<string, { status?: string }>)
+        : {};
+    const jpLearnedEntries = Object.values(jpLearnedMap);
+    const jpVocabTotal = jpLearnedEntries.length;
+    const jpVocabMastered = jpLearnedEntries.filter((x) => x?.status === 'mastered').length;
+    const jpStreakDays = Number(jpVocabObj.streakDays || 0);
+    const jpSrsCount = Array.isArray(dadJpRow?.srs_cards) ? dadJpRow.srs_cards.length : 0;
+    const jpUpdatedAt = dadJpRow?.updated_at ? String(dadJpRow.updated_at) : null;
+
+    const dadMenkyoRow = dadMenkyoRows[0];
+    const menkyoStats =
+      dadMenkyoRow?.stats && typeof dadMenkyoRow.stats === 'object'
+        ? (dadMenkyoRow.stats as Record<string, unknown>)
+        : {};
+    const menkyoAnswered = Number(menkyoStats.totalAnswered || 0);
+    const menkyoCorrect = Number(menkyoStats.totalCorrect || 0);
+    const menkyoExams = Array.isArray(dadMenkyoRow?.exams)
+      ? (dadMenkyoRow.exams as Array<{ score?: number; total?: number; passed?: boolean }>)
+      : [];
+    const menkyoPassed = menkyoExams.filter((e) => e?.passed).length;
+    const menkyoUpdatedAt = dadMenkyoRow?.updated_at ? String(dadMenkyoRow.updated_at) : null;
+
+    const buildRoleActivity = (role: 'dad' | 'mom') => {
+      const sum = familySummaryRows.find((r) => r.role === role);
+      const mods = familyModuleRows
+        .filter((r) => r.role === role)
+        .slice(0, 4)
+        .map((r) => ({ module: String(r.module || ''), count: Number(r.count || 0) }));
+      const recent = familyRecentRows
+        .filter((r) => r.role === role)
+        .map((r) => ({
+          createdAt: String(r.created_at || ''),
+          module: String(r.module || ''),
+          action: String(r.action || ''),
+          title: String(r.title || ''),
+        }));
+      return {
+        totalEvents: Number(sum?.total_events || 0),
+        activeDays: Number(sum?.active_days || 0),
+        lastActiveAt: sum?.last_active_at ? String(sum.last_active_at) : null,
+        topModules: mods,
+        recent,
+      };
+    };
+
+    const dadActivity = buildRoleActivity('dad');
+    const momActivity = buildRoleActivity('mom');
+    const dadTimestamps = [dadActivity.lastActiveAt, jpUpdatedAt, menkyoUpdatedAt].filter(
+      (t): t is string => Boolean(t),
+    );
+    dadTimestamps.sort((a, b) => Date.parse(b) - Date.parse(a));
+
+    const familyCards = {
+      dad: {
+        ...dadActivity,
+        lastActiveAt: dadTimestamps[0] || null,
+        jp: {
+          courseDone: jpCourseDone,
+          vocabTotal: jpVocabTotal,
+          vocabMastered: jpVocabMastered,
+          streakDays: jpStreakDays,
+          srsCount: jpSrsCount,
+          updatedAt: jpUpdatedAt,
+        },
+        menkyo: {
+          totalAnswered: menkyoAnswered,
+          accuracy: menkyoAnswered > 0 ? Math.round((menkyoCorrect / menkyoAnswered) * 100) : 0,
+          examCount: menkyoExams.length,
+          examPassed: menkyoPassed,
+          updatedAt: menkyoUpdatedAt,
+        },
+      },
+      mom: momActivity,
+    };
 
     metric('parent_dashboard.view', 1, { status: 'ok', range });
     metric('parent_dashboard.duration_ms', Date.now() - startMs);
@@ -222,6 +352,7 @@ export async function GET(request: Request): Promise<Response> {
       wrongItems,
       essayWorks: Array.isArray(snap.essay_works) ? snap.essay_works : [],
       essayFavs: Array.isArray(snap.essay_favs) ? snap.essay_favs : [],
+      familyCards,
     });
   } catch (err) {
     console.error('[api/parent GET] failed:', err);

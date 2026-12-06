@@ -95,6 +95,39 @@ export async function POST(request: Request): Promise<Response> {
   const startMs = Date.now();
   const gate = canRequestWriteSonData(request);
   if (!gate.allowed) {
+    if ((gate.role === 'dad' || gate.role === 'mom') && isDbConfigured()) {
+      let familySaved = 0;
+      try {
+        const body = (await request.json()) as TelemetryBody;
+        const events = Array.isArray(body?.events) ? body.events.slice(0, 30) : [];
+        if (events.length > 0) {
+          await ensureSchema();
+          const sql = getSql();
+          for (const ev of events) {
+            const mod = clampStr(ev.module, 32);
+            const action = clampStr(ev.action, 40);
+            const title = clampStr(ev.title, 140);
+            if (!mod || !action || !title) continue;
+            const ts = ev.createdAt && !Number.isNaN(Date.parse(ev.createdAt)) ? ev.createdAt : new Date().toISOString();
+            await sql`
+              INSERT INTO family_activity_logs (role, created_at, module, action, title)
+              VALUES (${gate.role}, ${ts}::timestamptz, ${mod}, ${action}, ${title})
+            `;
+            familySaved += 1;
+          }
+        }
+      } catch {
+        // ignore malformed body or non-critical family log failure
+      }
+      metric('telemetry.family_log', 1, { role: gate.role });
+      return jsonResponse({
+        ok: true,
+        configured: true,
+        ignored: true,
+        role: gate.role,
+        familySaved,
+      });
+    }
     metric('telemetry.skipped', 1, { reason: `role_${gate.role || 'unknown'}` });
     return jsonResponse({
       ok: true,
