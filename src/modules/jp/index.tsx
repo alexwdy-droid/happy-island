@@ -278,11 +278,15 @@ export default function JpProIsland() {
   const [vocabQuery, setVocabQuery] = useState<string>('');
   const [allVocabPool, setAllVocabPool] = useState<JpVocabEntry[] | null>(null);
   const [searchLoading, setSearchLoading] = useState<boolean>(false);
-  const [allTableScope, setAllTableScope] = useState<'N5' | 'N4' | 'N5N4' | 'ACTIVE'>('N5');
+  const [allTableScope, setAllTableScope] = useState<
+    'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'N5N4' | 'ALL'
+  >('N5');
   const [allTableStatus, setAllTableStatus] = useState<'all' | 'unseen' | 'learning' | 'mastered'>('all');
   const [allTableFilter, setAllTableFilter] = useState<string>('');
   const [allTablePage, setAllTablePage] = useState<number>(0);
-  const [quizScope, setQuizScope] = useState<'unit' | 'N5' | 'N4' | 'N5N4' | 'ALL'>('unit');
+  const [quizScope, setQuizScope] = useState<
+    'unit' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'N5N4' | 'ALL'
+  >('unit');
   const [quizOnlyUnmastered, setQuizOnlyUnmastered] = useState<boolean>(false);
 
   // Tab 3: 开口回译
@@ -613,16 +617,13 @@ export default function JpProIsland() {
   }, [tab, vocabMode, quizScope, allVocabPool]);
 
   const allTableWords = useMemo(() => {
+    const src = allVocabPool || vocabTierList;
     const base =
-      allTableScope === 'ACTIVE'
-        ? vocabTierList
-        : allVocabPool
-          ? allVocabPool.filter((w) => {
-              if (allTableScope === 'N5') return w.jlpt === 'N5';
-              if (allTableScope === 'N4') return w.jlpt === 'N4';
-              return w.jlpt === 'N5' || w.jlpt === 'N4';
-            })
-          : vocabTierList;
+      allTableScope === 'ALL'
+        ? src
+        : allTableScope === 'N5N4'
+          ? src.filter((w) => w.jlpt === 'N5' || w.jlpt === 'N4')
+          : src.filter((w) => w.jlpt === allTableScope);
     const kw = allTableFilter.trim().toLowerCase();
     return base.filter((w) => {
       const rec = vocabProgress.learned[w.id];
@@ -656,18 +657,15 @@ export default function JpProIsland() {
     if (quizScope === 'unit') {
       raw = currentUnitWords;
       title = `${activeTier} · Unit ${safeUnit + 1} 词汇互动考`;
-    } else if (quizScope === 'N5') {
-      raw = (allVocabPool || vocabTierList).filter((w) => w.jlpt === 'N5');
-      title = '全部 N5 词汇综合互动考';
-    } else if (quizScope === 'N4') {
-      raw = (allVocabPool || vocabTierList).filter((w) => w.jlpt === 'N4');
-      title = '全部 N4 词汇综合互动考';
     } else if (quizScope === 'N5N4') {
       raw = (allVocabPool || vocabTierList).filter((w) => w.jlpt === 'N5' || w.jlpt === 'N4');
       title = '全部 N5 + N4 词汇综合互动考';
-    } else {
+    } else if (quizScope === 'ALL') {
       raw = allVocabPool || vocabTierList;
       title = '全词库（N5–N1）综合互动考';
+    } else {
+      raw = (allVocabPool || vocabTierList).filter((w) => w.jlpt === quizScope);
+      title = `全部 ${quizScope} 词汇综合互动考`;
     }
     const filtered = quizOnlyUnmastered
       ? raw.filter((w) => vocabProgress.learned[w.id]?.status !== 'mastered')
@@ -2829,9 +2827,12 @@ export default function JpProIsland() {
                     [
                       ['N5', '全部 N5'],
                       ['N4', '全部 N4'],
-                      ['N5N4', 'N5 + N4 合并'],
-                      ['ACTIVE', `当前(${activeTier})`],
-                    ] as Array<['N5' | 'N4' | 'N5N4' | 'ACTIVE', string]>
+                      ['N3', '全部 N3'],
+                      ['N2', '全部 N2'],
+                      ['N1', '全部 N1'],
+                      ['N5N4', 'N5 + N4'],
+                      ['ALL', '全词库(N5–N1)'],
+                    ] as Array<['N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'N5N4' | 'ALL', string]>
                   ).map(([sc, lbl]) => (
                     <button
                       key={sc}
@@ -2880,7 +2881,7 @@ export default function JpProIsland() {
                 />
               </div>
 
-              {searchLoading && allTableScope !== 'ACTIVE' && !allVocabPool ? (
+              {searchLoading && !allVocabPool ? (
                 <div className="jp-vocab-loading">⏳ 正在载入全量词表…</div>
               ) : (
                 <>
@@ -2982,9 +2983,14 @@ export default function JpProIsland() {
                     ['unit', `当前单元(${currentUnitWords.length}词)`],
                     ['N5', '全部 N5'],
                     ['N4', '全部 N4'],
-                    ['N5N4', 'N5 + N4 全部'],
+                    ['N3', '全部 N3'],
+                    ['N2', '全部 N2'],
+                    ['N1', '全部 N1'],
+                    ['N5N4', 'N5 + N4'],
                     ['ALL', '全词库(N5–N1)'],
-                  ] as Array<['unit' | 'N5' | 'N4' | 'N5N4' | 'ALL', string]>
+                  ] as Array<
+                    ['unit' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'N5N4' | 'ALL', string]
+                  >
                 ).map(([sc, lbl]) => (
                   <button
                     key={sc}

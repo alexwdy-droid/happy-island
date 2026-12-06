@@ -1,7 +1,10 @@
 import { JP_LESSONS_N1 } from './jpCourseDataN1';
 import { JP_LESSONS_N2 } from './jpCourseDataN2';
 import { JP_LESSONS_N3 } from './jpCourseDataN3';
-import { N5N4_LESSON_ENRICH } from './jpCourseN5N4Enrich';
+import { N5N4_LESSON_ENRICH, type LessonEnrichPack } from './jpCourseN5N4Enrich';
+import { N3_LESSON_ENRICH } from './jpCourseN3Enrich';
+import { N2_LESSON_ENRICH } from './jpCourseN2Enrich';
+import { N1_LESSON_ENRICH } from './jpCourseN1Enrich';
 
 export type ChunkRole = 'topic' | 'particle' | 'verb' | 'noun' | 'adj' | 'polite';
 export type CourseStage = 'N5N4' | 'N3' | 'N2' | 'N1';
@@ -1142,23 +1145,33 @@ export const JP_LESSONS: JpLesson[] = [
   },
 ];
 
+const ALL_LESSON_ENRICH: Record<string, LessonEnrichPack> = {
+  ...N5N4_LESSON_ENRICH,
+  ...N3_LESSON_ENRICH,
+  ...N2_LESSON_ENRICH,
+  ...N1_LESSON_ENRICH,
+};
+
+function mergeLessonEnrich(lesson: JpLesson, defaultStage?: CourseStage): JpLesson {
+  const stage = lesson.stage || defaultStage || 'N5N4';
+  const enrich = ALL_LESSON_ENRICH[lesson.id];
+  if (!enrich) return { ...lesson, stage };
+  return {
+    ...lesson,
+    stage,
+    usageNotes: enrich.usageNotes,
+    commonMistakes: enrich.commonMistakes,
+    miniExamples: [...lesson.miniExamples, ...enrich.extraExamples],
+    jlptBridgeChecks: enrich.jlptBridgeChecks,
+    checks: [...lesson.checks, ...enrich.jlptBridgeChecks],
+  };
+}
+
 export const JP_ALL_LESSONS: JpLesson[] = [
-  ...JP_LESSONS.map((l) => {
-    const enrich = N5N4_LESSON_ENRICH[l.id];
-    if (!enrich) return { ...l, stage: 'N5N4' as CourseStage };
-    return {
-      ...l,
-      stage: 'N5N4' as CourseStage,
-      usageNotes: enrich.usageNotes,
-      commonMistakes: enrich.commonMistakes,
-      miniExamples: [...l.miniExamples, ...enrich.extraExamples],
-      jlptBridgeChecks: enrich.jlptBridgeChecks,
-      checks: [...l.checks, ...enrich.jlptBridgeChecks],
-    };
-  }),
-  ...JP_LESSONS_N3,
-  ...JP_LESSONS_N2,
-  ...JP_LESSONS_N1,
+  ...JP_LESSONS.map((l) => mergeLessonEnrich(l, 'N5N4')),
+  ...JP_LESSONS_N3.map((l) => mergeLessonEnrich(l, 'N3')),
+  ...JP_LESSONS_N2.map((l) => mergeLessonEnrich(l, 'N2')),
+  ...JP_LESSONS_N1.map((l) => mergeLessonEnrich(l, 'N1')),
 ];
 
 export function getLessonStage(lesson: JpLesson): CourseStage {
