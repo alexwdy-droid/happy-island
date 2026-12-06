@@ -651,10 +651,13 @@ export default function ParentDashboard() {
           <>
             {/* 三列并列：等等 / 爸爸 / 妈妈 家庭记录总览卡片 */}
             <div className="pd-family-grid">
-              {/* 1. 等等的记录 */}
-              <div className="pd-fam-card is-son">
+              {/* 1. 等等的记录（高亮主看板） */}
+              <div className="pd-fam-card is-son is-highlighted">
                 <div className="pd-fam-head">
-                  <span className="pd-fam-name">👦 等等的记录</span>
+                  <span className="pd-fam-name">
+                    👦 等等的记录
+                    <span className="pd-fam-active-pill">下方详情 ↓</span>
+                  </span>
                   <span className="pd-fam-time">
                     {data.recentEvents?.[0]?.created_at
                       ? `最近 ${fmtTime(data.recentEvents[0].created_at)}`
