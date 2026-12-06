@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AUDIO_BLOG_ARTICLES,
+  parseRubySegments,
   splitJapaneseSentences,
+  stripRubyMarkup,
   type BlogArticle,
 } from './audioBlogData';
 
@@ -28,6 +30,7 @@ export function JpAudioBlog() {
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [activeIdx, setActiveIdx] = useState<number>(0);
   const [rate, setRate] = useState<SpeedOption>(1.0);
+  const [showFurigana, setShowFurigana] = useState<boolean>(true);
   const [blindMode, setBlindMode] = useState<boolean>(false);
   const [showZh, setShowZh] = useState<boolean>(false);
 
@@ -111,7 +114,7 @@ export function JpAudioBlog() {
     [selectedId],
   );
 
-  const activeText = sourceMode === 'custom' ? customText : currentArticle.ja;
+  const activeText = sourceMode === 'custom' ? customText : currentArticle.jaRuby;
   const sentences = useMemo(() => splitJapaneseSentences(activeText), [activeText]);
 
   useEffect(() => {
@@ -172,7 +175,7 @@ export function JpAudioBlog() {
         setActiveIdx(idx);
         setPlayState('playing');
 
-        const utter = new SpeechSynthesisUtterance(currentList[idx]);
+        const utter = new SpeechSynthesisUtterance(stripRubyMarkup(currentList[idx]));
         utter.lang = 'ja-JP';
         utter.rate = rateRef.current;
         if (jaVoiceRef.current) {
@@ -426,6 +429,14 @@ export function JpAudioBlog() {
           <div className="jp-ab-toggles">
             <button
               type="button"
+              className={`jp-ab-toggle-pill${showFurigana ? ' active' : ''}`}
+              aria-pressed={showFurigana}
+              onClick={() => setShowFurigana((v) => !v)}
+            >
+              {showFurigana ? 'あ 隐藏假名' : 'あ 显示假名'}
+            </button>
+            <button
+              type="button"
               className={`jp-ab-toggle-pill${blindMode ? ' active' : ''}`}
               aria-pressed={blindMode}
               onClick={() => setBlindMode((v) => !v)}
@@ -511,11 +522,24 @@ export function JpAudioBlog() {
               >
                 <span className="jp-ab-sent-idx">{idx + 1}</span>
                 <span className="jp-ab-sent-text">
-                  {blindMode
-                    ? isPlayingThis
+                  {blindMode ? (
+                    isPlayingThis
                       ? '🎧 正在朗读本句…（点击可重听，关闭盲听查看原文）'
                       : `🎧 第 ${idx + 1} 句（盲听占位 · 点击从本句播放）`
-                    : sent}
+                  ) : showFurigana ? (
+                    parseRubySegments(sent).map((seg, sIdx) =>
+                      seg.reading ? (
+                        <ruby key={sIdx}>
+                          {seg.text}
+                          <rt>{seg.reading}</rt>
+                        </ruby>
+                      ) : (
+                        <span key={sIdx}>{seg.text}</span>
+                      ),
+                    )
+                  ) : (
+                    stripRubyMarkup(sent)
+                  )}
                 </span>
               </button>
             );

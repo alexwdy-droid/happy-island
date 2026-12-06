@@ -4010,9 +4010,20 @@
 
 .jp-ab-sent-text {
   flex: 1 1 auto;
-  font-size: 1.05rem;
-  line-height: 1.75;
+  font-size: 1.08rem;
+  line-height: 2.15;
   word-break: break-word;
+}
+
+.jp-ab-sent-text ruby {
+  ruby-position: over;
+}
+
+.jp-ab-sent-text rt {
+  font-size: 0.62em;
+  color: #4f46e5;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .jp-ab-study-card {
