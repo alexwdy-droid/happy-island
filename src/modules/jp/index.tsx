@@ -63,9 +63,10 @@ import {
 } from './jpVocabStore';
 import { JpDateCounterTrainer } from './JpDateCounterTrainer';
 import { JpRoadmapPanel } from './JpRoadmapPanel';
+import { JpAudioBlog } from './JpAudioBlog';
 import './jp.css';
 
-type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs' | 'roadmap';
+type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs' | 'roadmap' | 'audioblog';
 type CourseStep = 1 | 2 | 3 | 4;
 type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
@@ -1304,6 +1305,15 @@ export default function JpProIsland() {
           onClick={() => switchTab('roadmap')}
         >
           🗺️ 罗盘
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'audioblog' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'audioblog'}
+          onClick={() => switchTab('audioblog')}
+        >
+          🎧 听读博客
         </button>
       </div>
 
@@ -3462,6 +3472,9 @@ export default function JpProIsland() {
 
       {/* ===================== TAB 6: 学习罗盘 / 知识地图 (N5 → N2/N1 Roadmap) ===================== */}
       {tab === 'roadmap' && <JpRoadmapPanel onJumpTab={(next) => switchTab(next)} />}
+
+      {/* ===================== TAB 7: 听读博客 (Audio Blog / 磨耳阅读) ===================== */}
+      {tab === 'audioblog' && <JpAudioBlog />}
     </div>
   );
 }
