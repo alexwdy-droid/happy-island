@@ -63,6 +63,10 @@ function cleanSpeechWord(w: string): string {
   return w.replace(/^[～~]+/, '').replace(/[（(][^）)]*[）)]/g, '').trim() || w;
 }
 
+function speechTextForItem(item: { word: string; reading?: string }): string {
+  return cleanSpeechWord(item.reading || item.word);
+}
+
 function resolveConcreteKind(mode: DrillMode, item: DrillWordItem, idx: number): ConcreteQKind {
   const canReadQuiz = hasKanji(item.word) && Boolean(item.reading) && item.reading !== item.word;
   if (mode === 'kanji2kana') return canReadQuiz ? 'kanji2kana' : 'jp2zh';
@@ -192,7 +196,7 @@ export function JpVocabDrill({
   // 听音盲选切题时自动播报单词
   useEffect(() => {
     if (!done && curQ && curQ.kind === 'listen' && pickedKey === null) {
-      sayJa(cleanSpeechWord(curQ.item.word));
+      sayJa(speechTextForItem(curQ.item));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx, done, curQ?.item.id, curQ?.kind]);
@@ -204,7 +208,7 @@ export function JpVocabDrill({
     if (ok) {
       setScore((s) => s + 1);
       beep('ok');
-      sayJa(cleanSpeechWord(curQ.item.word));
+      sayJa(speechTextForItem(curQ.item));
     } else {
       beep('no');
       setWrongItems((prev) =>
@@ -347,7 +351,7 @@ export function JpVocabDrill({
                   <button
                     type="button"
                     className="jp-mini-say"
-                    onClick={() => sayJa(cleanSpeechWord(w.word))}
+                    onClick={() => sayJa(speechTextForItem(w))}
                   >
                     🔊
                   </button>
@@ -380,7 +384,7 @@ export function JpVocabDrill({
                 <button
                   type="button"
                   className="btn primary jp-listen-play"
-                  onClick={() => sayJa(cleanSpeechWord(curQ.item.word))}
+                  onClick={() => sayJa(speechTextForItem(curQ.item))}
                 >
                   🎧 点击重听单词发音
                 </button>
@@ -388,7 +392,7 @@ export function JpVocabDrill({
                 <button
                   type="button"
                   className="jp-vocab-word-btn"
-                  onClick={() => sayJa(cleanSpeechWord(curQ.item.word))}
+                  onClick={() => sayJa(speechTextForItem(curQ.item))}
                 >
                   <span className="jp-kanji-word">{curQ.item.word}</span>
                   <span className="jp-vocab-audio-hint">
@@ -406,7 +410,7 @@ export function JpVocabDrill({
               <button
                 type="button"
                 className="jp-vocab-word-btn"
-                onClick={() => sayJa(cleanSpeechWord(curQ.item.word))}
+                onClick={() => sayJa(speechTextForItem(curQ.item))}
               >
                 <span className="jp-kanji-word">{curQ.item.word}</span>
                 <span className="jp-vocab-audio-hint">

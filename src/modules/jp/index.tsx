@@ -327,6 +327,15 @@ export default function JpProIsland() {
     [activeVoicePreset.rate],
   );
 
+  const cleanSpeechWord = (raw: string): string =>
+    raw.replace(/^[～~]+/, '').replace(/[（(][^）)]*[）)]/g, '').trim() || raw;
+
+  const kanjiExampleToSpeech = (exampleRuby: string, word: string, reading: string): string => {
+    const targetTag = `{${word}|${reading}}`;
+    const replaced = exampleRuby.split(targetTag).join(reading);
+    return stripRuby(replaced);
+  };
+
   const handleVoiceChange = (nextId: string) => {
     setVoiceId(nextId);
     try {
@@ -706,7 +715,7 @@ export default function JpProIsland() {
     setKanjiPicked(opt);
     const ok = opt === curKanji.reading;
     beep(ok ? 'ok' : 'no');
-    sayJa(curKanji.word);
+    sayJa(curKanji.reading);
     if (!ok) {
       setSrsCards((prev) =>
         upsertSrsCard(prev, {
@@ -1619,7 +1628,7 @@ export default function JpProIsland() {
                           key={i}
                           type="button"
                           className="jp-cw-card"
-                          onClick={() => sayJa(w.jp)}
+                          onClick={() => sayJa(cleanSpeechWord(w.kana || w.jp))}
                         >
                           <div className="jp-cw-top">
                             <span className="jp-cw-jp">{w.jp}</span>
@@ -1676,7 +1685,7 @@ export default function JpProIsland() {
                                   type="button"
                                   className="jp-paired-say"
                                   onClick={() => {
-                                    sayJa(v.word.replace(/^[～~]+/, ''));
+                                    sayJa(cleanSpeechWord(v.reading || v.word));
                                     setVocabProgress((prev) => recordWordStudy(prev, v, 'good'));
                                   }}
                                 >
@@ -2410,7 +2419,7 @@ export default function JpProIsland() {
                   <button
                     type="button"
                     className="jp-vocab-word-btn"
-                    onClick={() => sayJa(curVocab.word.replace(/^[～~]+/, ''))}
+                    onClick={() => sayJa(cleanSpeechWord(curVocab.reading || curVocab.word))}
                   >
                     <span className="jp-vocab-word">
                       {curVocab.word}
@@ -2431,9 +2440,10 @@ export default function JpProIsland() {
                       className="btn primary"
                       onClick={() => {
                         setVocabFlipped(true);
+                        const wordSpoken = cleanSpeechWord(curVocab.reading || curVocab.word);
                         const speakTarget = curVocab.exampleRuby
-                          ? `${curVocab.word.replace(/^[～~]+/, '')}。${stripRuby(curVocab.exampleRuby)}`
-                          : curVocab.word.replace(/^[～~]+/, '');
+                          ? `${wordSpoken}。${stripRuby(curVocab.exampleRuby)}`
+                          : wordSpoken;
                         sayJa(speakTarget);
                       }}
                     >
@@ -2548,7 +2558,7 @@ export default function JpProIsland() {
                       <button
                         type="button"
                         className="jp-vocab-row-word"
-                        onClick={() => sayJa(v.word.replace(/^[～~]+/, ''))}
+                        onClick={() => sayJa(cleanSpeechWord(v.reading || v.word))}
                       >
                         🔊 <strong>{v.word}</strong>
                         {v.accent && <span className="jp-vr-acc">{v.accent}</span>}
@@ -2629,7 +2639,7 @@ export default function JpProIsland() {
                           <button
                             type="button"
                             className="jp-vocab-row-word"
-                            onClick={() => sayJa(v.word.replace(/^[～~]+/, ''))}
+                            onClick={() => sayJa(cleanSpeechWord(v.reading || v.word))}
                           >
                             🔊 <strong>{v.word}</strong>
                             {v.accent && <span className="jp-vr-acc">{v.accent}</span>}
@@ -2877,7 +2887,7 @@ export default function JpProIsland() {
                 <button
                   type="button"
                   className="jp-tool-btn"
-                  onClick={() => sayJa(curKanji.word)}
+                  onClick={() => sayJa(curKanji.reading)}
                 >
                   🔊 听读音提示
                 </button>
@@ -2921,7 +2931,7 @@ export default function JpProIsland() {
                   <button
                     type="button"
                     className="jp-explain-ex"
-                    onClick={() => sayJa(curKanji.exampleRuby)}
+                    onClick={() => sayJa(kanjiExampleToSpeech(curKanji.exampleRuby, curKanji.word, curKanji.reading))}
                   >
                     🔊 <RubyText text={curKanji.exampleRuby} showFurigana />
                     <span>{curKanji.exampleZh}</span>
