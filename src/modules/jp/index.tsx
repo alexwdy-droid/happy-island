@@ -1236,7 +1236,7 @@ export default function JpProIsland() {
         </button>
       </div>
 
-      {/* 6 大核心模式条：固定位置永不上下跳动 */}
+      {/* 7 大核心模式条：固定位置永不上下跳动 */}
       <div className="island-mode-bar jp-mode-bar" role="tablist" aria-label="爸爸日语模块切换">
         <button
           type="button"
@@ -1246,6 +1246,15 @@ export default function JpProIsland() {
           onClick={() => switchTab('course')}
         >
           🧭 主线课
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'roadmap' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'roadmap'}
+          onClick={() => switchTab('roadmap')}
+        >
+          🗺️ 罗盘
         </button>
         <button
           type="button"
@@ -1291,15 +1300,6 @@ export default function JpProIsland() {
           onClick={() => switchTab('srs')}
         >
           🧠 复习({dueCards.length})
-        </button>
-        <button
-          type="button"
-          className={`imb-btn${tab === 'roadmap' ? ' active' : ''}`}
-          role="tab"
-          aria-selected={tab === 'roadmap'}
-          onClick={() => switchTab('roadmap')}
-        >
-          🗺️ 罗盘
         </button>
       </div>
 
