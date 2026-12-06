@@ -329,7 +329,11 @@ export default function JpProIsland() {
   );
 
   const cleanSpeechWord = (raw: string): string =>
-    raw.replace(/^[～~]+/, '').replace(/[（(][^）)]*[）)]/g, '').trim() || raw;
+    raw
+      .replace(/^[-－−–—―─～〜~]+/, '')
+      .replace(/[-－−–—―─～〜~]+$/, '')
+      .replace(/[（(][^）)]*[）)]/g, '')
+      .trim() || raw;
 
   const kanjiExampleToSpeech = (exampleRuby: string, word: string, reading: string): string => {
     const targetTag = `{${word}|${reading}}`;

@@ -567,6 +567,26 @@ export function speakJaPartsLocal(
   window.setTimeout(next, 90);
 }
 
+/**
+ * 清洗日语朗读文本中用于区分、强调、词缀占位或对话分隔的连字符/破折号，
+ * 避免云端/本地 TTS 将 `--` 等读作 "minus"；严格保留片假名长音符 `ー` (U+30FC) 与数字前单个负号。
+ */
+export function sanitizeJaSpeechText(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return trimmed;
+  const cleaned = trimmed
+    // 1. 开头连续 2 个及以上的连字符/破折号/波浪号（如 `--単語`、`――いいえ`）直接移除
+    .replace(/^[-－−–—―─～〜~]{2,}\s*/, '')
+    // 2. 开头单个连字符/破折号/波浪号（后接数字时保留负号，如 `-5度`）
+    .replace(/^[-－−–—―─～〜~](?!\d)\s*/, '')
+    // 3. 结尾的连字符/破折号/波浪号直接移除
+    .replace(/\s*[-－−–—―─～〜~]+$/, '')
+    // 4. 句中连续 2 个及以上的连字符/破折号替换为空格停顿（如 `ですか。――いいえ` -> `ですか。 いいえ`）
+    .replace(/\s*[-－−–—―─]{2,}\s*/g, ' ')
+    .trim();
+  return cleaned || trimmed;
+}
+
 export function speakJaParts(
   parts: Array<string | SpeechPart>,
   rate?: number,
@@ -574,8 +594,13 @@ export function speakJaParts(
   prevGen?: number,
   opts: SpeechSeqOptions = {},
 ): void {
-  if (!tried && prevGen === undefined && cloudBridge && cloudBridge.speakJaParts(parts, rate, opts)) return;
-  speakJaPartsLocal(parts, rate, tried, prevGen, opts);
+  const sanitizedParts = parts.map((item) =>
+    typeof item === 'string'
+      ? sanitizeJaSpeechText(item)
+      : { ...item, text: sanitizeJaSpeechText(item.text) },
+  );
+  if (!tried && prevGen === undefined && cloudBridge && cloudBridge.speakJaParts(sanitizedParts, rate, opts)) return;
+  speakJaPartsLocal(sanitizedParts, rate, tried, prevGen, opts);
 }
 
 export function speakJa(text: string, rate?: number, tried?: boolean): void {
