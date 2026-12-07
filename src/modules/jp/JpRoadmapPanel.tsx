@@ -3,6 +3,7 @@ import { beep } from '../../core/sfx';
 import { speakJa } from '../../core/speech';
 import { JP_ALL_LESSONS, getLessonStage, type CourseStage } from './jpCourseData';
 import { stripRuby } from './jpSrs';
+import { JpLevelTree } from './JpLevelTree';
 import {
   DEFAULT_ROADMAP_STAGES,
   getStageStats,
@@ -291,6 +292,9 @@ export function JpRoadmapPanel({
           )}
         </div>
       </div>
+
+      {/* 1.2 JLPT N5–N1 级别作用与知识点树状图（默认收起为单个按钮） */}
+      <JpLevelTree />
 
       {/* 1.5 句型公式速查与复盘（把主线课公式串成一张地图） */}
       <div className="jp-rm-section jp-rm-formula-sec">

@@ -4462,3 +4462,485 @@
     justify-content: flex-start;
   }
 }
+
+/* ===================== JLPT N5–N1 级别作用与知识点树状图 ===================== */
+.jp-lt-collapsed-wrap {
+  margin-top: 14px;
+}
+
+.jp-lt-launch-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid #c7d2fe;
+  background: linear-gradient(135deg, #eef2ff 0%, #f0fdf4 100%);
+  color: #1e293b;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.jp-lt-launch-btn:hover {
+  border-color: #6366f1;
+  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.14);
+  transform: translateY(-1px);
+}
+
+.jp-lt-launch-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.jp-lt-launch-icon {
+  font-size: 26px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.jp-lt-launch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.jp-lt-launch-text strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: #1e1b4b;
+}
+
+.jp-lt-launch-text small {
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.jp-lt-launch-arrow {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.jp-lt-panel {
+  margin-top: 14px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.jp-lt-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.jp-lt-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.jp-lt-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.jp-lt-close-btn {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.jp-lt-close-btn:hover {
+  background: #eef2ff;
+  border-color: #818cf8;
+  color: #3730a3;
+}
+
+.jp-lt-root-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.jp-lt-root-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #e0e7ff;
+}
+
+.jp-lt-root-node span:last-child {
+  font-size: 12px;
+  color: #c7d2fe;
+}
+
+/* 树形主干与一级节点连线 */
+.jp-lt-tree-levels {
+  list-style: none;
+  margin: 0;
+  padding: 14px 0 0 20px;
+  position: relative;
+}
+
+.jp-lt-tree-levels::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 0;
+  bottom: 24px;
+  width: 2px;
+  background: #cbd5e1;
+}
+
+.jp-lt-level-node {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+.jp-lt-level-node:last-child {
+  margin-bottom: 0;
+}
+
+.jp-lt-level-node::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 22px;
+  width: 11px;
+  height: 2px;
+  background: #cbd5e1;
+}
+
+.jp-lt-level-card {
+  border-radius: 14px;
+  border: 1.5px solid #e2e8f0;
+  border-left: 4px solid var(--lt-accent, #6366f1);
+  background: #f8fafc;
+  padding: 12px 14px;
+}
+
+.jp-lt-level-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.jp-lt-level-badge {
+  flex-shrink: 0;
+  min-width: 40px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--lt-accent, #6366f1);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jp-lt-level-meta {
+  min-width: 0;
+}
+
+.jp-lt-level-role {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.jp-lt-level-stats {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.jp-lt-level-desc {
+  margin: 8px 0 10px;
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.55;
+}
+
+/* 二级分支连线 */
+.jp-lt-branches {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 0 16px;
+  position: relative;
+}
+
+.jp-lt-branches::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 14px;
+  width: 2px;
+  background: #e2e8f0;
+}
+
+.jp-lt-branch-node {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.jp-lt-branch-node:last-child {
+  margin-bottom: 0;
+}
+
+.jp-lt-branch-node::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 11px;
+  width: 10px;
+  height: 2px;
+  background: #e2e8f0;
+}
+
+.jp-lt-branch-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+/* 三级叶子节点连线 */
+.jp-lt-leaves {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 0 16px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.jp-lt-leaves::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 0;
+  bottom: 16px;
+  width: 1.5px;
+  background: #cbd5e1;
+}
+
+.jp-lt-leaf-item {
+  position: relative;
+}
+
+.jp-lt-leaf-item::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 19px;
+  width: 11px;
+  height: 1.5px;
+  background: #cbd5e1;
+}
+
+.jp-lt-leaf-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.jp-lt-leaf-btn:hover {
+  border-color: var(--lt-accent, #6366f1);
+  background: #fefefe;
+}
+
+.jp-lt-leaf-item.is-open .jp-lt-leaf-btn {
+  border-color: var(--lt-accent, #6366f1);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: #ffffff;
+}
+
+.jp-lt-leaf-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.jp-lt-leaf-icon {
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.jp-lt-leaf-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.jp-lt-leaf-toggle {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lt-accent, #4f46e5);
+  white-space: nowrap;
+}
+
+/* 叶子节点展开详情 */
+.jp-lt-leaf-detail {
+  border: 1.5px solid var(--lt-accent, #6366f1);
+  border-top: none;
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
+  background: #ffffff;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jp-lt-detail-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 4px;
+}
+
+.jp-lt-detail-text {
+  margin: 0;
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.6;
+}
+
+.jp-lt-focus-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jp-lt-kp-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.jp-lt-kp-item {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.jp-lt-kp-item strong {
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.jp-lt-kp-item span {
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .jp-lt-launch-btn {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .jp-lt-launch-arrow {
+    align-self: flex-end;
+  }
+
+  .jp-lt-header {
+    flex-direction: column;
+  }
+
+  .jp-lt-close-btn {
+    align-self: flex-end;
+  }
+
+  .jp-lt-tree-levels {
+    padding-left: 14px;
+  }
+
+  .jp-lt-tree-levels::before {
+    left: 6px;
+  }
+
+  .jp-lt-level-node::before {
+    left: -8px;
+    width: 8px;
+  }
+
+  .jp-lt-branches {
+    padding-left: 12px;
+  }
+
+  .jp-lt-leaves {
+    padding-left: 12px;
+  }
+
+  .jp-lt-kp-list {
+    grid-template-columns: 1fr;
+  }
+}
