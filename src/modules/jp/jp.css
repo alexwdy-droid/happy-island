@@ -123,11 +123,11 @@
 
   .jp-mode-bar {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-    gap: 5px;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 4px;
   }
   .jp-mode-bar .imb-btn {
-    font-size: 12.5px;
+    font-size: 12px;
     padding: 10px 2px;
     white-space: nowrap;
   }

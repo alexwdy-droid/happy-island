@@ -1457,7 +1457,7 @@ export default function JpProIsland() {
           aria-selected={tab === 'audioblog'}
           onClick={() => switchTab('audioblog')}
         >
-          🎧 听读博客
+          🎧 听读
         </button>
         <button
           type="button"
@@ -1466,7 +1466,7 @@ export default function JpProIsland() {
           aria-selected={tab === 'diary'}
           onClick={() => switchTab('diary')}
         >
-          ✍️ 日语日记
+          ✍️ 日记
         </button>
       </div>
 
