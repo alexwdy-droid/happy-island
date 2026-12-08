@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { speakJaParts, stopAllSpeech } from '../../core/speech';
 import {
   AUDIO_BLOG_ARTICLES,
   parseRubySegments,
@@ -11,14 +12,6 @@ type PlayState = 'idle' | 'playing' | 'paused';
 type SpeedOption = 0.8 | 1.0 | 1.2;
 
 const SPEED_OPTIONS: SpeedOption[] = [0.8, 1.0, 1.2];
-
-function hasSpeechSynthesis(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    typeof window.SpeechSynthesisUtterance !== 'undefined'
-  );
-}
 
 export function JpAudioBlog() {
   const [selectedId, setSelectedId] = useState<string>(AUDIO_BLOG_ARTICLES[0].id);
@@ -34,12 +27,7 @@ export function JpAudioBlog() {
   const [blindMode, setBlindMode] = useState<boolean>(false);
   const [showZh, setShowZh] = useState<boolean>(false);
 
-  const [ttsSupported] = useState<boolean>(() => hasSpeechSynthesis());
-  const [jaVoice, setJaVoice] = useState<SpeechSynthesisVoice | null>(null);
-  const [voiceStatus, setVoiceStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
-
   const rateRef = useRef<SpeedOption>(rate);
-  const jaVoiceRef = useRef<SpeechSynthesisVoice | null>(jaVoice);
   const sessionIdRef = useRef<number>(0);
   const sentencesRef = useRef<string[]>([]);
   const sentenceElsRef = useRef<Array<HTMLButtonElement | null>>([]);
@@ -48,64 +36,11 @@ export function JpAudioBlog() {
     rateRef.current = rate;
   }, [rate]);
 
-  useEffect(() => {
-    jaVoiceRef.current = jaVoice;
-  }, [jaVoice]);
-
-  // 检测浏览器可用的日语语音
-  useEffect(() => {
-    if (!ttsSupported) {
-      setVoiceStatus('missing');
-      return;
-    }
-
-    const synth = window.speechSynthesis;
-    const detectVoices = () => {
-      try {
-        const voices = synth.getVoices();
-        if (!voices || voices.length === 0) return;
-        const jaVoices = voices.filter((v) =>
-          v.lang.toLowerCase().replace('_', '-').startsWith('ja'),
-        );
-        if (jaVoices.length > 0) {
-          // 优先选择 ja-JP 默认或本地/高质量语音
-          const preferred =
-            jaVoices.find((v) => v.default) ||
-            jaVoices.find((v) => v.lang.toLowerCase() === 'ja-jp') ||
-            jaVoices[0];
-          setJaVoice(preferred);
-          setVoiceStatus('ready');
-        } else {
-          setJaVoice(null);
-          setVoiceStatus('missing');
-        }
-      } catch {
-        setVoiceStatus('missing');
-      }
-    };
-
-    detectVoices();
-    synth.addEventListener?.('voiceschanged', detectVoices);
-    // 某些浏览器 voiceschanged 不会立即触发，兜底延迟检查一次
-    const timer = window.setTimeout(detectVoices, 600);
-
-    return () => {
-      window.clearTimeout(timer);
-      synth.removeEventListener?.('voiceschanged', detectVoices);
-    };
-  }, [ttsSupported]);
-
   // 组件卸载时务必取消朗读，防止切走后后台继续念
   useEffect(() => {
     return () => {
       sessionIdRef.current += 1;
-      if (hasSpeechSynthesis()) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore
-        }
-      }
+      stopAllSpeech();
     };
   }, []);
 
@@ -133,13 +68,7 @@ export function JpAudioBlog() {
 
   const stopPlayback = useCallback((resetIndex = false) => {
     sessionIdRef.current += 1;
-    if (hasSpeechSynthesis()) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
-    }
+    stopAllSpeech();
     setPlayState('idle');
     if (resetIndex) {
       setActiveIdx(0);
@@ -147,75 +76,46 @@ export function JpAudioBlog() {
   }, []);
 
   const speakFromIndex = useCallback(
-    (startIndex: number, listOverride?: string[]) => {
-      if (!ttsSupported) return;
+    (startIndex: number, listOverride?: string[], rateOverride?: SpeedOption) => {
       const list = listOverride ?? sentencesRef.current;
       if (!list.length) return;
 
       const clamped = Math.max(0, Math.min(startIndex, list.length - 1));
       sessionIdRef.current += 1;
       const mySession = sessionIdRef.current;
+      const useRate = rateOverride ?? rateRef.current;
 
-      const synth = window.speechSynthesis;
-      try {
-        synth.cancel();
-      } catch {
-        // ignore
-      }
+      setActiveIdx(clamped);
+      setPlayState('playing');
 
-      const speakSentence = (idx: number) => {
-        if (sessionIdRef.current !== mySession) return;
-        const currentList = listOverride ?? sentencesRef.current;
-        if (idx >= currentList.length) {
+      const parts = list.slice(clamped).map((sent) => ({
+        text: stripRubyMarkup(sent),
+        rate: useRate,
+      }));
+
+      speakJaParts(parts, useRate, false, undefined, {
+        gapMs: 260,
+        onStep: (relIdx) => {
+          if (sessionIdRef.current !== mySession) return;
+          setActiveIdx(clamped + relIdx);
+          setPlayState('playing');
+        },
+        onDone: () => {
+          if (sessionIdRef.current !== mySession) return;
           setPlayState('idle');
           setActiveIdx(0);
-          return;
-        }
-
-        setActiveIdx(idx);
-        setPlayState('playing');
-
-        const utter = new SpeechSynthesisUtterance(stripRubyMarkup(currentList[idx]));
-        utter.lang = 'ja-JP';
-        utter.rate = rateRef.current;
-        if (jaVoiceRef.current) {
-          utter.voice = jaVoiceRef.current;
-        }
-
-        utter.onend = () => {
-          if (sessionIdRef.current !== mySession) return;
-          speakSentence(idx + 1);
-        };
-
-        utter.onerror = (ev) => {
-          if (sessionIdRef.current !== mySession) return;
-          // interrupted / canceled 是主动切句或停止导致，忽略即可
-          if (ev.error === 'interrupted' || ev.error === 'canceled') return;
-          setPlayState('idle');
-        };
-
-        try {
-          synth.speak(utter);
-        } catch {
-          setPlayState('idle');
-        }
-      };
-
-      speakSentence(clamped);
+        },
+      });
     },
-    [ttsSupported],
+    [],
   );
 
   const handlePlayPause = () => {
-    if (!ttsSupported || sentences.length === 0) return;
+    if (sentences.length === 0) return;
     if (playState === 'playing') {
       // 按句朗读模式下，暂停采用取消当前句并保留索引，在 iOS/桌面端均最稳定
       sessionIdRef.current += 1;
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
+      stopAllSpeech();
       setPlayState('paused');
     } else {
       speakFromIndex(activeIdx);
@@ -281,18 +181,6 @@ export function JpAudioBlog() {
         </button>
       </div>
 
-      {/* 浏览器语音能力提示 */}
-      {!ttsSupported && (
-        <div className="jp-ab-alert jp-ab-alert-error" role="alert">
-          当前浏览器不支持原生语音合成（SpeechSynthesis），无法朗读。建议使用最新版 Safari、Chrome 或 Edge 打开。
-        </div>
-      )}
-      {ttsSupported && voiceStatus === 'missing' && (
-        <div className="jp-ab-alert jp-ab-alert-warn" role="status">
-          未检测到系统日语语音（ja-JP），将尝试使用默认引擎朗读。如无声音，请在系统「语音/辅助功能」中下载日语语音包。
-        </div>
-      )}
-
       {/* 粘贴临时日文折叠面板 */}
       {pasteOpen && (
         <div className="jp-ab-paste-box">
@@ -311,7 +199,7 @@ export function JpAudioBlog() {
             <button
               type="button"
               className="jp-ab-btn jp-ab-btn-primary"
-              disabled={!pasteDraft.trim() || !ttsSupported}
+              disabled={!pasteDraft.trim()}
               onClick={handleStartCustomText}
             >
               ▶️ 开始朗读
@@ -382,7 +270,7 @@ export function JpAudioBlog() {
           <button
             type="button"
             className="jp-ab-btn jp-ab-btn-primary"
-            disabled={!ttsSupported || sentences.length === 0}
+            disabled={sentences.length === 0}
             onClick={handlePlayPause}
           >
             {playState === 'playing'
@@ -419,7 +307,13 @@ export function JpAudioBlog() {
                 key={sp}
                 type="button"
                 className={`jp-ab-speed-btn${rate === sp ? ' active' : ''}`}
-                onClick={() => setRate(sp)}
+                onClick={() => {
+                  setRate(sp);
+                  rateRef.current = sp;
+                  if (playState === 'playing') {
+                    speakFromIndex(activeIdx, undefined, sp);
+                  }
+                }}
               >
                 {sp.toFixed(1)}x
               </button>
