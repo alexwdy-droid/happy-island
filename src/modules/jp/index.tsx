@@ -64,9 +64,10 @@ import {
 import { JpDateCounterTrainer } from './JpDateCounterTrainer';
 import { JpRoadmapPanel } from './JpRoadmapPanel';
 import { JpAudioBlog } from './JpAudioBlog';
+import { JpDiary } from './JpDiary';
 import './jp.css';
 
-type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs' | 'roadmap' | 'audioblog';
+type JpTab = 'course' | 'scenes' | 'vocab' | 'speak' | 'exam' | 'srs' | 'roadmap' | 'audioblog' | 'diary';
 type CourseStep = 1 | 2 | 3 | 4;
 type LevelFilter = JpLevel | 'ALL';
 type ScaffoldMode = 'furigana' | 'plain' | 'blind';
@@ -1457,6 +1458,15 @@ export default function JpProIsland() {
           onClick={() => switchTab('audioblog')}
         >
           🎧 听读博客
+        </button>
+        <button
+          type="button"
+          className={`imb-btn${tab === 'diary' ? ' active' : ''}`}
+          role="tab"
+          aria-selected={tab === 'diary'}
+          onClick={() => switchTab('diary')}
+        >
+          ✍️ 日语日记
         </button>
       </div>
 
@@ -3904,6 +3914,9 @@ export default function JpProIsland() {
 
       {/* ===================== TAB 7: 听读博客 (Audio Blog / 磨耳阅读) ===================== */}
       {tab === 'audioblog' && <JpAudioBlog />}
+
+      {/* ===================== TAB 8: 日语日记 (随想记录 / AI 语法纠错 / 朗读) ===================== */}
+      {tab === 'diary' && <JpDiary />}
     </div>
   );
 }

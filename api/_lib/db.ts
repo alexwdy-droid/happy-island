@@ -160,6 +160,22 @@ export async function ensureSchema(): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_family_activity_role_created
         ON family_activity_logs (role, created_at DESC)
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS dad_jp_diaries (
+          id TEXT PRIMARY KEY,
+          diary_date TEXT NOT NULL,
+          title TEXT NOT NULL DEFAULT '',
+          mood TEXT NOT NULL DEFAULT '',
+          content TEXT NOT NULL,
+          correction JSONB,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      await sql`
+        CREATE INDEX IF NOT EXISTS idx_dad_jp_diaries_date
+        ON dad_jp_diaries (diary_date DESC, updated_at DESC)
+      `;
     })().catch((err) => {
       schemaReadyPromise = null;
       throw err;
