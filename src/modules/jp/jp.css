@@ -5180,6 +5180,11 @@
   font-family: inherit;
 }
 
+.jp-diary-textarea-zh {
+  background: #f8fbff;
+  border-color: #bfdbfe;
+}
+
 .jp-diary-actions {
   display: flex;
   align-items: center;

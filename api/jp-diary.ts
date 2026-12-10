@@ -51,7 +51,7 @@ function sanitizeCorrection(raw: unknown): DiaryCorrectionResult | null {
     })
     .filter((it) => it.original || it.revised || it.reason);
 
-  if (!corrected && !naturalVersion && !summary && corrections.length === 0) return null;
+  if (!corrected && !naturalVersion && !zhTranslation && !summary && corrections.length === 0) return null;
   return {
     corrected,
     naturalVersion,

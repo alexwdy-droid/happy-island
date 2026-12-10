@@ -31,7 +31,6 @@ export interface JpDiaryEntry {
 }
 
 type SpeedOption = 0.8 | 1.0 | 1.2;
-type ReadTarget = 'original' | 'corrected' | 'natural' | null;
 
 const STORAGE_KEY = 'hi_jp_diaries_v1';
 const SPEED_OPTIONS: SpeedOption[] = [0.8, 1.0, 1.2];
@@ -103,21 +102,18 @@ export function JpDiary() {
   const [title, setTitle] = useState<string>('');
   const [mood, setMood] = useState<string>(MOOD_OPTIONS[0].id);
   const [content, setContent] = useState<string>('');
-  const [correction, setCorrection] = useState<DiaryCorrectionResult | null>(null);
-  const [checkStyle, setCheckStyle] = useState<'polite' | 'casual'>('polite');
+  const [zhTranslation, setZhTranslation] = useState<string>('');
 
   // 状态提示
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'local'>('idle');
   const [saving, setSaving] = useState<boolean>(false);
   const [saveTip, setSaveTip] = useState<string>('');
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
-  const [checking, setChecking] = useState<boolean>(false);
-  const [checkError, setCheckError] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // 朗读状态（歌词式逐句滚动）
   const [rate, setRate] = useState<SpeedOption>(1.0);
-  const [readingTarget, setReadingTarget] = useState<ReadTarget>(null);
+  const [isReading, setIsReading] = useState<boolean>(false);
   const [readingSentences, setReadingSentences] = useState<string[]>([]);
   const [readingStep, setReadingStep] = useState<number>(0);
   const [readingTotal, setReadingTotal] = useState<number>(0);
@@ -132,8 +128,7 @@ export function JpDiary() {
       setTitle('');
       setMood(MOOD_OPTIONS[0].id);
       setContent('');
-      setCorrection(null);
-      setCheckError('');
+      setZhTranslation('');
       return;
     }
     setActiveId(entry.id);
@@ -141,11 +136,7 @@ export function JpDiary() {
     setTitle(entry.title || '');
     setMood(entry.mood || MOOD_OPTIONS[0].id);
     setContent(entry.content || '');
-    setCorrection(entry.correction ?? null);
-    if (entry.correction?.style) {
-      setCheckStyle(entry.correction.style);
-    }
-    setCheckError('');
+    setZhTranslation(entry.correction?.zhTranslation || '');
   }, []);
 
   // 初次挂载时将第一篇载入编辑器，并从云端拉取同步
@@ -199,27 +190,27 @@ export function JpDiary() {
 
   // 朗读时自动将当前句子平滑滚动到可视区中央（歌词滚动效果）
   useEffect(() => {
-    if (!readingTarget) return;
+    if (!isReading) return;
     const el = lyricElsRef.current[readingStep];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [readingTarget, readingStep]);
+  }, [isReading, readingStep]);
 
   const stopReading = useCallback(() => {
     sessionRef.current += 1;
     stopAllSpeech();
-    setReadingTarget(null);
+    setIsReading(false);
     setReadingSentences([]);
     setReadingStep(0);
     setReadingTotal(0);
   }, []);
 
   const handleReadText = useCallback(
-    (target: Exclude<ReadTarget, null>, text: string, speedOverride?: SpeedOption, startIdx = 0) => {
+    (text: string, speedOverride?: SpeedOption, startIdx = 0) => {
       const clean = text.trim();
       if (!clean) return;
-      if (readingTarget === target && speedOverride === undefined && startIdx === 0) {
+      if (isReading && speedOverride === undefined && startIdx === 0) {
         stopReading();
         return;
       }
@@ -232,7 +223,7 @@ export function JpDiary() {
       const mySession = sessionRef.current;
 
       lyricElsRef.current = [];
-      setReadingTarget(target);
+      setIsReading(true);
       setReadingSentences(sentences);
       setReadingStep(clampedStart);
       setReadingTotal(sentences.length);
@@ -246,119 +237,93 @@ export function JpDiary() {
         },
         onDone: () => {
           if (sessionRef.current !== mySession) return;
-          setReadingTarget(null);
+          setIsReading(false);
           setReadingSentences([]);
           setReadingStep(0);
           setReadingTotal(0);
         },
       });
     },
-    [rate, readingTarget, stopReading],
+    [isReading, rate, stopReading],
   );
 
-  const persistDiary = useCallback(
-    async (overrideCorrection?: DiaryCorrectionResult | null): Promise<JpDiaryEntry | null> => {
-      const trimmed = content.trim();
-      if (!trimmed) {
-        setSaveTip('请先写点日语随想再保存');
-        return null;
-      }
-      setSaving(true);
-      setSaveTip('');
-      const now = new Date().toISOString();
-      const id = activeId ?? `diary_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const existing = diaries.find((d) => d.id === id);
-      const nextCorrection = overrideCorrection !== undefined ? overrideCorrection : correction;
-
-      const entry: JpDiaryEntry = {
-        id,
-        diaryDate: diaryDate || todayYmd(),
-        title: title.trim(),
-        mood,
-        content: trimmed,
-        correction: nextCorrection,
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-      };
-
-      setDiaries((prev) => {
-        const next = sortDiaries([entry, ...prev.filter((d) => d.id !== id)]);
-        saveLocalDiaries(next);
-        return next;
-      });
-      setActiveId(id);
-      setJustSavedId(id);
-      if (justSavedTimerRef.current !== null) {
-        window.clearTimeout(justSavedTimerRef.current);
-      }
-      justSavedTimerRef.current = window.setTimeout(() => {
-        setJustSavedId((curr) => (curr === id ? null : curr));
-      }, 3500);
-
-      try {
-        const res = await fetch('/api/jp-diary', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify(entry),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { configured?: boolean; ok?: boolean; diary?: JpDiaryEntry };
-          if (data.configured && data.ok && data.diary) {
-            setSyncStatus('synced');
-            setSaveTip('已保存到本地并同步云端');
-          } else {
-            setSyncStatus('local');
-            setSaveTip('已保存到本地');
-          }
-        } else {
-          setSyncStatus('local');
-          setSaveTip('已保存到本地（云端暂未同步）');
-        }
-      } catch {
-        setSyncStatus('local');
-        setSaveTip('已保存到本地（离线模式）');
-      } finally {
-        setSaving(false);
-      }
-      return entry;
-    },
-    [activeId, content, correction, diaries, diaryDate, mood, title],
-  );
-
-  const handleCheckGrammar = async () => {
+  const persistDiary = useCallback(async (): Promise<JpDiaryEntry | null> => {
     const trimmed = content.trim();
     if (!trimmed) {
-      setCheckError('请先输入一段日语日记，再点击语法纠错。');
-      return;
+      setSaveTip('请先写点日语随想再保存');
+      return null;
     }
-    setChecking(true);
-    setCheckError('');
+    setSaving(true);
+    setSaveTip('');
+    const now = new Date().toISOString();
+    const id = activeId ?? `diary_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const existing = diaries.find((d) => d.id === id);
+    const trimmedZh = zhTranslation.trim();
+    const nextCorrection: DiaryCorrectionResult | null = trimmedZh
+      ? {
+          corrected: existing?.correction?.corrected ?? '',
+          naturalVersion: existing?.correction?.naturalVersion ?? '',
+          zhTranslation: trimmedZh,
+          summary: existing?.correction?.summary ?? '',
+          corrections: existing?.correction?.corrections ?? [],
+          checkedAt: existing?.correction?.checkedAt ?? now,
+          style: existing?.correction?.style,
+        }
+      : null;
+
+    const entry: JpDiaryEntry = {
+      id,
+      diaryDate: diaryDate || todayYmd(),
+      title: title.trim(),
+      mood,
+      content: trimmed,
+      correction: nextCorrection,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    setDiaries((prev) => {
+      const next = sortDiaries([entry, ...prev.filter((d) => d.id !== id)]);
+      saveLocalDiaries(next);
+      return next;
+    });
+    setActiveId(id);
+    setJustSavedId(id);
+    if (justSavedTimerRef.current !== null) {
+      window.clearTimeout(justSavedTimerRef.current);
+    }
+    justSavedTimerRef.current = window.setTimeout(() => {
+      setJustSavedId((curr) => (curr === id ? null : curr));
+    }, 3500);
+
     try {
-      const res = await fetch('/api/jp-diary-check', {
+      const res = await fetch('/api/jp-diary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ text: trimmed, style: checkStyle }),
+        body: JSON.stringify(entry),
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        result?: DiaryCorrectionResult;
-        message?: string;
-      };
-      if (!res.ok || !data.ok || !data.result) {
-        setCheckError(data.message || '语法批改失败，请稍后重试。');
-        return;
+      if (res.ok) {
+        const data = (await res.json()) as { configured?: boolean; ok?: boolean; diary?: JpDiaryEntry };
+        if (data.configured && data.ok && data.diary) {
+          setSyncStatus('synced');
+          setSaveTip('已保存到本地并同步云端');
+        } else {
+          setSyncStatus('local');
+          setSaveTip('已保存到本地');
+        }
+      } else {
+        setSyncStatus('local');
+        setSaveTip('已保存到本地（云端暂未同步）');
       }
-      setCorrection(data.result);
-      // 自动把批改结果随日记持久化保存，避免下次重复调用 API
-      await persistDiary(data.result);
     } catch {
-      setCheckError('网络异常，无法连接语法批改服务，请稍后重试。');
+      setSyncStatus('local');
+      setSaveTip('已保存到本地（离线模式）');
     } finally {
-      setChecking(false);
+      setSaving(false);
     }
-  };
+    return entry;
+  }, [activeId, content, diaries, diaryDate, mood, title, zhTranslation]);
 
   const handleDeleteDiary = async (id: string) => {
     stopReading();
@@ -397,11 +362,12 @@ export function JpDiary() {
       activeEntry.diaryDate !== (diaryDate || todayYmd()) ||
       activeEntry.title !== title.trim() ||
       activeEntry.mood !== mood ||
-      activeEntry.content !== content.trim()
+      activeEntry.content !== content.trim() ||
+      (activeEntry.correction?.zhTranslation || '') !== zhTranslation.trim()
     );
-  }, [activeEntry, content, diaryDate, mood, title]);
+  }, [activeEntry, content, diaryDate, mood, title, zhTranslation]);
 
-  const renderLyricsBox = (target: Exclude<ReadTarget, null>, fullText: string) => (
+  const renderLyricsBox = (fullText: string) => (
     <div className="jp-diary-lyrics-box" role="region" aria-label="逐句朗读歌词视图">
       <div className="jp-diary-lyrics-tip">
         🎵 正在逐句朗读（第 {readingStep + 1} / {readingTotal} 句 · 点击任意句跳转）
@@ -412,13 +378,13 @@ export function JpDiary() {
           const isPast = idx < readingStep;
           return (
             <button
-              key={`${target}-${idx}`}
+              key={`lyric-${idx}`}
               ref={(el) => {
                 lyricElsRef.current[idx] = el;
               }}
               type="button"
               className={`jp-diary-lyric-line${isActive ? ' active' : ''}${isPast ? ' past' : ''}`}
-              onClick={() => handleReadText(target, fullText, undefined, idx)}
+              onClick={() => handleReadText(fullText, undefined, idx)}
             >
               <span className="jp-diary-lyric-idx">{idx + 1}</span>
               <span className="jp-diary-lyric-text">{sentence}</span>
@@ -452,9 +418,9 @@ export function JpDiary() {
     <div className="panel-card jp-panel jp-diary-root">
       <div className="jp-diary-header">
         <div>
-          <h2>✍️ 日语日记（随想记录 · AI 语法纠错 · 朗读）</h2>
+          <h2>✍️ 日语日记（随想记录 · 中文翻译 · 朗读）</h2>
           <p className="jp-diary-sub">
-            用日语记录每天的随想，自动云端持久化保存，支持 AI 逐条语法批改与顶部所选读者朗读
+            用日语记录每天的随想与中文对照，支持云端持久化保存与顶部所选读者逐句朗读
           </p>
         </div>
         <button type="button" className="jp-ab-btn jp-ab-btn-primary" onClick={handleNewDiary}>
@@ -468,7 +434,7 @@ export function JpDiary() {
           共 {diaries.length} 篇日记 · {syncLabel}
         </span>
         <span>
-          {readingTarget
+          {isReading
             ? `🔊 正在朗读（第 ${readingStep + 1} / ${readingTotal} 句）`
             : saveTip || '朗读跟随顶部所选读者'}
         </span>
@@ -524,7 +490,9 @@ export function JpDiary() {
                           ✅ 已保存
                         </span>
                       )}
-                      {item.correction && <span className="jp-diary-checked-badge">✨ 已批改</span>}
+                      {item.correction?.zhTranslation && (
+                        <span className="jp-diary-checked-badge">🇨🇳 含译文</span>
+                      )}
                     </div>
                   </button>
                 );
@@ -578,9 +546,20 @@ export function JpDiary() {
             onChange={(e) => setContent(e.target.value)}
           />
 
-          {readingTarget === 'original' && readingSentences.length > 0 && renderLyricsBox('original', content)}
+          {isReading && readingSentences.length > 0 && renderLyricsBox(content)}
 
-          {/* 操作栏：保存、朗读、倍速、AI 语法纠错 */}
+          <label className="jp-diary-field">
+            <span>🇨🇳 中文翻译 / 备注（可选）</span>
+            <textarea
+              className="jp-diary-textarea jp-diary-textarea-zh"
+              rows={3}
+              placeholder="可在此填写这篇日语日记的中文翻译或中文备注，随日记一起保存…"
+              value={zhTranslation}
+              onChange={(e) => setZhTranslation(e.target.value)}
+            />
+          </label>
+
+          {/* 操作栏：保存、朗读、倍速 */}
           <div className="jp-diary-actions">
             <div className="jp-diary-actions-left">
               <button
@@ -595,9 +574,9 @@ export function JpDiary() {
                 type="button"
                 className="jp-ab-btn"
                 disabled={!content.trim()}
-                onClick={() => handleReadText('original', content)}
+                onClick={() => handleReadText(content)}
               >
-                {readingTarget === 'original' ? '⏹ 停止朗读' : '🔊 朗读原文'}
+                {isReading ? '⏹ 停止朗读' : '🔊 朗读原文'}
               </button>
               {activeId && (
                 <button
@@ -624,11 +603,7 @@ export function JpDiary() {
                     className={`jp-ab-speed-btn${rate === sp ? ' active' : ''}`}
                     onClick={() => {
                       setRate(sp);
-                      if (readingTarget === 'original') handleReadText('original', content, sp, readingStep);
-                      else if (readingTarget === 'corrected' && correction)
-                        handleReadText('corrected', correction.corrected, sp, readingStep);
-                      else if (readingTarget === 'natural' && correction)
-                        handleReadText('natural', correction.naturalVersion, sp, readingStep);
+                      if (isReading) handleReadText(content, sp, readingStep);
                     }}
                   >
                     {sp.toFixed(1)}x
@@ -637,131 +612,6 @@ export function JpDiary() {
               </div>
             </div>
           </div>
-
-          {/* AI 语法纠错触发区 */}
-          <div className="jp-diary-check-bar">
-            <div className="jp-diary-style-switch" role="group" aria-label="目标文体">
-              <button
-                type="button"
-                className={`jp-diary-style-btn${checkStyle === 'polite' ? ' active' : ''}`}
-                onClick={() => setCheckStyle('polite')}
-              >
-                敬体 (です・ます)
-              </button>
-              <button
-                type="button"
-                className={`jp-diary-style-btn${checkStyle === 'casual' ? ' active' : ''}`}
-                onClick={() => setCheckStyle('casual')}
-              >
-                简体 (だ・である)
-              </button>
-            </div>
-            <button
-              type="button"
-              className="jp-ab-btn jp-diary-btn-ai"
-              disabled={checking || !content.trim()}
-              onClick={() => void handleCheckGrammar()}
-            >
-              {checking ? '✨ AI 正在批改中…' : '✨ AI 语法纠错'}
-            </button>
-          </div>
-
-          {checkError && (
-            <div className="jp-ab-alert jp-ab-alert-error" role="alert">
-              {checkError}
-            </div>
-          )}
-
-          {/* AI 批改结果展示区 */}
-          {correction && (
-            <div className="jp-diary-result">
-              <div className="jp-diary-result-summary">
-                <strong>👩‍🏫 老师总评：</strong>
-                <span>{correction.summary}</span>
-              </div>
-
-              <div className="jp-diary-version-card">
-                <div className="jp-diary-version-head">
-                  <span>✅ 语法修正版</span>
-                  <div className="jp-diary-version-btns">
-                    <button
-                      type="button"
-                      className="jp-ab-btn"
-                      onClick={() => handleReadText('corrected', correction.corrected)}
-                    >
-                      {readingTarget === 'corrected' ? '⏹ 停止' : '🔊 朗读'}
-                    </button>
-                    <button
-                      type="button"
-                      className="jp-ab-btn"
-                      onClick={() => setContent(correction.corrected)}
-                    >
-                      📋 应用到正文
-                    </button>
-                  </div>
-                </div>
-                {readingTarget === 'corrected' && readingSentences.length > 0 ? (
-                  renderLyricsBox('corrected', correction.corrected)
-                ) : (
-                  <p className="jp-diary-version-text">{correction.corrected}</p>
-                )}
-              </div>
-
-              {correction.naturalVersion && correction.naturalVersion !== correction.corrected && (
-                <div className="jp-diary-version-card jp-diary-version-natural">
-                  <div className="jp-diary-version-head">
-                    <span>🌸 母语地道版</span>
-                    <div className="jp-diary-version-btns">
-                      <button
-                        type="button"
-                        className="jp-ab-btn"
-                        onClick={() => handleReadText('natural', correction.naturalVersion)}
-                      >
-                        {readingTarget === 'natural' ? '⏹ 停止' : '🔊 朗读'}
-                      </button>
-                    </div>
-                  </div>
-                  {readingTarget === 'natural' && readingSentences.length > 0 ? (
-                    renderLyricsBox('natural', correction.naturalVersion)
-                  ) : (
-                    <p className="jp-diary-version-text">{correction.naturalVersion}</p>
-                  )}
-                </div>
-              )}
-
-              {correction.zhTranslation && (
-                <div className="jp-diary-version-card jp-diary-version-zh">
-                  <div className="jp-diary-version-head">
-                    <span>🇨🇳 中文解释</span>
-                  </div>
-                  <p className="jp-diary-version-text">{correction.zhTranslation}</p>
-                </div>
-              )}
-
-              {correction.corrections.length > 0 ? (
-                <div className="jp-diary-notes">
-                  <h4>📝 逐条语法批注（{correction.corrections.length} 处）</h4>
-                  <ul className="jp-diary-notes-list">
-                    {correction.corrections.map((c, idx) => (
-                      <li key={idx} className="jp-diary-note-item">
-                        <span className="jp-diary-note-cat">{c.category || '语法'}</span>
-                        <div className="jp-diary-note-body">
-                          <div className="jp-diary-note-diff">
-                            {c.original && <span className="jp-diary-diff-old">{c.original}</span>}
-                            {c.original && c.revised && <span className="jp-diary-diff-arrow">→</span>}
-                            {c.revised && <span className="jp-diary-diff-new">{c.revised}</span>}
-                          </div>
-                          {c.reason && <p className="jp-diary-note-reason">{c.reason}</p>}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="jp-diary-perfect">🎉 很棒！这篇日记没有发现明显语法错误。</p>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </div>
