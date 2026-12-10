@@ -912,6 +912,37 @@ export function speakCloudChain(
 }
 
 /** 分步高亮连读（数学口诀表 / 日语四步教学：边播边预取下一句，保留每步高亮，零卡顿） */
+/** 在不打断云端连读序列的前提下，仅对单句做本地朗读兜底，播完后继续由云端读者接管下一句 */
+function playLocalSingleInSeq(lang: 'zh' | 'ja', text: string, rate: number, gen: number): Promise<void> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang === 'ja' ? 'ja-JP' : 'zh-CN';
+      u.rate = rate;
+      u.onend = finish;
+      u.onerror = finish;
+      if (gen !== getSpeechGen()) {
+        finish();
+        return;
+      }
+      window.speechSynthesis.speak(u);
+      // 防止个别浏览器漏触发 onend 导致序列卡死
+      window.setTimeout(finish, Math.min(20000, Math.max(4000, text.length * 420)));
+    } catch {
+      finish();
+    }
+  });
+}
+
 function speakCloudSeq(
   lang: 'zh' | 'ja',
   parts: Array<string | SpeechPart>,
@@ -951,6 +982,7 @@ function speakCloudSeq(
 
     try {
       let nextPromise: Promise<FetchAudioRes> | null = null;
+      let consecutiveFailures = 0;
       for (let i = 0; i < parts.length; i++) {
         if (gen !== getSpeechGen()) return;
         const item = parts[i];
@@ -960,8 +992,9 @@ function speakCloudSeq(
           continue;
         }
 
+        const curRate = rateOf(item);
         const curPromise: Promise<FetchAudioRes> =
-          nextPromise || getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, rateOf(item), pitch);
+          nextPromise || getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, curRate, pitch);
         nextPromise = null;
 
         // 预取下一句（若与当前完全相同，直接复用同一个请求，不发重复请求）
@@ -970,7 +1003,7 @@ function speakCloudSeq(
           const nextTxt = (typeof nextItem === 'string' ? nextItem : nextItem.text).trim();
           const nextRate = rateOf(nextItem);
           if (nextTxt) {
-            if (nextTxt === txt && nextRate === rateOf(item)) {
+            if (nextTxt === txt && nextRate === curRate) {
               nextPromise = curPromise;
             } else {
               nextPromise = getOrFetchAudioUrl(nextTxt, voice, lang, st.provider, ctrl.signal, nextRate, pitch).catch(
@@ -981,18 +1014,40 @@ function speakCloudSeq(
         }
 
         opts.onStep?.(i, item);
-        const res = await curPromise;
+        let res = await curPromise;
         if (gen !== getSpeechGen()) return;
+
+        // 单句偶发网络抖动或限流时先重试 1 次，避免立刻切回本地语音导致中途“换读者”
         if (!res.ok) {
-          fallback(parts.slice(i));
-          return;
+          await new Promise((r) => window.setTimeout(r, 320));
+          if (gen !== getSpeechGen()) return;
+          res = await getOrFetchAudioUrl(txt, voice, lang, st.provider, ctrl.signal, curRate, pitch).catch(
+            () => ({ ok: false, status: 0 }) as FetchAudioRes,
+          );
+          if (gen !== getSpeechGen()) return;
         }
-        const status = await playFreshAudio(res.item, gen);
-        if (status === 'aborted' || gen !== getSpeechGen()) return;
-        if (status === 'error') {
-          fallback(parts.slice(i));
-          return;
+
+        let playedCloud = false;
+        if (res.ok) {
+          const status = await playFreshAudio(res.item, gen);
+          if (status === 'aborted' || gen !== getSpeechGen()) return;
+          if (status === 'ended') {
+            playedCloud = true;
+            consecutiveFailures = 0;
+          }
         }
+
+        if (!playedCloud) {
+          consecutiveFailures += 1;
+          // 连续 3 句都失败（如真正断网）才整段降级到本地语音；否则仅这一句本地兜底，下一句继续用云端读者
+          if (consecutiveFailures >= 3) {
+            fallback(parts.slice(i));
+            return;
+          }
+          await playLocalSingleInSeq(lang, txt, curRate, gen);
+          if (gen !== getSpeechGen()) return;
+        }
+
         if (i < parts.length - 1) {
           const itemGap = typeof item === 'object' && item.gap !== undefined ? item.gap : defaultGapMs;
           await new Promise((r) => window.setTimeout(r, itemGap));
