@@ -110,6 +110,8 @@ export function JpDiary() {
   const [saving, setSaving] = useState<boolean>(false);
   const [saveTip, setSaveTip] = useState<string>('');
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
+  const [translating, setTranslating] = useState<boolean>(false);
+  const [translateError, setTranslateError] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // 朗读状态（歌词式逐句滚动 + 平假名注音 + 暂停/继续）
@@ -141,6 +143,7 @@ export function JpDiary() {
     setMood(entry.mood || MOOD_OPTIONS[0].id);
     setContent(entry.content || '');
     setZhTranslation(entry.correction?.zhTranslation || '');
+    setTranslateError('');
   }, []);
 
   // 初次挂载时将第一篇载入编辑器，并从云端拉取同步
@@ -300,18 +303,19 @@ export function JpDiary() {
     }
   }, [content, pauseReading, playState, readingStep, startReadingFrom]);
 
-  const persistDiary = useCallback(async (): Promise<JpDiaryEntry | null> => {
-    const trimmed = content.trim();
-    if (!trimmed) {
-      setSaveTip('请先写点日语随想再保存');
-      return null;
-    }
-    setSaving(true);
-    setSaveTip('');
-    const now = new Date().toISOString();
-    const id = activeId ?? `diary_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const existing = diaries.find((d) => d.id === id);
-    const trimmedZh = zhTranslation.trim();
+  const persistDiary = useCallback(
+    async (overrideZh?: string): Promise<JpDiaryEntry | null> => {
+      const trimmed = content.trim();
+      if (!trimmed) {
+        setSaveTip('请先写点日语随想再保存');
+        return null;
+      }
+      setSaving(true);
+      setSaveTip('');
+      const now = new Date().toISOString();
+      const id = activeId ?? `diary_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const existing = diaries.find((d) => d.id === id);
+      const trimmedZh = (overrideZh !== undefined ? overrideZh : zhTranslation).trim();
     const nextCorrection: DiaryCorrectionResult | null = trimmedZh
       ? {
           corrected: existing?.correction?.corrected ?? '',
@@ -375,8 +379,43 @@ export function JpDiary() {
     } finally {
       setSaving(false);
     }
-    return entry;
-  }, [activeId, content, diaries, diaryDate, mood, title, zhTranslation]);
+      return entry;
+    },
+    [activeId, content, diaries, diaryDate, mood, title, zhTranslation],
+  );
+
+  const handleTranslate = async () => {
+    const trimmed = content.trim();
+    if (!trimmed) {
+      setTranslateError('请先输入日语日记，再点击翻译。');
+      return;
+    }
+    setTranslating(true);
+    setTranslateError('');
+    try {
+      const res = await fetch('/api/jp-translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ text: trimmed }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        translation?: string;
+        message?: string;
+      };
+      if (!res.ok || !data.ok || !data.translation) {
+        setTranslateError(data.message || '自动翻译失败，请稍后重试。');
+        return;
+      }
+      setZhTranslation(data.translation);
+      await persistDiary(data.translation);
+    } catch {
+      setTranslateError('网络异常，无法连接翻译服务，请稍后重试。');
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   const handleDeleteDiary = async (id: string) => {
     stopReading();
@@ -629,18 +668,7 @@ export function JpDiary() {
 
           {playState !== 'idle' && readingSentences.length > 0 && renderLyricsBox(content)}
 
-          <label className="jp-diary-field">
-            <span>🇨🇳 中文翻译 / 备注（可选）</span>
-            <textarea
-              className="jp-diary-textarea jp-diary-textarea-zh"
-              rows={3}
-              placeholder="可在此填写这篇日语日记的中文翻译或中文备注，随日记一起保存…"
-              value={zhTranslation}
-              onChange={(e) => setZhTranslation(e.target.value)}
-            />
-          </label>
-
-          {/* 操作栏：保存、朗读、倍速 */}
+          {/* 操作栏：保存、朗读、翻译、倍速 */}
           <div className="jp-diary-actions">
             <div className="jp-diary-actions-left">
               <button
@@ -668,6 +696,14 @@ export function JpDiary() {
                   ⏹ 结束
                 </button>
               )}
+              <button
+                type="button"
+                className="jp-ab-btn"
+                disabled={translating || !content.trim()}
+                onClick={() => void handleTranslate()}
+              >
+                {translating ? '🇨🇳 翻译中…' : zhTranslation ? '🇨🇳 重新翻译' : '🇨🇳 翻译成中文'}
+              </button>
               {activeId && (
                 <button
                   type="button"
@@ -702,6 +738,21 @@ export function JpDiary() {
               </div>
             </div>
           </div>
+
+          {translateError && (
+            <div className="jp-ab-alert jp-ab-alert-error" role="alert">
+              {translateError}
+            </div>
+          )}
+
+          {zhTranslation && (
+            <div className="jp-diary-version-card jp-diary-version-zh">
+              <div className="jp-diary-version-head">
+                <span>🇨🇳 中文翻译</span>
+              </div>
+              <p className="jp-diary-version-text">{zhTranslation}</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
