@@ -31,6 +31,7 @@ export interface JpDiaryEntry {
 }
 
 type SpeedOption = 0.8 | 1.0 | 1.2;
+type PlayState = 'idle' | 'playing' | 'paused';
 
 const STORAGE_KEY = 'hi_jp_diaries_v1';
 const SPEED_OPTIONS: SpeedOption[] = [0.8, 1.0, 1.2];
@@ -111,10 +112,10 @@ export function JpDiary() {
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // 朗读状态（歌词式逐句滚动 + 平假名注音）
+  // 朗读状态（歌词式逐句滚动 + 平假名注音 + 暂停/继续）
   const [rate, setRate] = useState<SpeedOption>(1.0);
   const [showFurigana, setShowFurigana] = useState<boolean>(true);
-  const [isReading, setIsReading] = useState<boolean>(false);
+  const [playState, setPlayState] = useState<PlayState>('idle');
   const [readingSentences, setReadingSentences] = useState<string[]>([]);
   const [readingRubySentences, setReadingRubySentences] = useState<string[] | null>(null);
   const [readingStep, setReadingStep] = useState<number>(0);
@@ -193,31 +194,33 @@ export function JpDiary() {
 
   // 朗读时自动将当前句子平滑滚动到可视区中央（歌词滚动效果）
   useEffect(() => {
-    if (!isReading) return;
+    if (playState !== 'playing') return;
     const el = lyricElsRef.current[readingStep];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [isReading, readingStep]);
+  }, [playState, readingStep]);
+
+  const pauseReading = useCallback(() => {
+    sessionRef.current += 1;
+    stopAllSpeech();
+    setPlayState((prev) => (prev === 'playing' ? 'paused' : prev));
+  }, []);
 
   const stopReading = useCallback(() => {
     sessionRef.current += 1;
     stopAllSpeech();
-    setIsReading(false);
+    setPlayState('idle');
     setReadingSentences([]);
     setReadingRubySentences(null);
     setReadingStep(0);
     setReadingTotal(0);
   }, []);
 
-  const handleReadText = useCallback(
+  const startReadingFrom = useCallback(
     (text: string, speedOverride?: SpeedOption, startIdx = 0) => {
       const clean = text.trim();
       if (!clean) return;
-      if (isReading && speedOverride === undefined && startIdx === 0) {
-        stopReading();
-        return;
-      }
       const sentences = splitJapaneseSentences(clean);
       if (sentences.length === 0) return;
 
@@ -227,7 +230,7 @@ export function JpDiary() {
       const mySession = sessionRef.current;
 
       lyricElsRef.current = [];
-      setIsReading(true);
+      setPlayState('playing');
       setReadingSentences(sentences);
       setReadingStep(clampedStart);
       setReadingTotal(sentences.length);
@@ -276,7 +279,7 @@ export function JpDiary() {
         },
         onDone: () => {
           if (sessionRef.current !== mySession) return;
-          setIsReading(false);
+          setPlayState('idle');
           setReadingSentences([]);
           setReadingRubySentences(null);
           setReadingStep(0);
@@ -284,8 +287,18 @@ export function JpDiary() {
         },
       });
     },
-    [isReading, rate, stopReading],
+    [rate],
   );
+
+  const handleTogglePlayPause = useCallback(() => {
+    if (playState === 'playing') {
+      pauseReading();
+    } else if (playState === 'paused') {
+      startReadingFrom(content, undefined, readingStep);
+    } else {
+      startReadingFrom(content, undefined, 0);
+    }
+  }, [content, pauseReading, playState, readingStep, startReadingFrom]);
 
   const persistDiary = useCallback(async (): Promise<JpDiaryEntry | null> => {
     const trimmed = content.trim();
@@ -413,7 +426,9 @@ export function JpDiary() {
       <div className="jp-diary-lyrics-box" role="region" aria-label="逐句朗读歌词视图">
         <div className="jp-diary-lyrics-head">
           <span className="jp-diary-lyrics-tip">
-            🎵 正在逐句朗读（第 {readingStep + 1} / {readingTotal} 句 · 点击任意句跳转）
+            {playState === 'paused'
+              ? `⏸ 已暂停（第 ${readingStep + 1} / ${readingTotal} 句 · 点击继续或点任意句跳转）`
+              : `🎵 正在逐句朗读（第 ${readingStep + 1} / ${readingTotal} 句 · 点击任意句跳转）`}
           </span>
           <button
             type="button"
@@ -436,7 +451,7 @@ export function JpDiary() {
                 }}
                 type="button"
                 className={`jp-diary-lyric-line${isActive ? ' active' : ''}${isPast ? ' past' : ''}`}
-                onClick={() => handleReadText(fullText, undefined, idx)}
+                onClick={() => startReadingFrom(fullText, undefined, idx)}
               >
                 <span className="jp-diary-lyric-idx">{idx + 1}</span>
                 <span className="jp-diary-lyric-text">
@@ -498,9 +513,11 @@ export function JpDiary() {
           共 {diaries.length} 篇日记 · {syncLabel}
         </span>
         <span>
-          {isReading
+          {playState === 'playing'
             ? `🔊 正在朗读（第 ${readingStep + 1} / ${readingTotal} 句）`
-            : saveTip || '朗读跟随顶部所选读者'}
+            : playState === 'paused'
+              ? `⏸ 已暂停（第 ${readingStep + 1} / ${readingTotal} 句）`
+              : saveTip || '朗读跟随顶部所选读者'}
         </span>
       </div>
 
@@ -610,7 +627,7 @@ export function JpDiary() {
             onChange={(e) => setContent(e.target.value)}
           />
 
-          {isReading && readingSentences.length > 0 && renderLyricsBox(content)}
+          {playState !== 'idle' && readingSentences.length > 0 && renderLyricsBox(content)}
 
           <label className="jp-diary-field">
             <span>🇨🇳 中文翻译 / 备注（可选）</span>
@@ -638,10 +655,19 @@ export function JpDiary() {
                 type="button"
                 className="jp-ab-btn"
                 disabled={!content.trim()}
-                onClick={() => handleReadText(content)}
+                onClick={handleTogglePlayPause}
               >
-                {isReading ? '⏹ 停止朗读' : '🔊 朗读原文'}
+                {playState === 'playing'
+                  ? '⏸ 暂停朗读'
+                  : playState === 'paused'
+                    ? '▶ 继续朗读'
+                    : '🔊 朗读原文'}
               </button>
+              {playState !== 'idle' && (
+                <button type="button" className="jp-ab-btn" onClick={stopReading}>
+                  ⏹ 结束
+                </button>
+              )}
               {activeId && (
                 <button
                   type="button"
@@ -667,7 +693,7 @@ export function JpDiary() {
                     className={`jp-ab-speed-btn${rate === sp ? ' active' : ''}`}
                     onClick={() => {
                       setRate(sp);
-                      if (isReading) handleReadText(content, sp, readingStep);
+                      if (playState === 'playing') startReadingFrom(content, sp, readingStep);
                     }}
                   >
                     {sp.toFixed(1)}x
