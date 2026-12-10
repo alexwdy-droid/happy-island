@@ -12,6 +12,7 @@ export interface DiaryCorrectionItem {
 export interface DiaryCorrectionResult {
   corrected: string;
   naturalVersion: string;
+  zhTranslation?: string;
   summary: string;
   corrections: DiaryCorrectionItem[];
   checkedAt: string;
@@ -109,16 +110,20 @@ export function JpDiary() {
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'local'>('idle');
   const [saving, setSaving] = useState<boolean>(false);
   const [saveTip, setSaveTip] = useState<string>('');
+  const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const [checking, setChecking] = useState<boolean>(false);
   const [checkError, setCheckError] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // 朗读状态
+  // 朗读状态（歌词式逐句滚动）
   const [rate, setRate] = useState<SpeedOption>(1.0);
   const [readingTarget, setReadingTarget] = useState<ReadTarget>(null);
+  const [readingSentences, setReadingSentences] = useState<string[]>([]);
   const [readingStep, setReadingStep] = useState<number>(0);
   const [readingTotal, setReadingTotal] = useState<number>(0);
   const sessionRef = useRef<number>(0);
+  const lyricElsRef = useRef<Array<HTMLButtonElement | null>>([]);
+  const justSavedTimerRef = useRef<number | null>(null);
 
   const loadEntryIntoEditor = useCallback((entry: JpDiaryEntry | null) => {
     if (!entry) {
@@ -186,46 +191,63 @@ export function JpDiary() {
       cancelled = true;
       sessionRef.current += 1;
       stopAllSpeech();
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
     };
   }, [loadEntryIntoEditor]);
+
+  // 朗读时自动将当前句子平滑滚动到可视区中央（歌词滚动效果）
+  useEffect(() => {
+    if (!readingTarget) return;
+    const el = lyricElsRef.current[readingStep];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [readingTarget, readingStep]);
 
   const stopReading = useCallback(() => {
     sessionRef.current += 1;
     stopAllSpeech();
     setReadingTarget(null);
+    setReadingSentences([]);
     setReadingStep(0);
     setReadingTotal(0);
   }, []);
 
   const handleReadText = useCallback(
-    (target: Exclude<ReadTarget, null>, text: string, speedOverride?: SpeedOption) => {
+    (target: Exclude<ReadTarget, null>, text: string, speedOverride?: SpeedOption, startIdx = 0) => {
       const clean = text.trim();
       if (!clean) return;
-      if (readingTarget === target && speedOverride === undefined) {
+      if (readingTarget === target && speedOverride === undefined && startIdx === 0) {
         stopReading();
         return;
       }
       const sentences = splitJapaneseSentences(clean);
       if (sentences.length === 0) return;
 
+      const clampedStart = Math.max(0, Math.min(startIdx, sentences.length - 1));
       const useRate = speedOverride ?? rate;
       sessionRef.current += 1;
       const mySession = sessionRef.current;
 
+      lyricElsRef.current = [];
       setReadingTarget(target);
-      setReadingStep(0);
+      setReadingSentences(sentences);
+      setReadingStep(clampedStart);
       setReadingTotal(sentences.length);
 
-      const parts = sentences.map((s) => ({ text: s, rate: useRate }));
+      const parts = sentences.slice(clampedStart).map((s) => ({ text: s, rate: useRate }));
       speakJaParts(parts, useRate, false, undefined, {
         gapMs: 260,
         onStep: (idx) => {
           if (sessionRef.current !== mySession) return;
-          setReadingStep(idx);
+          setReadingStep(clampedStart + idx);
         },
         onDone: () => {
           if (sessionRef.current !== mySession) return;
           setReadingTarget(null);
+          setReadingSentences([]);
           setReadingStep(0);
           setReadingTotal(0);
         },
@@ -265,6 +287,13 @@ export function JpDiary() {
         return next;
       });
       setActiveId(id);
+      setJustSavedId(id);
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
+      justSavedTimerRef.current = window.setTimeout(() => {
+        setJustSavedId((curr) => (curr === id ? null : curr));
+      }, 3500);
 
       try {
         const res = await fetch('/api/jp-diary', {
@@ -357,6 +386,49 @@ export function JpDiary() {
     setSaveTip('');
   };
 
+  const activeEntry = useMemo(
+    () => (activeId ? diaries.find((d) => d.id === activeId) ?? null : null),
+    [activeId, diaries],
+  );
+
+  const isCurrentDirty = useMemo(() => {
+    if (!activeEntry) return false;
+    return (
+      activeEntry.diaryDate !== (diaryDate || todayYmd()) ||
+      activeEntry.title !== title.trim() ||
+      activeEntry.mood !== mood ||
+      activeEntry.content !== content.trim()
+    );
+  }, [activeEntry, content, diaryDate, mood, title]);
+
+  const renderLyricsBox = (target: Exclude<ReadTarget, null>, fullText: string) => (
+    <div className="jp-diary-lyrics-box" role="region" aria-label="逐句朗读歌词视图">
+      <div className="jp-diary-lyrics-tip">
+        🎵 正在逐句朗读（第 {readingStep + 1} / {readingTotal} 句 · 点击任意句跳转）
+      </div>
+      <div className="jp-diary-lyrics-scroll">
+        {readingSentences.map((sentence, idx) => {
+          const isActive = idx === readingStep;
+          const isPast = idx < readingStep;
+          return (
+            <button
+              key={`${target}-${idx}`}
+              ref={(el) => {
+                lyricElsRef.current[idx] = el;
+              }}
+              type="button"
+              className={`jp-diary-lyric-line${isActive ? ' active' : ''}${isPast ? ' past' : ''}`}
+              onClick={() => handleReadText(target, fullText, undefined, idx)}
+            >
+              <span className="jp-diary-lyric-idx">{idx + 1}</span>
+              <span className="jp-diary-lyric-text">{sentence}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   const filteredDiaries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return diaries;
@@ -442,7 +514,18 @@ export function JpDiary() {
                       {item.content.slice(0, 48)}
                       {item.content.length > 48 ? '…' : ''}
                     </div>
-                    {item.correction && <span className="jp-diary-checked-badge">✨ 已批改</span>}
+                    <div className="jp-diary-list-badges">
+                      {isSelected && isCurrentDirty ? (
+                        <span className="jp-diary-unsaved-badge">● 有未保存改动</span>
+                      ) : (
+                        <span
+                          className={`jp-diary-saved-badge${justSavedId === item.id ? ' just-saved' : ''}`}
+                        >
+                          ✅ 已保存
+                        </span>
+                      )}
+                      {item.correction && <span className="jp-diary-checked-badge">✨ 已批改</span>}
+                    </div>
                   </button>
                 );
               })}
@@ -495,6 +578,8 @@ export function JpDiary() {
             onChange={(e) => setContent(e.target.value)}
           />
 
+          {readingTarget === 'original' && readingSentences.length > 0 && renderLyricsBox('original', content)}
+
           {/* 操作栏：保存、朗读、倍速、AI 语法纠错 */}
           <div className="jp-diary-actions">
             <div className="jp-diary-actions-left">
@@ -539,11 +624,11 @@ export function JpDiary() {
                     className={`jp-ab-speed-btn${rate === sp ? ' active' : ''}`}
                     onClick={() => {
                       setRate(sp);
-                      if (readingTarget === 'original') handleReadText('original', content, sp);
+                      if (readingTarget === 'original') handleReadText('original', content, sp, readingStep);
                       else if (readingTarget === 'corrected' && correction)
-                        handleReadText('corrected', correction.corrected, sp);
+                        handleReadText('corrected', correction.corrected, sp, readingStep);
                       else if (readingTarget === 'natural' && correction)
-                        handleReadText('natural', correction.naturalVersion, sp);
+                        handleReadText('natural', correction.naturalVersion, sp, readingStep);
                     }}
                   >
                     {sp.toFixed(1)}x
@@ -615,7 +700,11 @@ export function JpDiary() {
                     </button>
                   </div>
                 </div>
-                <p className="jp-diary-version-text">{correction.corrected}</p>
+                {readingTarget === 'corrected' && readingSentences.length > 0 ? (
+                  renderLyricsBox('corrected', correction.corrected)
+                ) : (
+                  <p className="jp-diary-version-text">{correction.corrected}</p>
+                )}
               </div>
 
               {correction.naturalVersion && correction.naturalVersion !== correction.corrected && (
@@ -632,7 +721,20 @@ export function JpDiary() {
                       </button>
                     </div>
                   </div>
-                  <p className="jp-diary-version-text">{correction.naturalVersion}</p>
+                  {readingTarget === 'natural' && readingSentences.length > 0 ? (
+                    renderLyricsBox('natural', correction.naturalVersion)
+                  ) : (
+                    <p className="jp-diary-version-text">{correction.naturalVersion}</p>
+                  )}
+                </div>
+              )}
+
+              {correction.zhTranslation && (
+                <div className="jp-diary-version-card jp-diary-version-zh">
+                  <div className="jp-diary-version-head">
+                    <span>🇨🇳 中文解释</span>
+                  </div>
+                  <p className="jp-diary-version-text">{correction.zhTranslation}</p>
                 </div>
               )}
 

@@ -19,6 +19,7 @@ interface RawCorrectionItem {
 interface RawGeminiJson {
   corrected?: unknown;
   naturalVersion?: unknown;
+  zhTranslation?: unknown;
   summary?: unknown;
   corrections?: unknown;
 }
@@ -62,6 +63,7 @@ export async function POST(request: Request): Promise<Response> {
     '请严格输出一个 JSON 对象，不要包含 Markdown 代码块或任何额外文字，字段如下：',
     '- "corrected": string — 在尽量保留用户原意的基础上，修正语法、助词、时态、敬简体混用和错别字后的完整日文。',
     '- "naturalVersion": string — 更像日本母语者自然写出的地道版本（保持相同文体，长度相近）。',
+    '- "zhTranslation": string — 修正后整篇日记的流畅中文翻译/中文解释，方便对照理解。',
     '- "summary": string — 用简洁温暖的中文给出整体评价（2~3句话，先肯定亮点，再点出最值得注意的1~2个改进点）。',
     '- "corrections": array — 逐条修改说明（如果原文已经完全正确，可返回空数组），每项包含：',
     '  - "original": string — 原文中有问题或不够自然的片段',
@@ -123,6 +125,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const corrected = typeof parsed.corrected === 'string' ? parsed.corrected.trim() : text;
     const naturalVersion = typeof parsed.naturalVersion === 'string' ? parsed.naturalVersion.trim() : corrected;
+    const zhTranslation = typeof parsed.zhTranslation === 'string' ? parsed.zhTranslation.trim() : '';
     const summary = typeof parsed.summary === 'string' ? parsed.summary.trim() : '已完成批改。';
     const rawList = Array.isArray(parsed.corrections) ? (parsed.corrections as RawCorrectionItem[]) : [];
     const corrections = rawList
@@ -141,6 +144,7 @@ export async function POST(request: Request): Promise<Response> {
       result: {
         corrected,
         naturalVersion,
+        zhTranslation,
         summary,
         corrections,
         checkedAt: new Date().toISOString(),

@@ -12,6 +12,7 @@ export interface DiaryCorrectionItem {
 export interface DiaryCorrectionResult {
   corrected: string;
   naturalVersion: string;
+  zhTranslation?: string;
   summary: string;
   corrections: DiaryCorrectionItem[];
   checkedAt: string;
@@ -32,6 +33,7 @@ function sanitizeCorrection(raw: unknown): DiaryCorrectionResult | null {
   const r = raw as Partial<DiaryCorrectionResult>;
   const corrected = typeof r.corrected === 'string' ? r.corrected.trim().slice(0, 6000) : '';
   const naturalVersion = typeof r.naturalVersion === 'string' ? r.naturalVersion.trim().slice(0, 6000) : '';
+  const zhTranslation = typeof r.zhTranslation === 'string' ? r.zhTranslation.trim().slice(0, 6000) : '';
   const summary = typeof r.summary === 'string' ? r.summary.trim().slice(0, 1000) : '';
   const checkedAt = typeof r.checkedAt === 'string' ? r.checkedAt.slice(0, 40) : new Date().toISOString();
   const style = r.style === 'casual' ? 'casual' : 'polite';
@@ -53,6 +55,7 @@ function sanitizeCorrection(raw: unknown): DiaryCorrectionResult | null {
   return {
     corrected,
     naturalVersion,
+    ...(zhTranslation ? { zhTranslation } : {}),
     summary,
     corrections,
     checkedAt,
