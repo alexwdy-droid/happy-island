@@ -112,6 +112,7 @@ export function JpDiary() {
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const [translating, setTranslating] = useState<boolean>(false);
   const [translateError, setTranslateError] = useState<string>('');
+  const [showZhCard, setShowZhCard] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // 朗读状态（歌词式逐句滚动 + 平假名注音 + 暂停/继续）
@@ -409,6 +410,7 @@ export function JpDiary() {
         return;
       }
       setZhTranslation(data.translation);
+      setShowZhCard(true);
       await persistDiary(data.translation);
     } catch {
       setTranslateError('网络异常，无法连接翻译服务，请稍后重试。');
@@ -749,8 +751,27 @@ export function JpDiary() {
             <div className="jp-diary-version-card jp-diary-version-zh">
               <div className="jp-diary-version-head">
                 <span>🇨🇳 中文翻译</span>
+                <div className="jp-diary-version-btns">
+                  <button
+                    type="button"
+                    className="jp-ab-btn"
+                    onClick={() => setShowZhCard((v) => !v)}
+                  >
+                    {showZhCard ? '👁 隐藏' : '👁 显示译文'}
+                  </button>
+                  <button
+                    type="button"
+                    className="jp-ab-btn jp-diary-btn-danger"
+                    onClick={() => {
+                      setZhTranslation('');
+                      void persistDiary('');
+                    }}
+                  >
+                    ✕ 清除
+                  </button>
+                </div>
               </div>
-              <p className="jp-diary-version-text">{zhTranslation}</p>
+              {showZhCard && <p className="jp-diary-version-text">{zhTranslation}</p>}
             </div>
           )}
         </div>
