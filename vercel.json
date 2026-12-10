@@ -4,6 +4,11 @@
     "entrypoint": "proxy.ts",
     "matcher": ["/((?!icons/|manifest\\.webmanifest$|robots\\.txt$).*)"]
   },
+  "functions": {
+    "api/jp-furigana.ts": {
+      "includeFiles": "node_modules/kuromoji/dict/**"
+    }
+  },
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],

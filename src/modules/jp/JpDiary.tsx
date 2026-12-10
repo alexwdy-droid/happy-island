@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { speakJaParts, stopAllSpeech } from '../../core/speech';
-import { splitJapaneseSentences } from './audioBlogData';
+import { parseRubySegments, splitJapaneseSentences, stripRubyMarkup } from './audioBlogData';
 
 export interface DiaryCorrectionItem {
   original: string;
@@ -111,15 +111,18 @@ export function JpDiary() {
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // 朗读状态（歌词式逐句滚动）
+  // 朗读状态（歌词式逐句滚动 + 平假名注音）
   const [rate, setRate] = useState<SpeedOption>(1.0);
+  const [showFurigana, setShowFurigana] = useState<boolean>(true);
   const [isReading, setIsReading] = useState<boolean>(false);
   const [readingSentences, setReadingSentences] = useState<string[]>([]);
+  const [readingRubySentences, setReadingRubySentences] = useState<string[] | null>(null);
   const [readingStep, setReadingStep] = useState<number>(0);
   const [readingTotal, setReadingTotal] = useState<number>(0);
   const sessionRef = useRef<number>(0);
   const lyricElsRef = useRef<Array<HTMLButtonElement | null>>([]);
   const justSavedTimerRef = useRef<number | null>(null);
+  const furiganaCacheRef = useRef<Map<string, string>>(new Map());
 
   const loadEntryIntoEditor = useCallback((entry: JpDiaryEntry | null) => {
     if (!entry) {
@@ -202,6 +205,7 @@ export function JpDiary() {
     stopAllSpeech();
     setIsReading(false);
     setReadingSentences([]);
+    setReadingRubySentences(null);
     setReadingStep(0);
     setReadingTotal(0);
   }, []);
@@ -228,7 +232,42 @@ export function JpDiary() {
       setReadingStep(clampedStart);
       setReadingTotal(sentences.length);
 
-      const parts = sentences.slice(clampedStart).map((s) => ({ text: s, rate: useRate }));
+      // 如果原文里没有手写注音且包含汉字，异步拉取离线分词平假名注音（命中缓存则秒显）
+      const plainText = stripRubyMarkup(clean);
+      const hasManualRuby = /[\u4e00-\u9faf々ヶ]+\[[^\]]+\]/.test(clean);
+      const hasKanji = /[\u4e00-\u9faf々ヶ]/.test(plainText);
+      if (hasManualRuby || !hasKanji) {
+        setReadingRubySentences(null);
+      } else {
+        const cached = furiganaCacheRef.current.get(plainText);
+        if (cached) {
+          const rubySents = splitJapaneseSentences(cached);
+          setReadingRubySentences(rubySents.length === sentences.length ? rubySents : null);
+        } else {
+          setReadingRubySentences(null);
+          void fetch('/api/jp-furigana', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ text: plainText }),
+          })
+            .then((r) => (r.ok ? (r.json() as Promise<{ ok?: boolean; rubyText?: string }>) : null))
+            .then((data) => {
+              if (!data?.ok || !data.rubyText) return;
+              furiganaCacheRef.current.set(plainText, data.rubyText);
+              if (sessionRef.current !== mySession) return;
+              const rubySents = splitJapaneseSentences(data.rubyText);
+              if (rubySents.length === sentences.length) {
+                setReadingRubySentences(rubySents);
+              }
+            })
+            .catch(() => {
+              // ignore furigana fetch errors
+            });
+        }
+      }
+
+      const parts = sentences.slice(clampedStart).map((s) => ({ text: stripRubyMarkup(s), rate: useRate }));
       speakJaParts(parts, useRate, false, undefined, {
         gapMs: 260,
         onStep: (idx) => {
@@ -239,6 +278,7 @@ export function JpDiary() {
           if (sessionRef.current !== mySession) return;
           setIsReading(false);
           setReadingSentences([]);
+          setReadingRubySentences(null);
           setReadingStep(0);
           setReadingTotal(0);
         },
@@ -367,33 +407,57 @@ export function JpDiary() {
     );
   }, [activeEntry, content, diaryDate, mood, title, zhTranslation]);
 
-  const renderLyricsBox = (fullText: string) => (
-    <div className="jp-diary-lyrics-box" role="region" aria-label="逐句朗读歌词视图">
-      <div className="jp-diary-lyrics-tip">
-        🎵 正在逐句朗读（第 {readingStep + 1} / {readingTotal} 句 · 点击任意句跳转）
+  const renderLyricsBox = (fullText: string) => {
+    const displayList = showFurigana && readingRubySentences ? readingRubySentences : readingSentences;
+    return (
+      <div className="jp-diary-lyrics-box" role="region" aria-label="逐句朗读歌词视图">
+        <div className="jp-diary-lyrics-head">
+          <span className="jp-diary-lyrics-tip">
+            🎵 正在逐句朗读（第 {readingStep + 1} / {readingTotal} 句 · 点击任意句跳转）
+          </span>
+          <button
+            type="button"
+            className={`jp-ab-toggle-pill${showFurigana ? ' active' : ''}`}
+            onClick={() => setShowFurigana((v) => !v)}
+          >
+            {showFurigana ? 'あ 假名注音：开' : 'あ 假名注音：关'}
+          </button>
+        </div>
+        <div className="jp-diary-lyrics-scroll">
+          {displayList.map((sentence, idx) => {
+            const isActive = idx === readingStep;
+            const isPast = idx < readingStep;
+            const segments = showFurigana ? parseRubySegments(sentence) : [{ text: stripRubyMarkup(sentence) }];
+            return (
+              <button
+                key={`lyric-${idx}`}
+                ref={(el) => {
+                  lyricElsRef.current[idx] = el;
+                }}
+                type="button"
+                className={`jp-diary-lyric-line${isActive ? ' active' : ''}${isPast ? ' past' : ''}`}
+                onClick={() => handleReadText(fullText, undefined, idx)}
+              >
+                <span className="jp-diary-lyric-idx">{idx + 1}</span>
+                <span className="jp-diary-lyric-text">
+                  {segments.map((seg, sIdx) =>
+                    seg.reading ? (
+                      <ruby key={sIdx} className="jp-diary-ruby">
+                        {seg.text}
+                        <rt>{seg.reading}</rt>
+                      </ruby>
+                    ) : (
+                      <span key={sIdx}>{seg.text}</span>
+                    ),
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
-      <div className="jp-diary-lyrics-scroll">
-        {readingSentences.map((sentence, idx) => {
-          const isActive = idx === readingStep;
-          const isPast = idx < readingStep;
-          return (
-            <button
-              key={`lyric-${idx}`}
-              ref={(el) => {
-                lyricElsRef.current[idx] = el;
-              }}
-              type="button"
-              className={`jp-diary-lyric-line${isActive ? ' active' : ''}${isPast ? ' past' : ''}`}
-              onClick={() => handleReadText(fullText, undefined, idx)}
-            >
-              <span className="jp-diary-lyric-idx">{idx + 1}</span>
-              <span className="jp-diary-lyric-text">{sentence}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
+    );
+  };
 
   const filteredDiaries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
