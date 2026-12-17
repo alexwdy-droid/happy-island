@@ -211,7 +211,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'odakyu',
     category: 'tokyo',
-    img: '/images/trains/odakyu.svg',
+    img: '/images/trains/odakyu.jpg',
     badge: '小田急双蓝宽体城铁',
     accent: '#0068B7',
     jpName: 'おだきゅうせん',
@@ -247,7 +247,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'keio',
     category: 'tokyo',
-    img: '/images/trains/keio.svg',
+    img: '/images/trains/keio.jpg',
     badge: '京王樱粉深蓝特急',
     accent: '#D81B60',
     jpName: 'けいおうせん',
@@ -265,7 +265,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'chuo',
     category: 'tokyo',
-    img: '/images/trains/chuo.svg',
+    img: '/images/trains/chuo.jpg',
     badge: '东京活力橘红快线',
     accent: '#F15A22',
     jpName: 'ちゅうおうせん',
@@ -283,7 +283,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'ginza',
     category: 'tokyo',
-    img: '/images/trains/ginza.svg',
+    img: '/images/trains/ginza.jpg',
     badge: '亚洲第一条黄色地铁',
     accent: '#E59500',
     jpName: 'ぎんざせん',
@@ -409,7 +409,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'sobu',
     category: 'tokyo',
-    img: '/images/trains/sobu.svg',
+    img: '/images/trains/sobu.jpg',
     badge: '金丝雀黄活力电车',
     accent: '#CA8A04',
     jpName: 'そうぶせん',
@@ -427,7 +427,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'keikyu',
     category: 'tokyo',
-    img: '/images/trains/keikyu.svg',
+    img: '/images/trains/keikyu.jpg',
     badge: '热情大红闪电电车',
     accent: '#DC2626',
     jpName: 'けいきゅう でんてつ',
@@ -445,7 +445,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'laview',
     category: 'tokyo',
-    img: '/images/trains/laview.svg',
+    img: '/images/trains/laview.jpg',
     badge: '太空飞船大玻璃特急',
     accent: '#64748B',
     jpName: 'ラビュー',
@@ -463,7 +463,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'shonanmonorail',
     category: 'tokyo',
-    img: '/images/trains/shonanmonorail.svg',
+    img: '/images/trains/shonanmonorail.jpg',
     badge: '倒挂空中过山车',
     accent: '#E11D48',
     jpName: 'しょうなん モノレール',
@@ -481,7 +481,7 @@ export const TRAIN_MODELS: TrainModel[] = [
   {
     id: 'sltaiju',
     category: 'tokyo',
-    img: '/images/trains/sltaiju.svg',
+    img: '/images/trains/sltaiju.jpg',
     badge: '冒白烟的蒸汽火车头',
     accent: '#1E293B',
     jpName: 'SL たいじゅ',
@@ -740,7 +740,7 @@ export const TRAIN_QUIZ_BANK: TrainQuizItem[] = [
     kind: 'fact',
     prompt: '从新宿出发、有着标志性「樱花粉＋深蓝」双条纹，能坐去多摩动物园和高尾山的东京城铁是哪一条？',
     sayZh: '从新宿出发、有着标志性樱花粉加深蓝双条纹，能坐去多摩动物园和高尾山的东京城铁是哪一条？',
-    img: '/images/trains/keio.svg',
+    img: '/images/trains/keio.jpg',
     options: [
       { label: 'けいおうせん', sub: '京王线' },
       { label: 'おだきゅうせん', sub: '小田急线' },
@@ -754,7 +754,7 @@ export const TRAIN_QUIZ_BANK: TrainQuizItem[] = [
     kind: 'fact',
     prompt: '建于 1927 年、全身复古柠檬黄色、全亚洲最古老的第一条地铁是哪一条？',
     sayZh: '建于 1927 年、全身复古柠檬黄色、全亚洲最古老的第一条地铁是哪一条？',
-    img: '/images/trains/ginza.svg',
+    img: '/images/trains/ginza.jpg',
     options: [
       { label: 'ぎんざせん', sub: '东京地铁 银座线' },
       { label: 'やまのてせん', sub: '山手线' },
@@ -782,7 +782,7 @@ export const TRAIN_QUIZ_BANK: TrainQuizItem[] = [
     kind: 'fact',
     prompt: '哪一辆电车是「倒挂」在头顶轨道下面飞行的，坐起来像空中过山车一样刺激？',
     sayZh: '哪一辆电车是倒挂在头顶轨道下面飞行的，坐起来像空中过山车一样刺激？',
-    img: '/images/trains/shonanmonorail.svg',
+    img: '/images/trains/shonanmonorail.jpg',
     options: [
       { label: 'しょうなん モノレール', sub: '湘南单轨电车' },
       { label: 'やまのてせん', sub: '山手线' },
@@ -796,7 +796,7 @@ export const TRAIN_QUIZ_BANK: TrainQuizItem[] = [
     kind: 'fact',
     prompt: '哪一辆银色圆润车头、有着几乎从脚底连到头顶超大玻璃窗的特急电车，像一艘太空飞船？',
     sayZh: '哪一辆银色圆润车头、有着超大落地玻璃窗的特急电车，像一艘太空飞船？',
-    img: '/images/trains/laview.svg',
+    img: '/images/trains/laview.jpg',
     options: [
       { label: 'ラビュー (Laview)', sub: '西武特急 001系' },
       { label: 'SL たいじゅ', sub: 'SL 大树蒸汽火车' },
@@ -810,7 +810,7 @@ export const TRAIN_QUIZ_BANK: TrainQuizItem[] = [
     kind: 'fact',
     prompt: '哪一辆黑色钢铁大火车头会冒出滚滚白烟、拉响洪亮的「呜——」汽笛声向前奔跑？',
     sayZh: '哪一辆黑色钢铁大火车头会冒出滚滚白烟、拉响洪亮的汽笛声向前奔跑？',
-    img: '/images/trains/sltaiju.svg',
+    img: '/images/trains/sltaiju.jpg',
     options: [
       { label: 'SL たいじゅ', sub: 'SL 大树 蒸汽火车' },
       { label: 'かもめ', sub: '海鸥号新干线' },
