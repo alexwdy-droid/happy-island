@@ -40,12 +40,28 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // 仅预缓存入口壳子与图标，避免首次打开/更新时后台并发拉取全部 2.3MB 模块分包挤占跨境带宽
+        globPatterns: ['index.html', 'manifest.webmanifest', 'icons/*.{svg,png}'],
         // 大体积静态数据、音频与绘本配图不放进首屏预缓存，而是按需首次加载后永久缓存（CacheFirst）
         globIgnores: ['data/**', 'audio/**', 'images/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/data\//, /^\/audio\//, /^\/images\//, /^\/__auth\//, /^\/api\//],
         runtimeCaching: [
+          {
+            // Vite 带哈希的 JS/CSS 分包按需加载后永久缓存（CacheFirst），访问哪个学习岛缓存哪个
+            urlPattern: ({ url }) => url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'island-assets-v1',
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             // JSON 词库/字库/考级例句/笔顺包使用 StaleWhileRevalidate：秒开离线缓存，同时后台自动更新最新版
             urlPattern: ({ url }) => url.pathname.startsWith('/data/'),
@@ -68,9 +84,9 @@ export default defineConfig({
               url.pathname.startsWith('/images/'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'island-media-v2',
+              cacheName: 'island-media-v3',
               expiration: {
-                maxEntries: 200,
+                maxEntries: 240,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
               },
               cacheableResponse: {

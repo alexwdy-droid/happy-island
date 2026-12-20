@@ -157,6 +157,7 @@ function isBrowserHtmlRequest(request: Request, pathname: string): boolean {
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/data/') ||
     pathname.startsWith('/audio/') ||
+    pathname.startsWith('/images/') ||
     pathname === '/sw.js' ||
     pathname.startsWith('/workbox-')
   ) {

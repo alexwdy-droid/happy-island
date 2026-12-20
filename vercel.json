@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["hnd1"],
   "proxy": {
     "entrypoint": "proxy.ts",
     "matcher": ["/((?!icons/|manifest\\.webmanifest$|robots\\.txt$).*)"]

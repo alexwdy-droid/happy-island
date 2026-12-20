@@ -23,6 +23,24 @@ interface ShuffledTrainQuestion {
 
 const QUIZ_LEN = 5;
 
+function toTrainThumbUrl(img: string): string {
+  const prefix = '/images/trains/';
+  if (img.startsWith(prefix) && !img.startsWith(`${prefix}thumbs/`)) {
+    return `${prefix}thumbs/${img.slice(prefix.length)}`;
+  }
+  return img;
+}
+
+const preloadedImages = new Set<string>();
+
+function preloadTrainImage(url: string): void {
+  if (!url || preloadedImages.has(url)) return;
+  preloadedImages.add(url);
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+}
+
 export function createTrainsController(container: HTMLElement) {
   let subTab: TrainSubTab = 'gallery';
   let filter: TrainFilter = 'all';
@@ -61,7 +79,7 @@ export function createTrainsController(container: HTMLElement) {
       '<button class="ka-nav-btn" data-act="tr-next" aria-label="下一辆电车">▶</button>' +
       '</div>' +
       '<div class="tr-photo-wrap">' +
-      `<img class="tr-photo" src="${escAttr(t.img)}" alt="${escAttr(t.zhName)}" loading="eager" decoding="async" />` +
+      `<img class="tr-photo" src="${escAttr(t.img)}" alt="${escAttr(t.zhName)}" loading="eager" fetchpriority="high" decoding="async" />` +
       `<div class="tr-route-chip">🛤️ ${escHtml(t.route)}</div>` +
       '</div>' +
       '<div class="tr-title-row">' +
@@ -108,7 +126,7 @@ export function createTrainsController(container: HTMLElement) {
         .map(
           ({ m, idx }) =>
             `<button class="tr-thumb${idx === activeIdx ? ' active' : ''}" data-act="tr-pick" data-i="${idx}" style="--tr-accent:${escAttr(m.accent)}">` +
-            `<div class="tr-thumb-img"><img src="${escAttr(m.img)}" alt="${escAttr(m.zhName)}" loading="lazy" decoding="async" /></div>` +
+            `<div class="tr-thumb-img"><img src="${escAttr(toTrainThumbUrl(m.img))}" alt="${escAttr(m.zhName)}" loading="lazy" decoding="async" /></div>` +
             '<div class="tr-thumb-body">' +
             `<div class="tr-thumb-jp">${escHtml(m.jpName)}</div>` +
             `<div class="tr-thumb-zh">${escHtml(m.zhName.split('·')[0].trim())}</div>` +
@@ -305,6 +323,16 @@ export function createTrainsController(container: HTMLElement) {
     }, 1850);
   }
 
+  function preloadAdjacent(): void {
+    const list = visibleModels();
+    if (list.length <= 1) return;
+    const pos = Math.max(0, list.findIndex((x) => x.idx === activeIdx));
+    const prev = list[(pos - 1 + list.length) % list.length]?.m;
+    const next = list[(pos + 1) % list.length]?.m;
+    if (next) preloadTrainImage(next.img);
+    if (prev) preloadTrainImage(prev.img);
+  }
+
   function render(): void {
     let bodyHtml = '';
     if (subTab === 'gallery') {
@@ -319,6 +347,9 @@ export function createTrainsController(container: HTMLElement) {
       bodyHtml = renderQuizQuestion();
     }
     container.innerHTML = renderSubTabs() + bodyHtml;
+    if (subTab === 'gallery') {
+      preloadAdjacent();
+    }
   }
 
   function handleAction(act: string, t: HTMLElement): boolean {
